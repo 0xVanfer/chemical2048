@@ -1,0 +1,105 @@
+/**
+ * Built in configurations.
+ *
+ * A preset is exposed as a name plus the configuration ID it produces. The underlying
+ * definitions live in defaults.js as parameters, so nothing here lists substances or
+ * reactions. The IDs are computed once, lazily, from those parameters, and the tests assert
+ * that the computation stays stable across runs.
+ */
+
+import { createPresetConfig, PRESET_KEYS } from './defaults.js';
+import { decodeConfig, encodeConfig } from './hash.js';
+
+/** Preset metadata: key, display name and a one line summary. */
+export const PRESET_INFO = Object.freeze([
+  { key: 'tutorial', name: '入门', summary: '小物质库，无倒计时，链式合并，目标 x=3' },
+  { key: 'standard', name: '标准', summary: '4×4 棋盘，C4H8O4 物质库，偏离项按 3 步倒计时，目标 x=4' },
+  { key: 'hard', name: '困难', summary: '更大物质库，偏离项 1 步倒计时，生成波动更大，目标 x=6' },
+  { key: 'chaos', name: '混沌', summary: '5×5 棋盘，允许跳位与不稳定生成，目标 x=5' },
+  { key: 'zen', name: '禅', summary: '5×5 棋盘，全部稳定无倒计时，目标 x=6' },
+  { key: 'atom', name: '原子', summary: '极小物质库，目标态优先排序，目标 x=2' },
+  { key: 'sandbox', name: '沙盒', summary: '6×6 棋盘，任意相邻同时触发，关闭胜利判定' },
+  { key: 'ugcLab', name: 'UGC 实验', summary: '打开 UGC 与实验状态，生成即标记为不稳定' },
+]);
+
+const configCache = new Map();
+const idCache = new Map();
+
+/**
+ * Build the configuration of a preset, with caching.
+ *
+ * @param {string} key Preset key.
+ * @returns {object} Configuration object.
+ */
+export function presetConfig(key) {
+  if (!configCache.has(key)) {
+    configCache.set(key, createPresetConfig(key));
+  }
+  return structuredClone(configCache.get(key));
+}
+
+/**
+ * Compute the configuration ID of a preset, with caching.
+ *
+ * @param {string} key Preset key.
+ * @returns {string} Configuration ID.
+ */
+export function presetId(key) {
+  if (!idCache.has(key)) {
+    idCache.set(key, encodeConfig(presetConfig(key)).id);
+  }
+  return idCache.get(key);
+}
+
+/**
+ * List every preset with its metadata and computed ID.
+ *
+ * @returns {Array<{key: string, name: string, summary: string, id: string}>} Preset list.
+ */
+export function listPresets() {
+  return PRESET_INFO.map((info) => ({ ...info, id: presetId(info.key) }));
+}
+
+/**
+ * Look up a preset by key.
+ *
+ * @param {string} key Preset key.
+ * @returns {{key: string, name: string, summary: string, id: string}|null} Preset entry.
+ */
+export function presetByKey(key) {
+  const info = PRESET_INFO.find((entry) => entry.key === key);
+  return info ? { ...info, id: presetId(key) } : null;
+}
+
+/**
+ * Check that a preset is reproducible: the same key yields the same ID, and decoding that ID
+ * reproduces the same ID again.
+ *
+ * @param {string} key Preset key.
+ * @returns {{ key: string, id: string, stable: boolean, roundTrip: boolean, substances: number, rules: number }} Report.
+ */
+export function verifyPreset(key) {
+  const config = presetConfig(key);
+  const first = encodeConfig(config).id;
+  const second = encodeConfig(presetConfig(key)).id;
+  const decoded = decodeConfig(first);
+  const roundTrip = decoded.ok && encodeConfig(decoded.config).id === first;
+  return {
+    key,
+    id: first,
+    stable: first === second,
+    roundTrip,
+    substances: Object.keys(config.substances ?? {}).length,
+    rules: Object.keys(config.reactionRules ?? {}).length,
+  };
+}
+
+/**
+ * Verify every preset.
+ *
+ * @returns {Array<object>} Reports in preset order.
+ */
+export function verifyAllPresets() {
+  return PRESET_KEYS.filter((key) => PRESET_INFO.some((info) => info.key === key))
+    .map((key) => verifyPreset(key));
+}

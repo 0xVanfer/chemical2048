@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CHO-2048 · (CH2O)x 合成游戏</title>
+    <meta name="description" content="2048 变体合成游戏：全部玩法由可编码为超长哈希的配置与 UGC 决定。" />
+    <link rel="stylesheet" href="./src/ui/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="hud" id="hud"></header>
+      <main class="stage">
+        <div class="board-shell" id="board-shell">
+          <div class="board" id="board" role="grid" aria-label="合成棋盘"></div>
+          <div class="board-overlay" id="board-overlay" hidden></div>
+        </div>
+      </main>
+      <footer class="toolbar" id="toolbar"></footer>
+    </div>
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+    <div class="modal-root" id="modal-root"></div>
+    <script type="module" src="./src/ui/app.js"></script>
+  </body>
+</html>

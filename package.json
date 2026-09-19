@@ -1,0 +1,18 @@
+{
+  "name": "chemical2048",
+  "version": "0.1.0",
+  "private": true,
+  "description": "(CH2O)x 合成游戏：2048 变体，全部玩法由可编码为超长哈希的配置驱动",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js tests/flow/*.test.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:flow": "node --test tests/flow/*.test.js",
+    "serve": "node scripts/serve.mjs",
+    "serve:ai": "node scripts/serve.mjs --ai"
+  }
+}

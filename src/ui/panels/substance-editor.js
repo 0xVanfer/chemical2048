@@ -1,0 +1,266 @@
+/**
+ * Substance library editor.
+ *
+ * Every substance carries its own status, generation permission, reactant permission, product
+ * permission, display priority, colour and note. This panel edits those values directly; the
+ * enumeration of the library itself stays a function of the parameters, so a generated
+ * substance is removed by disabling it, while user generated substances are added and removed
+ * in the UGC panel.
+ */
+
+import { buildAssets, exportSubstanceStates } from '../../core/config/assets.js';
+import { SUBSTANCE_NOTES } from '../../core/config/options.js';
+import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry.js';
+import { STATUS, statusTicks } from '../../core/status.js';
+import {
+  actionButton,
+  colorSelect,
+  gridTable,
+  pageSlice,
+  pagination,
+  statusSelect,
+  summaryBlock,
+  textInput,
+} from './shared.js';
+import { checkbox, el, select, shortHash } from '../dom.js';
+import { openModal } from '../modal.js';
+import { notify } from '../notifications.js';
+
+/** Filter predicates offered by the panel. */
+const FILTERS = Object.freeze([
+  { key: 'all', label: '全部物质' },
+  { key: 'target', label: '目标态物质' },
+  { key: 'offratio', label: '偏离目标比例' },
+  { key: 'unstable', label: '带倒计时' },
+  { key: 'spawnable', label: '可生成' },
+  { key: 'disabled', label: '已禁用' },
+  { key: 'ugc', label: 'UGC 物质' },
+]);
+
+/** Page sizes offered by the panel. */
+const PAGE_SIZES = Object.freeze([40, 60, 120, 240]);
+
+/**
+ * Open the substance library editor.
+ *
+ * @param {object} app Application controller.
+ * @returns {{ handle: object, render: () => void }} Panel handle.
+ */
+export function openSubstanceEditor(app) {
+  const state = { query: '', filter: 'all', page: 0, pageSize: 60 };
+  const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '12px' } });
+
+  /**
+   * Read the stored state of a substance, falling back to the assembled record.
+   *
+   * @param {object} substance Substance record.
+   * @returns {object} State record.
+   */
+  const stateOf = (substance) => app.config.substances?.[substance.key] ?? {
+    status: substance.status,
+    canSpawn: substance.canSpawn,
+    canReact: substance.canReact,
+    canBeProduct: substance.canBeProduct,
+    priority: substance.priority,
+    color: substance.color,
+    note: substance.note,
+  };
+
+  /**
+   * Patch one substance state and re-encode the configuration.
+   *
+   * @param {string} formula Substance formula.
+   * @param {object} patchValue Partial state patch.
+   * @returns {void}
+   */
+  const patch = (formula, patchValue) => {
+    app.commit((config) => {
+      const current = config.substances[formula] ?? {};
+      config.substances[formula] = { ...current, ...patchValue };
+    }, { quiet: true });
+  };
+
+  /**
+   * Check whether a substance belongs to the active filter.
+   *
+   * @param {object} substance Substance record.
+   * @param {object} stateRecord Stored state record.
+   * @returns {boolean} True when the row is shown.
+   */
+  const matchesFilter = (substance, stateRecord) => {
+    switch (state.filter) {
+      case 'target':
+        return substance.familyX > 0;
+      case 'offratio':
+        return substance.offRatio;
+      case 'unstable':
+        return statusTicks(stateRecord.status) > 0;
+      case 'spawnable':
+        return stateRecord.canSpawn !== false;
+      case 'disabled':
+        return stateRecord.status === STATUS.DISABLED;
+      case 'ugc':
+        return substance.source === 'ugc';
+      default:
+        return true;
+    }
+  };
+
+  /**
+   * Render the panel body.
+   *
+   * @returns {void}
+   */
+  const render = () => {
+    const substances = app.assets.library.substances;
+    const query = state.query.trim().toUpperCase();
+    const visible = substances
+      .map((substance) => ({ substance, record: stateOf(substance) }))
+      .filter(({ substance, record }) => {
+        if (query && !substance.key.includes(query)) return false;
+        return matchesFilter(substance, record);
+      });
+
+    const page = pageSlice(visible, state.page, state.pageSize);
+    state.page = page.page;
+
+    const columns = [
+      { label: '元素计数式', className: 'mono' },
+      { label: '原子数' },
+      { label: '目标 x' },
+      { label: '状态' },
+      { label: '可生成' },
+      { label: '可反应' },
+      { label: '可作产物' },
+      { label: '显示优先级' },
+      { label: '颜色' },
+      { label: '备注' },
+    ];
+
+    const tableRows = page.items.map(({ substance, record }) => ({
+      className: substance.familyX > 0 ? 'target' : substance.offRatio ? 'offratio' : '',
+      cells: [
+        substance.key,
+        String(substance.atoms),
+        substance.familyX > 0 ? `x=${substance.familyX}` : '—',
+        statusSelect(record.status, (value) => {
+          patch(substance.key, { status: value });
+          render();
+        }),
+        checkbox('', record.canSpawn !== false, (value) => {
+          patch(substance.key, { canSpawn: value });
+          render();
+        }),
+        checkbox('', record.canReact !== false, (value) => {
+          patch(substance.key, { canReact: value });
+          render();
+        }),
+        checkbox('', record.canBeProduct !== false, (value) => {
+          patch(substance.key, { canBeProduct: value });
+          render();
+        }),
+        select(
+          Array.from({ length: 9 }, (_, index) => ({ key: String(index), label: String(index) })),
+          String(record.priority ?? 0),
+          (value) => {
+            patch(substance.key, { priority: Number.parseInt(value, 10) });
+            render();
+          },
+        ),
+        colorSelect(record.color ?? 0, (value) => {
+          patch(substance.key, { color: value });
+          render();
+        }),
+        select(SUBSTANCE_NOTES, record.note ?? '', (value) => {
+          patch(substance.key, { note: value });
+          render();
+        }),
+      ],
+    }));
+
+    const unstableCount = substances.filter((substance) => statusTicks(stateOf(substance).status) > 0).length;
+    const summary = summaryBlock([
+      { label: '物质总数', value: String(substances.length) },
+      { label: '筛选结果', value: String(visible.length) },
+      { label: '目标态', value: String(substances.filter((item) => item.familyX > 0).length) },
+      { label: '带倒计时', value: String(unstableCount) },
+      { label: '当前哈希', value: shortHash(app.configId, 16, 6) },
+      { label: '每物质位数', value: `${SUBSTANCE_STATE_DIGITS} 位` },
+    ]);
+
+    const filters = el('div.filters', {
+      children: [
+        el('div.field', {
+          children: [
+            el('span.label', { text: '按元素计数式筛选' }),
+            textInput({
+              value: state.query,
+              placeholder: '例如 CH2O',
+              onChange: (value) => {
+                state.query = value;
+                state.page = 0;
+                render();
+              },
+            }),
+          ],
+        }),
+        el('div.field', {
+          children: [
+            el('span.label', { text: '类型' }),
+            select(FILTERS, state.filter, (value) => {
+              state.filter = value;
+              state.page = 0;
+              render();
+            }),
+          ],
+        }),
+        el('div.field', {
+          children: [
+            el('span.label', { text: '每页行数' }),
+            select(
+              PAGE_SIZES.map((size) => ({ key: String(size), label: `${size} 行` })),
+              String(state.pageSize),
+              (value) => {
+                state.pageSize = Number.parseInt(value, 10);
+                render();
+              },
+            ),
+          ],
+        }),
+        actionButton('按状态策略重置全部', () => {
+          app.commit((config) => {
+            const probe = structuredClone(config);
+            probe.substances = {};
+            const fresh = buildAssets(probe);
+            config.substances = exportSubstanceStates(fresh.library);
+          }, { quiet: true });
+          notify('info', '已按状态策略重置', '所有物质状态重新由状态策略决定');
+          render();
+        }),
+      ],
+    });
+
+    container.replaceChildren(
+      summary,
+      filters,
+      gridTable(columns, tableRows, '没有符合条件的物质'),
+      pagination(page.page, page.pageCount, (next) => {
+        state.page = next;
+        render();
+      }),
+      el('p.hint', {
+        text: '生成物质由参数枚举得到，无法删除，需要移除时把状态设为「禁用」。UGC 物质在 UGC 编辑器里添加与删除；棋盘上的方块会按元素计数式自动跟随新的物质库。',
+      }),
+    );
+  };
+
+  render();
+  const handle = openModal({
+    title: '物质库编辑器',
+    subtitle: '每个物质独立配置状态、生成与反应权限、优先级、颜色与备注，改动立即重算哈希',
+    width: 1040,
+    body: [container],
+    actions: [actionButton('关闭', () => handle.close())],
+  });
+  return { handle, render };
+}

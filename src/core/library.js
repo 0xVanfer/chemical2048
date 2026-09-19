@@ -1,0 +1,328 @@
+/**
+ * Substance library generation.
+ *
+ * The library is never a hard coded list. It is enumerated from the element set and the
+ * configured atom limits, so every configuration describes its own library and the hash
+ * can rebuild it. The order of the library is deterministic for a given set of
+ * parameters, and that order is what the per-substance section of the configuration hash
+ * refers to.
+ *
+ * Two orderings are supported:
+ * - `complexity`: fewer atoms first, then element counts in element order;
+ * - `target-first`: target family substances first, then single atoms, then the rest by
+ *   complexity.
+ */
+
+import { MAX_ELEMENT_COUNT, DEFAULT_ELEMENTS } from './elements.js';
+import {
+  compareCounts,
+  formatFormula,
+  isTargetFamily,
+  targetFamilyIndex,
+  totalAtoms,
+} from './formula.js';
+import { makeSubstance, substanceKey } from './substance.js';
+import { defaultStatusFor, resolveStatusPolicy } from './status-policy.js';
+import { STATUS, canBeProductWithStatus, canSpawnWithStatus, isWhitelisted, statusTicks } from './status.js';
+import { LIBRARY_ORDER_MODE_TABLE } from './config/options.js';
+
+/** Library ordering modes. The table index is what the configuration hash stores. */
+export const LIBRARY_ORDER_MODES = LIBRARY_ORDER_MODE_TABLE;
+
+/** Colour codes used by the default colouring: single atoms follow their element. */
+const ELEMENT_COLORS = Object.freeze({ C: 1, H: 2, O: 3 });
+
+/** Colour code of a target family substance. */
+const TARGET_COLOR = 4;
+
+/** Colour code of an off ratio substance. */
+const OFF_RATIO_COLOR = 5;
+
+/**
+ * Derive the default display colour of a substance.
+ *
+ * Colouring is part of the stored configuration, so a generated library starts from a
+ * readable default: target family substances share one colour, single atoms follow their
+ * element and everything else is marked as off ratio. Players can override any of them.
+ *
+ * @param {number[]} counts Atom count per element.
+ * @param {string[]} elements Active element set.
+ * @param {number} atoms Total atom count.
+ * @param {number} familyX Target family index, 0 when not in the family.
+ * @returns {number} Colour code.
+ */
+export function defaultColorFor(counts, elements, atoms, familyX) {
+  if (familyX > 0) return TARGET_COLOR;
+  if (atoms === 1) {
+    for (let position = 0; position < elements.length; position += 1) {
+      if ((counts[position] ?? 0) === 1) return ELEMENT_COLORS[elements[position]] ?? 0;
+    }
+  }
+  return OFF_RATIO_COLOR;
+}
+
+/** Default library parameters. */
+export const DEFAULT_LIBRARY_CONFIG = Object.freeze({
+  elements: DEFAULT_ELEMENTS,
+  limits: { C: 4, H: 8, O: 4 },
+  minAtoms: 1,
+  maxAtoms: 6,
+  order: 0,
+  statusPolicy: undefined,
+});
+
+/**
+ * Enumerate every element-count combination inside the configured limits.
+ *
+ * Enumeration is depth first over the element set and independent of any substance list.
+ *
+ * @param {object} config Library configuration.
+ * @param {string[]} config.elements Active element set.
+ * @param {Record<string, number>} config.limits Upper atom count per element symbol.
+ * @param {number} config.minAtoms Lower bound of total atom count.
+ * @param {number} config.maxAtoms Upper bound of total atom count.
+ * @param {number} [config.order] Index inside LIBRARY_ORDER_MODES.
+ * @returns {Array<number[]>} Count vectors in canonical library order.
+ */
+export function enumerateCounts(config) {
+  const elements = config.elements ?? DEFAULT_ELEMENTS;
+  const limits = config.limits ?? {};
+  const minAtoms = Math.max(1, config.minAtoms ?? 1);
+  const maxAtoms = Math.min(MAX_ELEMENT_COUNT * elements.length, config.maxAtoms ?? 6);
+  const results = [];
+  const current = new Array(elements.length).fill(0);
+
+  const walk = (position, used) => {
+    if (position === elements.length) {
+      if (used >= minAtoms && used <= maxAtoms) results.push(current.slice());
+      return;
+    }
+    const symbol = elements[position];
+    const upper = Math.min(limits[symbol] ?? 0, MAX_ELEMENT_COUNT);
+    for (let count = 0; count <= upper; count += 1) {
+      const nextUsed = used + count;
+      if (nextUsed > maxAtoms) break;
+      current[position] = count;
+      walk(position + 1, nextUsed);
+    }
+    current[position] = 0;
+  };
+
+  walk(0, 0);
+
+  const order = config.order ?? 0;
+  const orderIndex = typeof order === 'string'
+    ? LIBRARY_ORDER_MODES.findIndex((entry) => entry.key === order)
+    : order;
+  if (LIBRARY_ORDER_MODES[orderIndex]?.key === 'target-first') {
+    results.sort((left, right) => {
+      const leftFamily = targetFamilyIndex(left, elements);
+      const rightFamily = targetFamilyIndex(right, elements);
+      const leftGroup = leftFamily > 0 ? 0 : totalAtoms(left) === 1 ? 1 : 2;
+      const rightGroup = rightFamily > 0 ? 0 : totalAtoms(right) === 1 ? 1 : 2;
+      if (leftGroup !== rightGroup) return leftGroup - rightGroup;
+      if (leftGroup === 0 && leftFamily !== rightFamily) return leftFamily - rightFamily;
+      return compareCounts(left, right);
+    });
+  } else {
+    results.sort(compareCounts);
+  }
+  return results;
+}
+
+/**
+ * Generate a substance library from configuration.
+ *
+ * Every substance receives the default status derived from the status policy. The
+ * configuration hash later stores the effective status of each substance, so a decoded
+ * game never depends on the policy staying unchanged.
+ *
+ * @param {object} [config] Library configuration.
+ * @returns {{
+ *   elements: string[],
+ *   limits: Record<string, number>,
+ *   minAtoms: number,
+ *   maxAtoms: number,
+ *   order: number,
+ *   substances: object[],
+ *   index: Map<string, number>,
+ *   byFormula: Map<string, object>,
+ *   whitelist: string[],
+ *   spawnable: string[],
+ *   stats: { total: number, disabled: number, unstable: number, targetFamily: number }
+ * }} Library object.
+ */
+export function generateLibrary(config = {}) {
+  const merged = { ...DEFAULT_LIBRARY_CONFIG, ...config };
+  const elements = merged.elements ?? DEFAULT_ELEMENTS;
+  const policy = resolveStatusPolicy(merged.statusPolicy);
+  const counts = enumerateCounts({ ...merged, elements });
+  const substances = counts.map((vector) => {
+    const status = defaultStatusFor(vector, elements, policy);
+    const familyX = targetFamilyIndex(vector, elements);
+    return makeSubstance({
+      counts: vector,
+      elements,
+      status,
+      color: defaultColorFor(vector, elements, totalAtoms(vector), familyX),
+    });
+  });
+  return buildLibraryView({
+    elements,
+    limits: { ...merged.limits },
+    minAtoms: merged.minAtoms,
+    maxAtoms: merged.maxAtoms,
+    order: merged.order,
+    statusPolicy: merged.statusPolicy,
+    substances,
+  });
+}
+
+/**
+ * Assemble a library view from an explicit substance list.
+ *
+ * Used for both freshly generated and decoded libraries so index maps and derived
+ * collections stay consistent.
+ *
+ * @param {object} input Library parts.
+ * @returns {object} Library object with index maps and derived collections.
+ */
+export function buildLibraryView(input) {
+  const substances = input.substances;
+  const index = new Map();
+  const byFormula = new Map();
+  substances.forEach((substance, position) => {
+    index.set(substance.key, position);
+    byFormula.set(substance.key, substance);
+  });
+  const library = {
+    elements: input.elements,
+    limits: input.limits ?? {},
+    minAtoms: input.minAtoms ?? 1,
+    maxAtoms: input.maxAtoms ?? 6,
+    order: input.order ?? 0,
+    statusPolicy: input.statusPolicy,
+    substances,
+    index,
+    byFormula,
+    whitelist: substances.filter((substance) => isWhitelisted(substance.status)).map((s) => s.key),
+    spawnable: substances.filter((substance) => substance.canSpawn).map((s) => s.key),
+    stats: {
+      total: substances.length,
+      disabled: substances.filter((substance) => substance.status === STATUS.DISABLED).length,
+      unstable: substances.filter((substance) => statusTicks(substance.status) > 0).length,
+      targetFamily: substances.filter((substance) => substance.familyX > 0).length,
+    },
+  };
+  return library;
+}
+
+/**
+ * Refresh the derived fields of a substance after its status or flags changed.
+ *
+ * The status is authoritative for the generation and product permissions unless the
+ * patch carries an explicit boolean for them.
+ *
+ * @param {object} substance Substance record to refresh in place.
+ * @param {object} [patch] Optional field patch applied before refreshing.
+ * @returns {object} The same substance record.
+ */
+export function refreshSubstance(substance, patch = {}) {
+  const explicitSpawn = typeof patch.canSpawn === 'boolean' ? patch.canSpawn : null;
+  const explicitProduct = typeof patch.canBeProduct === 'boolean' ? patch.canBeProduct : null;
+  Object.assign(substance, patch);
+  substance.status = Number.isInteger(substance.status) ? substance.status : STATUS.STABLE;
+  substance.canSpawn = explicitSpawn ?? canSpawnWithStatus(substance.status);
+  substance.canBeProduct = explicitProduct ?? canBeProductWithStatus(substance.status);
+  substance.whitelisted = isWhitelisted(substance.status);
+  substance.ticks = statusTicks(substance.status);
+  substance.atoms = totalAtoms(substance.counts);
+  return substance;
+}
+
+/**
+ * Add a substance to a library and rebuild the derived collections.
+ *
+ * @param {object} library Library object.
+ * @param {number[]} counts Atom count per element.
+ * @param {object} [options] Record options forwarded to makeSubstance.
+ * @returns {{ library: object, index: number }} Rebuilt library and the new index.
+ */
+export function addSubstance(library, counts, options = {}) {
+  const record = makeSubstance({
+    counts,
+    elements: library.elements,
+    status: options.status,
+    priority: options.priority,
+    color: options.color,
+    note: options.note,
+    source: options.source ?? 'ugc',
+  });
+  const substances = library.substances.concat([record]);
+  const rebuilt = buildLibraryView({
+    elements: library.elements,
+    limits: library.limits,
+    minAtoms: library.minAtoms,
+    maxAtoms: library.maxAtoms,
+    order: library.order,
+    statusPolicy: library.statusPolicy,
+    substances,
+  });
+  return { library: rebuilt, index: substances.length - 1 };
+}
+
+/**
+ * Format a library entry for logs and the debug panel.
+ *
+ * @param {object} library Library object.
+ * @param {number} index Substance index.
+ * @returns {string} Text such as "CH2O (原子 4 · 状态 稳定)".
+ */
+export function libraryEntryText(library, index) {
+  const substance = library.substances[index];
+  if (!substance) return `#${index} 越界`;
+  return `${substance.key} (原子 ${substance.atoms} · 状态 ${substance.status})`;
+}
+
+/**
+ * List the formulas of a library in canonical order.
+ *
+ * @param {object} library Library object.
+ * @returns {string[]} Formula list.
+ */
+export function libraryFormulas(library) {
+  return library.substances.map((substance) => substance.key);
+}
+
+/**
+ * Render a count vector as text, used by tests and diagnostics.
+ *
+ * @param {number[]} counts Count vector.
+ * @param {string[]} elements Active element set.
+ * @returns {string} Formula text.
+ */
+export function countsToFormula(counts, elements) {
+  return formatFormula(counts, elements);
+}
+
+/**
+ * Resolve the library key of a count vector.
+ *
+ * @param {number[]} counts Count vector.
+ * @param {string[]} elements Active element set.
+ * @returns {string} Formula text.
+ */
+export function keyOf(counts, elements) {
+  return substanceKey(counts, elements);
+}
+
+/**
+ * Check whether a substance belongs to the target family, exposed for the editors.
+ *
+ * @param {object} substance Substance record.
+ * @param {string[]} elements Active element set.
+ * @returns {boolean} True when the substance is CxH2xOx.
+ */
+export function isTarget(substance, elements) {
+  return isTargetFamily(substance.counts, elements);
+}

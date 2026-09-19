@@ -1,0 +1,52 @@
+# CHO-2048 · (CH2O)x 合成游戏
+
+棋盘上只生成 C、H、O 三种单原子，每次滑动把相邻的两个方块按原子守恒合成一个新物质，目标是合成 (CH2O)x 家族的分子。所有反应、物质、状态和胜负条件都由一份可配置、可分享的配置决定。
+
+玩法规则、配置格式与实现结构分别记录在 `docs/` 下。
+
+## 依赖
+
+除了 Node.js 与浏览器，没有其他依赖。
+
+- Node.js 20 或更高版本，用于内置测试运行器与静态服务。
+- 任意现代浏览器，用于游戏界面。
+- 源码是原生 ES Module，没有构建步骤，也没有第三方包。
+
+## 运行
+
+```
+./run.sh
+```
+
+`run.sh` 依次执行环境检查、依赖检查、配置检查，然后启动前端服务。可用参数：
+
+- `--with-tests` 启动前先跑完整测试。
+- `--ai` 使用 `.env` 中的 AI 专用端口启动。
+
+单独执行某一环节：
+
+```
+bash scripts/check-env.sh        # 环境检查
+bash scripts/check-deps.sh       # 依赖检查
+bash scripts/check-config.sh     # 配置检查
+bash scripts/test.sh [unit|flow] # 单元测试与全流程测试
+bash scripts/start-frontend.sh   # 开发者端口启动前端
+bash scripts/start-frontend-ai.sh# AI 专用端口启动前端
+bash scripts/stop-frontend.sh    # 按端口停止前端
+bash scripts/browser-check.sh    # 真实浏览器机械测试（需要可启动的本机 Chrome）
+```
+
+端口来自 `.env`，默认开发者端口 37702，AI 专用端口 37712。
+
+## 目录
+
+```
+src/core        元素、元素计数式、物质库、反应表、状态策略、配置注册表与哈希编码
+src/game        棋盘、滑动合并、生成池、倒计时与胜负判定
+src/ui          界面层：棋盘渲染、信息区、各编辑器面板、通知栈
+tests/unit      单元测试
+tests/flow      全流程机械测试与前端流程测试
+scripts         各环节脚本
+docs            实现与格式说明
+specs           项目规范（由项目维护者管理）
+```

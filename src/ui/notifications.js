@@ -1,0 +1,118 @@
+/**
+ * Notification stack.
+ *
+ * Notifications appear in the bottom right corner, at most four at a time, stacked
+ * vertically without overlapping. Each carries a countdown bar and can be closed by hand.
+ * Durations follow the frontend guidelines: success 3s, info 4s, warning 5s, error 6s.
+ *
+ * The full technical detail of a failure is always printed to the console; the bubble only
+ * shows a short title and a single line of explanation.
+ */
+
+import { clear, el } from './dom.js';
+
+/** Maximum number of notifications kept on screen. */
+const MAX_VISIBLE = 4;
+
+/** Auto dismiss duration per kind, in milliseconds. */
+const DURATIONS = Object.freeze({
+  success: 3000,
+  info: 4000,
+  warn: 5000,
+  error: 6000,
+});
+
+let stack = null;
+
+/**
+ * Resolve the toast container, creating it when the document has none.
+ *
+ * @returns {HTMLElement} Toast container.
+ */
+function container() {
+  if (stack && document.body.contains(stack)) return stack;
+  stack = document.getElementById('toast-stack');
+  if (!stack) {
+    stack = el('div.toast-stack', { attrs: { 'aria-live': 'polite' } });
+    document.body.append(stack);
+  }
+  return stack;
+}
+
+/**
+ * Show one notification.
+ *
+ * @param {'success'|'info'|'warn'|'error'} kind Notification kind.
+ * @param {string} title Short title.
+ * @param {string} [detail] One line explanation.
+ * @returns {HTMLElement} The created notification.
+ */
+export function notify(kind, title, detail = '') {
+  const host = container();
+  while (host.children.length >= MAX_VISIBLE) host.firstElementChild.remove();
+  const duration = DURATIONS[kind] ?? DURATIONS.info;
+
+  const progress = el('div.bar', { style: { animationDuration: `${duration}ms` } });
+  const toast = el('div.toast', {
+    class: kind,
+    children: [
+      el('div.title', { text: title }),
+      detail ? el('div.detail', { text: detail }) : null,
+      progress,
+      el('button.close', {
+        text: '×',
+        attrs: { type: 'button', 'aria-label': '关闭通知' },
+        on: { click: () => dismiss(toast) },
+      }),
+    ],
+  });
+
+  host.append(toast);
+  const timer = window.setTimeout(() => dismiss(toast), duration);
+  toast.addEventListener('mouseenter', () => {
+    window.clearTimeout(timer);
+    progress.style.animationPlayState = 'paused';
+  });
+  return toast;
+}
+
+/**
+ * Close a notification.
+ *
+ * @param {HTMLElement} toast Notification element.
+ * @returns {void}
+ */
+function dismiss(toast) {
+  if (!toast.isConnected) return;
+  toast.style.transition = 'opacity 140ms ease, transform 140ms ease';
+  toast.style.opacity = '0';
+  toast.style.transform = 'translateY(6px)';
+  window.setTimeout(() => toast.remove(), 150);
+}
+
+/**
+ * Report an error.
+ *
+ * The full error object, including its stack, is printed to the console; the bubble stays
+ * short on purpose.
+ *
+ * @param {string} title Short title.
+ * @param {unknown} error Error or message.
+ * @param {string} [detail] Additional one line explanation.
+ * @returns {void}
+ */
+export function notifyError(title, error, detail = '') {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (error instanceof Error) console.error(title, error);
+  else console.error(title, message);
+  notify('error', title, detail || message);
+}
+
+/**
+ * Clear every notification, used by the tests and when a new game starts.
+ *
+ * @returns {void}
+ */
+export function clearNotifications() {
+  clear(container());
+}
