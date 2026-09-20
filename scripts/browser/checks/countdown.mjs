@@ -9,9 +9,9 @@
  * The reaction table is switched off for the move. Merging would replace the tiles with their
  * products, each carrying a status of its own, so "a tile that was already there lost one step" only
  * holds when the draw happens not to merge: with a real browser that failed roughly one run in ten,
- * reporting `["剩 3 步",""]` — the surviving `剩 3 步` is a freshly spawned tile and the empty row is
- * the stable product. With the table off the board only slides, which removes the variable instead of
- * weakening the assertion.
+ * leaving one tile at full steps next to an empty second line — the survivor is the tile this move
+ * spawned and the empty row is the stable product it produced. With the table off the board only
+ * slides, which removes the variable instead of weakening the assertion.
  */
 
 import { clickButton, clickSettingsCard, evaluate, pressKey, readStep, screenshot } from '../actions.mjs';
