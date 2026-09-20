@@ -23,6 +23,8 @@ import {
   summarizeConfig,
   validateConfigAssets,
 } from '../core/config/index.js';
+import { exportSubstanceStates } from '../core/config/assets.js';
+import { CONFIG_FORMAT_VERSION } from '../core/config/codec.js';
 import { encodeConfigId } from '../core/config/hash.js';
 import { statusTicks } from '../core/status.js';
 import { createSpawner } from '../game/bag.js';
@@ -30,18 +32,16 @@ import {
   boardText as renderBoardText,
   createGame,
   debugSpawn as placeSubstance,
-  evaluateEnd,
-  forfeit as forfeitGame,
-  gameSummary,
   move as applyMove,
   restart as restartGame,
   restoreState,
+  retargetTile,
   snapshotState,
   undo as undoMove,
 } from '../game/engine.js';
 import { closeDialogs, confirmDialog } from './dialog.js';
 import { copyText } from './dom.js';
-import { clearNotifications, notify, notifyError } from './notifications.js?v=20260920-2';
+import { clearNotifications, notify, notifyError } from './notifications.js?v=20260920-6';
 import { buildExportPayload } from './panels/import-export.js';
 import { createPlayPage } from './pages/play.js';
 import { createSettingsPage } from './pages/settings.js';
@@ -129,19 +129,7 @@ function retargetGame() {
       dropped += 1;
       continue;
     }
-    const substance = library.substances[next];
-    tile.substance = next;
-    tile.status = substance.status;
-    tile.familyX = substance.familyX;
-    tile.atoms = substance.atoms;
-    tile.color = substance.color;
-    const ticks = statusTicks(substance.status);
-    if (ticks === 0) {
-      tile.ticksLeft = null;
-    } else if (tile.ticksLeft !== null) {
-      tile.ticksLeft = Math.min(tile.ticksLeft, ticks);
-    }
-    tile.marked = tile.ticksLeft !== null;
+    retargetTile(game, tile, next);
   }
   game.library = library;
   game.table = app.assets.table;
@@ -152,7 +140,6 @@ function retargetGame() {
   if (dropped > 0) {
     notify('warn', '棋盘方块被移除', `${dropped} 个方块不再属于新的物质库`);
   }
-  if (game.status === 'playing') evaluateEnd(game);
 }
 
 /**
@@ -185,6 +172,9 @@ function commit(mutate, options = {}) {
     notifyError('配置不合法，修改未生效', validation.errors.join('；'));
     return false;
   }
+  // The stored substance states are rewritten from the assembled library, so the configuration
+  // always describes the statuses the game really plays (see the structure rule in status-policy).
+  next.substances = exportSubstanceStates(nextAssets.library);
   const previousId = app.configId;
   app.config = next;
   app.assets = nextAssets;
@@ -310,27 +300,17 @@ function recomputeHash() {
 }
 
 /**
- * Apply a slide direction and report the outcome.
+ * Apply a slide direction.
+ *
+ * A round never ends and nothing about a move is announced: the board itself is the only feedback,
+ * so a slide only applies the move, saves the state and repaints.
  *
  * @param {'left'|'right'|'up'|'down'} direction Slide direction.
  * @returns {void}
  */
 function slide(direction) {
-  if (app.game.status !== 'playing') {
-    notify('info', '本局已经结束', '可以撤销、重开，或者去设置里换一个配置');
-    return;
-  }
   const result = applyMove(app.game, direction);
   if (!result.moved) return;
-  if (result.merges.length > 1) {
-    const chain = result.merges.map((merge) => `${merge.a} + ${merge.b} → ${merge.product}`).join('；');
-    notify('info', `链式反应 ${result.merges.length} 次`, chain.length > 160 ? `${chain.slice(0, 160)}…` : chain);
-  }
-  if (result.status !== 'playing') {
-    const summary = gameSummary(app.game);
-    if (result.status === 'won') notify('success', '达成目标', summary.reason);
-    else notify('warn', '本局结束', summary.reason);
-  }
   persist();
   render();
 }
@@ -341,11 +321,7 @@ function slide(direction) {
  * @returns {void}
  */
 function undo() {
-  const ok = undoMove(app.game);
-  if (!ok) {
-    notify('info', '没有可撤销的步骤', '撤销次数由配置里的「撤销次数上限」决定');
-    return;
-  }
+  if (!undoMove(app.game)) return;
   persist();
   render();
 }
@@ -359,28 +335,15 @@ function restart() {
   restartGame(app.game, makeSeed());
   persist();
   render();
-  notify('info', '已重开一局', '配置保持不变');
 }
 
 /**
- * Give up the current round.
- *
- * @returns {void}
- */
-function forfeit() {
-  forfeitGame(app.game);
-  persist();
-  render();
-}
-
-/**
- * Start a brand new round and tell the player which seed it uses.
+ * Start a brand new round.
  *
  * @returns {void}
  */
 function newRound() {
   newGame();
-  notify('info', '已开始新的一局', `种子 ${app.game.seed}`);
 }
 
 /**
@@ -434,7 +397,6 @@ const api = {
   slide,
   undo,
   restart,
-  forfeit,
   newRound,
   debugSpawn,
   boardText,
@@ -515,14 +477,12 @@ function reportBootFailure(note, error) {
 function boot() {
   const note = document.getElementById('boot-note');
   try {
+    let restored = false;
     const stored = loadConfig();
-    if (stored?.config) {
-      try {
-        app.config = stored.config;
-        app.presetKey = 'custom';
-      } catch (error) {
-        notifyError('本地存档不可用，已载入默认配置', error);
-      }
+    if (stored?.config?.version === CONFIG_FORMAT_VERSION) {
+      app.config = stored.config;
+      app.presetKey = 'custom';
+      restored = true;
     }
     if (!app.config) {
       app.config = createConfig('standard');
@@ -544,11 +504,15 @@ function boot() {
 
     wire();
 
+    // A configuration from an older format describes a different game (its stability model and its
+    // registry are not the same), so it is dropped together with the round that was stored with it.
+    const staleConfig = Boolean(stored?.config) && !restored;
+    if (staleConfig) clearSnapshot();
+
     const snapshot = loadSnapshot();
-    if (snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
+    if (!staleConfig && snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
       try {
         restoreState(app.game, snapshot.state);
-        notify('info', '已继续上一局', `从第 ${app.game.step} 步继续`);
       } catch (error) {
         notifyError('本地对局无法继续', error);
         clearSnapshot();
@@ -559,6 +523,9 @@ function boot() {
     // board; a failure later in this block puts it back.
     note?.remove();
     clearNotifications();
+    if (staleConfig) {
+      notify('info', '本地配置已重置', `旧格式（v${stored.config.version}）的配置不再兼容，已载入标准预设`);
+    }
     app.router.start();
     if (app.config.system?.debugPanel) app.router.go({ name: 'settings', section: 'debug' });
   } catch (error) {

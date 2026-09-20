@@ -44,14 +44,12 @@ test('注册表顺序是哈希格式的一部分', () => {
     'library.limits',
     'library.minAtoms',
     'library.maxAtoms',
+    'library.familyMaxX',
     'library.order',
-    'statusPolicy.whitelistScale',
-    'statusPolicy.stableAtomLimit',
-    'statusPolicy.offRatioAtomLimit',
-    'statusPolicy.offRatioStatus',
-    'statusPolicy.largeAtomStatus',
-    'statusPolicy.targetFamilyStatus',
     'statusPolicy.singleAtomStatus',
+    'statusPolicy.targetFamilyStatus',
+    'statusPolicy.knownStructureStatus',
+    'statusPolicy.otherStatus',
     'library.build',
     'ugc.enabled',
     'ugc.allowSpecialSpawn',
@@ -76,6 +74,7 @@ test('注册表顺序是哈希格式的一部分', () => {
     'reaction.tableEnabled',
     'reaction.mode',
     'reaction.maxProductAtoms',
+    'reaction.familyOnlyAtoms',
     'reaction.allowSelfReaction',
     'reaction.chainOnlyDefault',
     'reaction.experimentalDefault',
@@ -89,18 +88,9 @@ test('注册表顺序是哈希格式的一部分', () => {
     'merge.allowSkip',
     'merge.maxChainDepth',
     'merge.chainOnlyRespectRuns',
-    'countdown.enabled',
     'countdown.decayPerStep',
-    'countdown.countdownImmune'.replace('countdown.countdownImmune', 'countdown.newTileImmune'),
-    'countdown.expiredAction',
+    'countdown.newTileImmune',
     'countdown.marking',
-    'goal.familyMode',
-    'goal.targetX',
-    'goal.specificSubstance',
-    'goal.requiredCount',
-    'goal.winEnabled',
-    'goal.requireOnBoard',
-    'lose.conditions',
     'system.undoLimit',
     'system.saveMode',
     'system.importConflict',
@@ -110,14 +100,11 @@ test('注册表顺序是哈希格式的一部分', () => {
     'system.debugPanel',
     'system.exportFormat',
     'system.archiveMode',
-    'display.countdownDisplay',
     'display.animationSpeed',
     'display.colorMode',
     'display.highlightTarget',
-    'display.showNote',
     'display.targetGlow',
     'ugc.spawnRules',
-    'ugc.goals',
   ]);
 });
 
@@ -219,9 +206,6 @@ test('UGC 物质与反应参与哈希并可还原', () => {
     canSpawn: false,
     canReact: true,
     canBeProduct: true,
-    priority: 0,
-    color: 8,
-    note: 'custom',
   };
   const encoded = encodeConfig(enriched);
   const decoded = decodeConfig(encoded.id);
@@ -230,16 +214,17 @@ test('UGC 物质与反应参与哈希并可还原', () => {
   assert.ok(library.index.has('C2H5O'), 'UGC 物质必须出现在物质库中');
   assert.equal(decoded.config.ugc.substances.length, 1);
   assert.equal(decoded.config.ugc.reactions.length, 1);
-  assert.equal(decoded.config.substances.C2H5O.color, 8);
+  assert.equal(decoded.config.substances.C2H5O.canBeProduct, true);
   assert.equal(encodeConfig(decoded.config).id, encoded.id);
 });
 
-test('校验器报告不可达目标与规则缺失', () => {
+test('校验器报告目标态家族不可达与规则缺失', () => {
   const config = presetConfig('atom');
+  // 目标态阶梯本身不受元素上限约束，因此只能通过禁用全部目标态物质让家族真正不可达。
   const impossible = structuredClone(config);
-  impossible.goal.targetX = 8;
+  impossible.substances.CH2O.status = 0;
   const validation = validateConfigAssets(impossible);
-  assert.ok(validation.warnings.some((warning) => warning.includes('胜利目标不可达')));
+  assert.ok(validation.warnings.some((warning) => warning.includes('(CH2O)x 家族不可达')));
 
   const noSpawn = structuredClone(config);
   noSpawn.spawn.ratio = { C: 0, H: 0, O: 0 };
@@ -262,7 +247,9 @@ test('基础配置本身合法且默认值符合文档', () => {
   assert.equal(base.board.rows, 4);
   assert.equal(base.spawn.ratio.H, 2);
   assert.equal(base.merge.mode, 'chain');
-  assert.equal(base.countdown.enabled, true);
+  assert.equal(base.version, CONFIG_FORMAT_VERSION);
+  assert.equal(base.library.familyMaxX, 6);
+  assert.equal(base.countdown.newTileImmune, true);
   const validation = validateConfig(base);
   assert.deepEqual(validation.errors, []);
 });
@@ -276,4 +263,57 @@ test('导入冲突策略按文档处理', () => {
   const merged = mergeConfig(local, incoming, 'merge').config;
   assert.equal(merged.board.cols, incoming.board.cols);
   assert.equal(merged.spawn.ratio.H, incoming.spawn.ratio.H);
+});
+
+test('每份内置预设的目标态阶梯都完整可合成', () => {
+  for (const preset of listPresets()) {
+    const config = presetConfig(preset.key);
+    const assets = assetsOf(config);
+    const library = assets.library;
+    const family = library.substances
+      .filter((substance) => substance.familyX > 0)
+      .sort((left, right) => left.familyX - right.familyX);
+    assert.ok(family.length >= 1, `${preset.key} 至少要定义一级目标态`);
+    assert.equal(family[0].familyX, 1, `${preset.key} 的阶梯必须从 x=1 开始`);
+    for (const substance of family) {
+      assert.equal(substance.status, 1, `${preset.key}：阶梯成员 ${substance.key} 必须是稳定态`);
+    }
+    // 任意两个阶梯成员相加得到的更高级成员，只要物质库里有，就必须存在对应的合成规则。
+    const selfReaction = config.reaction?.allowSelfReaction !== false;
+    for (const left of family) {
+      for (const right of family) {
+        if (left === right && !selfReaction) continue;
+        const total = left.familyX + right.familyX;
+        const product = family.find((substance) => substance.familyX === total);
+        if (!product) continue;
+        const rules = assets.table.rules.filter(
+          (rule) => rule.product === library.index.get(product.key),
+        );
+        const leftIndex = library.index.get(left.key);
+        const rightIndex = library.index.get(right.key);
+        assert.ok(
+          rules.some((rule) => (rule.a === leftIndex && rule.b === rightIndex)
+            || (rule.a === rightIndex && rule.b === leftIndex)),
+          `${preset.key}：${left.key} + ${right.key} → ${product.key} 必须存在`,
+        );
+      }
+    }
+  }
+});
+
+test('旧格式的配置 ID 会被拒绝而不是按错误布局解读', () => {
+  const encoded = encodeConfig(presetConfig('standard'));
+  const decoded = decodeConfig(encoded.id);
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.version, CONFIG_FORMAT_VERSION);
+  assert.equal(encodeConfig(decoded.config).id, encoded.id, '当前格式必须可以往返');
+
+  const staleId = encoded.id.replace(
+    `CHO-${CONFIG_FORMAT_VERSION}-`,
+    `CHO-${CONFIG_FORMAT_VERSION - 1}-`,
+  );
+  const stale = decodeConfig(staleId);
+  assert.equal(stale.ok, false, '旧格式必须被拒绝');
+  assert.match(stale.error, /旧格式/);
+  assert.equal(stale.config, null, '被拒绝的配置不得交给调用方使用');
 });

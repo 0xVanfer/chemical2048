@@ -1,6 +1,6 @@
 # CHO-2048 · (CH2O)x 合成游戏
 
-棋盘上只生成 C、H、O 三种单原子，每次滑动把相邻的两个方块按原子守恒合成一个新物质，目标是合成 (CH2O)x 家族的分子。所有反应、物质、状态和胜负条件都由一份可配置、可分享的配置决定。
+棋盘上只生成 C、H、O 三种单原子，每次滑动把相邻的两个方块按原子守恒合成一个新物质，目标是合成 (CH2O)x 家族的分子。所有反应、物质、状态与显示方式都由一份可配置、可分享的配置决定，对局本身没有终点。
 
 玩法规则、配置格式与实现结构分别记录在 `docs/` 下。
 
@@ -10,6 +10,7 @@
 
 - Node.js 20 或更高版本，用于内置测试运行器与静态服务。
 - 任意现代浏览器，用于游戏界面。
+- 浏览器机械测试需要 Chrome for Testing 的独立 headless shell，用 `scripts/install-headless-browser.sh` 安装到 `~/.workbuddy/tools/` 下；不装也能运行游戏与全部 Node 测试，只是跑不了浏览器检查。
 - 源码是原生 ES Module，没有构建步骤，也没有第三方包。
 
 ## 运行
@@ -26,14 +27,15 @@
 单独执行某一环节：
 
 ```
-bash scripts/check-env.sh        # 环境检查
-bash scripts/check-deps.sh       # 依赖检查
-bash scripts/check-config.sh     # 配置检查
-bash scripts/test.sh [unit|flow] # 单元测试与全流程测试
-bash scripts/start-frontend.sh   # 开发者端口启动前端
-bash scripts/start-frontend-ai.sh# AI 专用端口启动前端
-bash scripts/stop-frontend.sh    # 按端口停止前端
-bash scripts/browser-check.sh    # 真实浏览器机械测试（需要可启动的本机 Chrome）
+bash scripts/check-env.sh         # 环境检查
+bash scripts/check-deps.sh        # 依赖检查
+bash scripts/check-config.sh      # 配置检查
+bash scripts/test.sh [unit|flow]  # 单元测试与全流程测试
+bash scripts/install-headless-browser.sh # 安装独立无头浏览器（浏览器检查需要，只需一次）
+bash scripts/start-frontend.sh    # 开发者端口启动前端
+bash scripts/start-frontend-ai.sh # AI 专用端口启动前端
+bash scripts/stop-frontend.sh     # 按端口停止前端
+bash scripts/browser-check.sh     # 无头浏览器机械测试（无窗口）
 bash scripts/check-published.sh <站点根地址>  # 校验已发布站点：文件一致性与模块图
 ```
 
@@ -43,8 +45,8 @@ bash scripts/check-published.sh <站点根地址>  # 校验已发布站点：文
 
 ```
 src/core        元素、元素计数式、物质库、反应表、状态策略、配置注册表与哈希编码
-src/game        棋盘、滑动合并、生成池、倒计时与胜负判定
-src/ui          界面层：棋盘渲染、信息区、各编辑器面板、通知栈
+src/game        棋盘、滑动合并、生成池与倒计时
+src/ui          界面层：棋盘渲染、信息区、设置页与各分区面板、通知栈
 tests/unit      单元测试
 tests/flow      全流程机械测试与前端流程测试
 scripts         各环节脚本

@@ -12,7 +12,7 @@ import { assetsOf } from '../../core/config/index.js';
 import { ARCHIVE_MODES, IMPORT_CONFLICTS } from '../../core/config/options.js';
 import { actionButton, analysisBlock, summaryBlock, validationBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-2';
+import { notify, notifyError } from '../notifications.js?v=20260920-6';
 import { saveNamed } from '../storage.js';
 
 /**

@@ -3,9 +3,12 @@
  *
  * A substance is a normalised element-count formula plus everything the game needs to
  * know about it: its status, whether it may be generated, whether it may take part in a
- * reaction as a reactant, whether it may be a reaction product, its display priority,
- * its colour and a free note. Nothing in this module hard codes a substance list: a
- * record is always derived from the active element set and the configured library rules.
+ * reaction as a reactant, whether it may be a reaction product, and the palette index the
+ * renderer colours it with. The colour is derived from the composition by the library, so
+ * every configuration renders the same composition the same way and nothing about the
+ * appearance is a per-substance setting. Nothing in this module hard codes a substance
+ * list: a record is always derived from the active element set and the configured library
+ * rules.
  */
 
 import {
@@ -17,6 +20,7 @@ import {
   tryParseFormula,
 } from './formula.js';
 import { DEFAULT_ELEMENTS } from './elements.js';
+import { enforceStructureStatus } from './status-policy.js';
 import {
   STATUS,
   canBeProductWithStatus,
@@ -88,16 +92,18 @@ export function isOffRatio(counts, elements = DEFAULT_ELEMENTS) {
  * @param {boolean} [input.canSpawn] Override for the generation permission.
  * @param {boolean} [input.canReact] Permission to act as a reactant.
  * @param {boolean} [input.canBeProduct] Override for the product permission.
- * @param {number} [input.priority] Display and reaction priority, 0 to 8.
- * @param {number} [input.color] Colour code.
- * @param {string} [input.note] Free note.
+ * @param {number} [input.color] Palette index, derived from the composition by the library.
+ * @param {object} [input.policy] Status policy, used to clamp a stable status on a composition
+ *   that has no real structure.
  * @param {string} [input.source] "generated" or "ugc".
  * @returns {object} Substance record.
  */
 export function makeSubstance(input) {
   const elements = input.elements ?? DEFAULT_ELEMENTS;
   const counts = input.counts.slice();
-  const status = normalizeStatus(input.status ?? STATUS.STABLE);
+  const requested = normalizeStatus(input.status ?? STATUS.STABLE);
+  // A composition without a real structure can never be stable, whichever way the status arrived.
+  const status = enforceStructureStatus(requested, counts, elements, input.policy);
   return {
     counts,
     key: substanceKey(counts, elements),
@@ -105,9 +111,7 @@ export function makeSubstance(input) {
     canSpawn: input.canSpawn ?? canSpawnWithStatus(status),
     canReact: input.canReact ?? true,
     canBeProduct: input.canBeProduct ?? canBeProductWithStatus(status),
-    priority: Number.isInteger(input.priority) ? input.priority : 0,
     color: Number.isInteger(input.color) ? input.color : 0,
-    note: typeof input.note === 'string' ? input.note : '',
     whitelisted: isWhitelisted(status),
     ticks: statusTicks(status),
     atoms: totalAtoms(counts),

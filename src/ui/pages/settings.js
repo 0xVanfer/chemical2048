@@ -11,8 +11,8 @@
  */
 
 import { summarizeConfig } from '../../core/config/index.js';
-import { el } from '../dom.js';
-import { notify } from '../notifications.js?v=20260920-2';
+import { el, shortHash } from '../dom.js';
+import { notify } from '../notifications.js?v=20260920-6';
 import { summaryBlock } from '../panels/shared.js';
 import { sectionByKey, SETTINGS_SECTIONS } from './sections.js';
 
@@ -65,6 +65,10 @@ export function createSettingsPage(input) {
   /**
    * Render the section index.
    *
+   * The configuration ID belongs to the configuration, not to the running round, so it is shown
+   * here rather than during play: this is where a player copies it to share the exact rules they
+   * are playing with.
+   *
    * @returns {void}
    */
   function renderIndex() {
@@ -91,8 +95,20 @@ export function createSettingsPage(input) {
         { label: '棋盘', value: summary.board },
         { label: '物质', value: `${summary.substanceTotal} 种` },
         { label: '启用规则', value: `${summary.ruleEnabled} / ${summary.ruleTotal}` },
-        { label: '目标', value: summary.target },
+        { label: '倒计时', value: summary.countdown },
       ]),
+      el('div.hash-row', {
+        children: [
+          el('span.tag', { text: '配置 ID' }),
+          el('span.hash', { text: shortHash(api.configId, 26, 10), attrs: { title: api.configId } }),
+          el('span.tag', { text: `${api.configId.length} 字符` }),
+          el('button', {
+            text: '复制',
+            attrs: { type: 'button' },
+            on: { click: () => api.copyHash() },
+          }),
+        ],
+      }),
       el('div.settings-list', { children: cards }),
     );
   }

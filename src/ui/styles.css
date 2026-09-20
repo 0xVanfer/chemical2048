@@ -195,6 +195,13 @@ textarea.mono {
   -webkit-overflow-scrolling: touch;
   gap: 12px;
   padding-bottom: 12px;
+  /* 宽屏上把内容收进一个可读宽度：表格列拉满整行时行距过大会难以对照。 */
+  align-items: center;
+}
+
+.view-settings > * {
+  width: 100%;
+  max-width: 1180px;
 }
 
 /* ---------- 顶部信息区 ---------- */
@@ -272,7 +279,9 @@ textarea.mono {
 }
 
 .hash-row {
+  /* 配置 ID 每段长度不定，窄屏上允许换行，避免「字符数」标签被挤掉。 */
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -398,20 +407,14 @@ textarea.mono {
   font-size: calc(var(--cell) * 0.15);
 }
 
+/* 方块次行：不稳定态的剩余步数。稳定态该行为空，因此这里只负责排版。 */
 .tile .meta {
-  font-size: calc(var(--cell) * 0.15);
-  opacity: 0.86;
-  font-weight: 500;
-}
-
-.tile .ticks {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: calc(var(--cell) * 0.19);
-  font-weight: 700;
+  font-size: calc(var(--cell) * 0.17);
   font-variant-numeric: tabular-nums;
-  opacity: 0.95;
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .tile.target {
@@ -455,45 +458,6 @@ textarea.mono {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
   color: var(--text);
-}
-
-/* 对局结果提示。它排在棋盘下方、参与正常布局，绝不覆盖棋盘。 */
-.banner {
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 520px;
-  margin: 0;
-  padding: 10px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-}
-
-.banner[data-kind="won"] {
-  border-left-color: var(--success);
-}
-
-.banner[data-kind="lost"] {
-  border-left-color: var(--warn);
-}
-
-.banner .headline {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.banner .detail {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.banner .hint {
-  font-size: 12px;
 }
 
 @keyframes tile-enter {
@@ -621,6 +585,95 @@ textarea.mono {
 
 .section-actions button {
   flex: 1 1 auto;
+}
+
+/* ---------- 小课堂 ---------- */
+
+/* 讲解卡片：方块里双击弹出来的就是它，设置里的小课堂分区也是同一份内容。 */
+.lesson-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 13px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.lesson-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-head .formula {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.lesson-head .lesson-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.lesson-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lesson-detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.lesson-tips {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.lesson-lines {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.lesson-lines .label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.lesson-lines .line {
+  font-size: 12px;
+  padding: 3px 8px;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+}
+
+.dialog .lesson {
+  /* 弹层里已经有边框与背景，讲解卡片不再叠加一层。 */
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* ---------- 通知栈 ---------- */
@@ -838,23 +891,45 @@ textarea.mono {
 table.grid {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 table.grid th,
 table.grid td {
-  padding: 7px 9px;
+  padding: 9px 11px;
   text-align: left;
+  vertical-align: top;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 
+/* 表头保持一行高并用次级色，数据行才不会和表头混在一起。 */
 table.grid th {
   position: sticky;
   top: 0;
   background: var(--bg-inset);
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
   z-index: 1;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* 斑马纹：宽屏上列很宽，行与行之间需要一个可跟踪的参照。 */
+table.grid tbody tr:nth-child(even) td {
+  background: var(--bg-inset);
+}
+
+/* 数值列右对齐并用等宽数字，位数不同的数值才能按位对齐。 */
+table.grid th.num,
+table.grid td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 table.grid tr.offratio td:nth-child(2) {
@@ -869,6 +944,46 @@ table.grid tr.target td:nth-child(2) {
 table.grid td.mono,
 table.grid td .mono {
   font-family: var(--mono);
+}
+
+/* 表格里的控件：字号跟随表格正文，控件不再额外撑高整行。
+   复选框是行高的主要来源：默认的 min-height 让它按触控尺寸渲染，
+   再叠加行盒的基线间隙，一行表格就会高到七十几像素。 */
+table.grid select,
+table.grid input:not([type="checkbox"]) {
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+table.grid input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: 0 0 auto;
+}
+
+/* 单元格里的复选框标签排成一行，中间不留基线间隙。 */
+table.grid td label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* 触摸设备上可点击元素仍然要保持 44×44：标签本身撑满触控尺寸，
+   复选框保持小尺寸外观，两者叠在一起，行的总高度不变。 */
+@media (pointer: coarse) {
+  table.grid select,
+  table.grid input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  table.grid td label {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .field {
@@ -936,8 +1051,10 @@ table.grid td .mono {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -1042,10 +1159,6 @@ textarea.code {
   select,
   textarea {
     font-size: 16px;
-  }
-
-  .stat.optional {
-    display: none;
   }
 
   .stage {
@@ -1184,10 +1297,6 @@ textarea.code {
 
   .view-play .toolbar {
     align-self: start;
-  }
-
-  .stat.optional {
-    display: none;
   }
 
   .hud-stats {

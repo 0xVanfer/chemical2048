@@ -6,9 +6,8 @@
  * change. Elements are keyed by tile id, which the engine keeps across moves, so a tile that
  * moves keeps its identity while a merged tile disappears and its product appears in place.
  *
- * The board never tolerates anything drawn on top of it: the end of game message is an in flow
- * banner below the board rather than an overlay. An overlay used to sit on the board surface with
- * a blurred translucent background, which made the board unreadable on every device.
+ * The board never tolerates anything drawn on top of it, and a round has no outcome to show, so
+ * nothing is rendered around the board besides the tiles themselves.
  *
  * The cell size comes from the space the stage really offers (see `layout.js`) and is recomputed
  * whenever that space changes, which is what makes the board fully visible on a narrow phone.
@@ -16,13 +15,14 @@
  * Appearance otherwise follows the configuration:
  * - the colour mode decides whether a tile is coloured by substance, by status or by both;
  * - target family tiles get a highlight border, off ratio tiles get diagonal stripes;
- * - the countdown display decides whether the remaining steps are shown as a number, and
- *   whether that number is colour graded;
  * - the animation speed maps to the transition duration.
+ *
+ * A tile carries two lines: its formula, and below it the steps left before its countdown runs
+ * out. A stable tile has no countdown, so its second line stays empty.
  */
 
 import { COLOR_PALETTE } from '../core/substance.js';
-import { STATUS, statusTicks } from '../core/status.js';
+import { STATUS } from '../core/status.js';
 import { el } from './dom.js';
 import { CELL_GAP, computeCellSize, measureBox } from './layout.js';
 
@@ -66,7 +66,6 @@ function readShellPadding(node) {
  *
  * @param {object} input View input.
  * @param {HTMLElement} input.boardElement Container for the grid and tiles.
- * @param {HTMLElement} input.bannerElement In flow element that carries the end of game message.
  * @param {HTMLElement} input.stageElement Element whose free space the board must fit into.
  * @param {() => object} input.getGame Returns the current game state.
  * @param {() => object} input.getConfig Returns the current configuration.
@@ -75,7 +74,6 @@ function readShellPadding(node) {
  */
 export function createBoardView(input) {
   const boardElement = input.boardElement;
-  const bannerElement = input.bannerElement;
   const stageElement = input.stageElement;
   const tiles = new Map();
   const positions = new Map();
@@ -118,12 +116,9 @@ export function createBoardView(input) {
       width: typeof window !== 'undefined' ? window.innerWidth : 640,
       height: typeof window !== 'undefined' ? window.innerHeight : 480,
     });
-    const bannerBox = bannerElement && !bannerElement.hidden
-      ? measureBox(bannerElement, { width: 0, height: 0 })
-      : { width: 0, height: 0 };
     return {
       width: Math.max(0, stageBox.width - padding * 2),
-      height: Math.max(0, stageBox.height - padding * 2 - bannerBox.height),
+      height: Math.max(0, stageBox.height - padding * 2),
     };
   }
 
@@ -229,20 +224,11 @@ export function createBoardView(input) {
     if (!created && tile.flashUntil > Date.now()) node.classList.add('flash');
 
     const formulaClass = tile.key.length <= 3 ? 'formula' : tile.key.length <= 5 ? 'formula small' : 'formula tiny';
-    const meta = substance.familyX > 0 ? `x=${substance.familyX}` : `${substance.atoms} 原子`;
+    const remaining = tile.ticksLeft === null ? '' : `剩 ${Math.max(0, tile.ticksLeft)} 步`;
     const children = [
       el('span', { class: formulaClass, text: tile.key }),
-      el('span.meta', { text: context.showNote && substance.note ? substance.note : meta }),
+      el('span.meta', { text: remaining }),
     ];
-    if (context.countdownDisplay !== 'none' && tile.ticksLeft !== null) {
-      const ticks = el('span.ticks', { text: String(Math.max(0, tile.ticksLeft)) });
-      if (context.countdownDisplay === 'numberColor') {
-        const max = Math.max(1, statusTicks(tile.status));
-        const ratio = Math.min(1, Math.max(0, tile.ticksLeft / max));
-        ticks.style.color = `hsl(${Math.round(ratio * 120)}, 90%, 62%)`;
-      }
-      children.push(ticks);
-    }
     node.replaceChildren(...children);
     const stride = cellSize + gap;
     node.style.transform = `translate(${col * stride}px, ${row * stride}px)`;
@@ -250,7 +236,7 @@ export function createBoardView(input) {
   }
 
   /**
-   * Render the board and the end of game banner.
+   * Render every tile of the board.
    *
    * @returns {void}
    */
@@ -261,10 +247,8 @@ export function createBoardView(input) {
     const config = input.getConfig();
     const context = {
       colorMode: config.display?.colorMode ?? 'hybrid',
-      countdownDisplay: config.display?.countdownDisplay ?? 'numberColor',
       highlightTarget: config.display?.highlightTarget !== false,
       targetGlow: config.display?.targetGlow !== false,
-      showNote: Boolean(config.display?.showNote),
     };
 
     const live = new Set();
@@ -284,35 +268,39 @@ export function createBoardView(input) {
       node.style.transform = `${node.style.transform} scale(0.86)`;
       window.setTimeout(() => node.remove(), 180);
     }
-
-    renderBanner(game);
   }
 
   /**
-   * Render the end of game message into the in flow banner.
+   * Map a viewport point to a board cell.
    *
-   * @param {object} game Game state.
-   * @returns {void}
+   * The mapping reads the grid geometry instead of hit testing the element under the pointer: a
+   * tile slides with a transform, so during an animation the element under the pointer can belong
+   * to a neighbouring cell while the player is clearly pointing at the cell they can see.
+   *
+   * @param {number} x Viewport x coordinate.
+   * @param {number} y Viewport y coordinate.
+   * @returns {{ row: number, col: number }|null} Cell coordinates, or null when the point is outside.
    */
-  function renderBanner(game) {
-    if (!bannerElement) return;
-    if (game.status === 'playing') {
-      bannerElement.hidden = true;
-      bannerElement.replaceChildren();
-      return;
-    }
-    const won = game.status === 'won';
-    bannerElement.hidden = false;
-    bannerElement.dataset.kind = won ? 'won' : 'lost';
-    bannerElement.replaceChildren(
-      el('span.headline', { text: won ? '合成完成' : '本局结束' }),
-      el('span.detail', { text: game.reason || (won ? '已达成目标态' : '未能达成目标态') }),
-      el('span.hint', {
-        text: won
-          ? '可以重开、去设置里换一个配置，或者复制配置 ID 分享给他人。'
-          : '可以撤销、重开，或者去设置里调整配置后重新开始。',
-      }),
-    );
+  function cellAt(x, y) {
+    const game = input.getGame();
+    const rect = boardElement.getBoundingClientRect?.();
+    if (!rect) return null;
+    const stride = cellSize + gap;
+    if (stride <= 0) return null;
+    const col = Math.floor((x - rect.left) / stride);
+    const row = Math.floor((y - rect.top) / stride);
+    if (row < 0 || col < 0 || row >= game.rows || col >= game.cols) return null;
+    return { row, col };
+  }
+
+  /**
+   * Read the grid geometry the last layout produced.
+   *
+   * @returns {{ cell: number, gap: number, rows: number, cols: number }} Geometry.
+   */
+  function metrics() {
+    const game = input.getGame();
+    return { cell: cellSize, gap, rows: game.rows, cols: game.cols };
   }
 
   /**
@@ -344,6 +332,8 @@ export function createBoardView(input) {
     render,
     layout,
     measure,
+    cellAt,
+    metrics,
     destroy() {
       observer?.disconnect();
       observer = null;

@@ -6,16 +6,18 @@
  * configuration, and the hash is expected to move with every edit. This is the automated stand in
  * for clicking through the interface.
  *
- * Two invariants are asserted on every step because they are what the interface was rewritten for:
- * the playing surface and the settings surface are never both visible, and the board container
- * never holds anything but the board.
+ * Three invariants are asserted on every step because they are what the interface was rewritten
+ * for: the playing surface and the settings surface are never both visible, the board container
+ * never holds anything but the board, and playing a round never raises a notification.
  */
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { el } from '../../src/ui/dom.js';
+import { STATUS } from '../../src/core/status.js';
 import { installDomShim } from '../support/dom-shim.js';
+import { STORAGE_KEYS } from '../../src/ui/storage.js';
 
 let environment = null;
 let uiModule = null;
@@ -66,12 +68,26 @@ function stepCount() {
 }
 
 /**
- * Read the hash text shown in the HUD.
+ * Read the configuration ID of the last committed configuration.
  *
- * @returns {string} Hash text.
+ * The ID is shown on the settings index rather than during play, so the flow test reads it from
+ * the local archive that every commit writes; that value is available from either surface.
+ *
+ * @returns {string} Configuration ID.
  */
-function hashText() {
-  return environment.byId.get('hud').querySelectorAll('.hash')[0]?.textContent ?? '';
+function configIdText() {
+  const raw = environment.window.localStorage.getItem(STORAGE_KEYS.CONFIG_KEY);
+  if (!raw) return '';
+  return JSON.parse(raw).id ?? '';
+}
+
+/**
+ * Read the notification stack.
+ *
+ * @returns {object[]} Toast elements currently on screen.
+ */
+function toasts() {
+  return environment.byId.get('toast-stack').children;
 }
 
 /**
@@ -161,7 +177,8 @@ test('类名里的多个类名会被拆成独立 token', () => {
   assert.equal(composed.className, 'tile flash target glow');
 });
 
-test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', () => {  const play = assertSurface('play');
+test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', () => {
+  const play = assertSurface('play');
   const board = environment.byId.get('board');
   const cells = board.querySelectorAll('.cell');
   assert.ok(cells.length >= 16, `棋盘应当渲染 16 个以上的格子，实际 ${cells.length}`);
@@ -171,16 +188,26 @@ test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', ()
   assert.equal(titles.length, 1);
   assert.match(titles[0].collectText(), /CHO-2048/);
   assert.equal(stepCount(), 0);
-  assert.ok(hashText().length > 10, '顶部应当显示缩略配置 ID');
-  assert.equal(environment.byId.get('board-banner').hidden, true, '对局进行中不得显示结果提示');
 
   const toolbar = environment.byId.get('toolbar');
-  for (const label of ['撤销', '重开', '认输', '新的一局']) {
+  for (const label of ['撤销', '重开', '新的一局']) {
     buttonByLabel(toolbar, label);
   }
   // 载入提示在首帧之前被移除，否则界面里会一直挂着一句「正在载入」。
   assert.equal(environment.byId.get('boot-note').isConnected, false, '启动成功后必须移除载入提示');
   assert.equal(environment.errors.length, 0);
+});
+
+test('对局信息区展示四项统计，且不展示配置 ID、目标与状态', () => {
+  const hud = environment.byId.get('hud');
+  assert.equal(hud.querySelectorAll('.hash').length, 0, '对局中不得显示配置 ID');
+  assert.equal(hud.querySelectorAll('.hash-row').length, 0, '对局中不得出现配置 ID 行');
+  const labels = hud.querySelectorAll('.stat .label').map((node) => node.collectText().trim());
+  assert.deepEqual(labels, ['步数', '最高产物', '最高 x', '棋盘占用'], '四项统计在任何宽度下都必须齐全');
+  const text = hud.collectText();
+  for (const forbidden of ['配置 ID', '目标', '状态', '认输']) {
+    assert.equal(text.includes(forbidden), false, `对局信息区不得出现「${forbidden}」`);
+  }
 });
 
 test('对局工具栏里不出现任何配置入口', () => {
@@ -189,7 +216,86 @@ test('对局工具栏里不出现任何配置入口', () => {
   for (const forbidden of ['默认配置', '导入导出', '物质库', '反应表', 'UGC', '调试面板']) {
     assert.equal(labels.includes(forbidden), false, `对局工具栏不得出现配置入口「${forbidden}」`);
   }
-  assert.deepEqual(labels, ['撤销', '重开', '认输', '新的一局']);
+  assert.deepEqual(labels, ['撤销', '重开', '新的一局']);
+});
+
+test('对局工具栏没有认输按钮', () => {
+  const labels = environment.byId.get('toolbar').querySelectorAll('button')
+    .map((node) => node.textContent.trim());
+  assert.equal(labels.includes('认输'), false, '对局没有胜负，因此不存在认输操作');
+});
+
+test('方块次行显示不稳定剩余步数，不再显示原子数量', () => {
+  assertSurface('play');
+  const tiles = liveTiles();
+  assert.ok(tiles.length >= 1, '棋盘上应当有方块');
+  for (const tile of tiles) {
+    const metas = tile.querySelectorAll('.meta');
+    assert.equal(metas.length, 1, '每个方块应当恰好有一个次行');
+    const text = metas[0].textContent.trim();
+    assert.match(
+      text,
+      /^(?:|剩 \d+ 步)$/,
+      `方块次行只能是「剩 N 步」或留空，实际「${text}」`,
+    );
+    assert.equal(/原子/.test(text), false, '方块次行不得显示原子数量');
+    assert.equal(/^x=/.test(text), false, '方块次行不得显示 x 值');
+  }
+});
+
+test('把单个原子改成不稳定后，方块立刻显示剩余步数并按时衰减', () => {
+  // 单原子是真实结构，默认稳定；把它改成不稳定 3 步后，棋盘上已有的方块必须立刻进入倒计时。
+  openSettings();
+  const setStatus = (formula, status) => {
+    openSettings();
+    const section = openSection('物质库');
+    const row = section.querySelectorAll('table.grid tbody tr')
+      .find((item) => String(item.children[0]?.collectText() ?? '').trim() === formula);
+    assert.ok(row, `物质库应当有 ${formula} 这一行`);
+    const select = row.querySelectorAll('select')[0];
+    assert.ok(select, `${formula} 行应当有状态下拉框`);
+    select.value = String(status);
+    select.dispatch({ type: 'change' });
+  };
+
+  try {
+    for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.UNSTABLE_3);
+    openSettingsIndex();
+    backToGame();
+
+    const board = environment.byId.get('board');
+    const metas = () => liveTiles().map(
+      (tile) => tile.querySelectorAll('.meta')[0]?.collectText().trim() ?? '',
+    );
+    const initial = metas();
+    assert.ok(initial.length >= 1, '棋盘上应当有方块');
+    for (const text of initial) {
+      assert.equal(text, '剩 3 步', `不稳定方块必须显示完整剩余步数，实际「${text}」`);
+    }
+
+    // 开局方块的位置是随机的，某个方向可能本来就动不了，因此逐个方向试到步数真的推进为止。
+    let advanced = false;
+    for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+      const before = stepCount();
+      environment.window.dispatch('keydown', { key });
+      if (stepCount() > before) {
+        advanced = true;
+        break;
+      }
+    }
+    assert.ok(advanced, '至少有一个方向应当推进步数');
+    const afterMove = metas();
+    assert.ok(afterMove.includes('剩 2 步'), '走一步之后已有的不稳定方块必须减少一步');
+    for (const text of afterMove) {
+      assert.match(text, /^剩 [123] 步$/, `不稳定方块必须始终显示剩余步数，实际「${text}」`);
+      assert.equal(/原子/.test(text), false, '不得回退到显示原子数量');
+    }
+  } finally {
+    // 把状态改回稳定，避免影响后面的用例。
+    for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.STABLE);
+    openSettingsIndex();
+    backToGame();
+  }
 });
 
 test('棋盘容器里只有格子与方块，没有任何覆盖层', () => {
@@ -205,6 +311,103 @@ test('棋盘容器里只有格子与方块，没有任何覆盖层', () => {
   assert.equal(environment.byId.get('board-shell').querySelectorAll('.board-overlay').length, 0);
 });
 
+/**
+ * List the tiles that are really on the board right now.
+ *
+ * A merged away tile is not removed from the DOM immediately: it gets a `leave` class and is
+ * detached 180 ms later, which never happens under the DOM shim because it does not advance
+ * timers. Reading every `.tile` would therefore count tiles that are already gone, so the leaving
+ * ones are filtered out the same way the browser check does it.
+ *
+ * @returns {object[]} Live tile elements.
+ */
+function liveTiles() {
+  return environment.byId.get('board').querySelectorAll('.tile')
+    .filter((tile) => !String(tile.className).includes('leave'));
+}
+
+/**
+ * Read the grid geometry the board is currently laid out with.
+ *
+ * The DOM shim anchors every element at the origin and reports a fixed box, so a cell centre can
+ * be computed from the cell size and gap the board wrote to its own style.
+ *
+ * @returns {{ cell: number, gap: number, stride: number, cols: number, rows: number }} Geometry.
+ */
+function boardGeometry() {
+  const board = environment.byId.get('board');
+  const cell = Number.parseFloat(board.style.getPropertyValue('--cell')) || 0;
+  const gap = Number.parseFloat(board.style.getPropertyValue('--gap')) || 0;
+  const cols = Number.parseInt(/repeat\((\d+)/.exec(board.style.gridTemplateColumns ?? '')?.[1] ?? '0', 10);
+  const cells = board.querySelectorAll('.cell').length;
+  const rows = cols > 0 ? Math.round(cells / cols) : 0;
+  return { board, cell, gap, stride: cell + gap, cols, rows };
+}
+
+/**
+ * Centre of a cell in viewport coordinates.
+ *
+ * @param {number} row Row index.
+ * @param {number} col Column index.
+ * @param {object} geometry Geometry from boardGeometry.
+ * @returns {{ x: number, y: number }} Point.
+ */
+function cellCentre(row, col, geometry) {
+  const rect = geometry.board.getBoundingClientRect();
+  return {
+    x: rect.left + col * geometry.stride + geometry.cell / 2,
+    y: rect.top + row * geometry.stride + geometry.cell / 2,
+  };
+}
+
+/**
+ * Read which cells currently hold a tile, from the transforms the board wrote.
+ *
+ * A tile element that has left the board keeps its markup until its exit animation finishes; the
+ * shim never advances timers, so those nodes are still in the tree and must be skipped, otherwise
+ * a cell that is already empty looks occupied.
+ *
+ * @param {object} geometry Geometry from boardGeometry.
+ * @returns {Array<{ row: number, col: number }>} Occupied cells.
+ */
+function occupiedCells(geometry) {
+  return geometry.board.querySelectorAll('.tile')
+    .filter((node) => !node.classList.contains('leave'))
+    .map((node) => {
+      const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(node.style.transform ?? '');
+      if (!match) return null;
+      return {
+        col: Math.round(Number(match[1]) / geometry.stride),
+        row: Math.round(Number(match[2]) / geometry.stride),
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Dispatch two quick taps at one point.
+ *
+ * @param {{x: number, y: number}} point Viewport point.
+ * @param {number} [pointerId] First pointer id.
+ * @returns {void}
+ */
+function doubleTapAt(point, pointerId = 41) {
+  const shell = environment.byId.get('board-shell');
+  for (const id of [pointerId, pointerId + 1]) {
+    shell.dispatch({ type: 'pointerdown', pointerId: id, clientX: point.x, clientY: point.y });
+    shell.dispatch({ type: 'pointerup', pointerId: id, clientX: point.x, clientY: point.y });
+  }
+}
+
+/**
+ * Read the currently open dialog, if any.
+ *
+ * @returns {object|null} Dialog element.
+ */
+function openDialogElement() {
+  return environment.byId.get('dialog-root').querySelectorAll('.dialog')[0] ?? null;
+}
+
 test('方向键滑动推进步数，撤销回退', () => {
   const before = stepCount();
   for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
@@ -217,15 +420,123 @@ test('方向键滑动推进步数，撤销回退', () => {
   assert.ok(afterUndo < afterMoves, `撤销应当回退步数：${afterMoves} → ${afterUndo}`);
 });
 
+test('双击棋盘上的方块打开小课堂讲解', () => {
+  // 先离开再回到对局，把可能残留的轻触与弹层清掉，这条用例因此与执行顺序无关。
+  openSettings();
+  backToGame();
+  const geometry = boardGeometry();
+  assert.ok(geometry.cell > 0, '棋盘必须已经完成布局');
+  assert.ok(geometry.rows >= 3 && geometry.cols >= 3, '棋盘行列数应当可读');
+
+  const occupied = occupiedCells(geometry);
+  assert.ok(occupied.length >= 1, '棋盘上应当有方块');
+  doubleTapAt(cellCentre(occupied[0].row, occupied[0].col, geometry));
+
+  const dialog = openDialogElement();
+  assert.ok(dialog, '双击方块应当打开讲解弹层');
+  assert.equal(dialog.querySelectorAll('.lesson').length, 1, '弹层里应当恰好有一篇讲解');
+  const text = dialog.collectText();
+  assert.ok(text.length > 40, `讲解应当有实质内容，实际 ${text.length} 字`);
+  assert.match(text, /个原子/, '讲解应当给出该物质的原子数');
+  // 单原子没有合成方式，只有可以变成什么；两者至少出现一个。
+  assert.match(text, /怎么合成|还能变成/, '讲解应当给出反应线索');
+
+  buttonByLabel(dialog, '知道了').click();
+  assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+  assertSurface('play');
+});
+
+test('双击空格子不会打开讲解', () => {
+  openSettings();
+  backToGame();
+  const geometry = boardGeometry();
+  const taken = new Set(occupiedCells(geometry).map((cell) => `${cell.row},${cell.col}`));
+  let probed = 0;
+  for (let index = 0; index < geometry.rows * geometry.cols; index += 1) {
+    const row = Math.floor(index / geometry.cols);
+    const col = index % geometry.cols;
+    if (taken.has(`${row},${col}`)) continue;
+    probed += 1;
+    doubleTapAt(cellCentre(row, col, geometry), 51 + probed * 2);
+    assert.equal(openDialogElement(), null, `空格子（第 ${row} 行第 ${col} 列）不应打开讲解`);
+    if (probed >= 3) break;
+  }
+  assert.ok(probed >= 3, '棋盘上应当有空格子可供检查');
+});
+
+test('滑动不会打开讲解，滑动之后的轻触也不会与之配对', () => {
+  openSettings();
+  backToGame();
+  const geometry = boardGeometry();
+  const occupied = occupiedCells(geometry);
+  assert.ok(occupied.length >= 1, '棋盘上应当有方块');
+  const origin = cellCentre(occupied[0].row, occupied[0].col, geometry);
+  const shell = environment.byId.get('board-shell');
+  const before = stepCount();
+
+  // 四个方向里至少有一个能真正推动棋盘，逐次尝试直到步数前进。
+  let advanced = false;
+  for (const [dx, dy, id] of [[1, 0, 71], [0, 1, 73], [-1, 0, 75], [0, -1, 77]]) {
+    shell.dispatch({ type: 'pointerdown', pointerId: id, clientX: origin.x, clientY: origin.y });
+    shell.dispatch({
+      type: 'pointermove',
+      pointerId: id,
+      clientX: origin.x + dx * geometry.stride * 2,
+      clientY: origin.y + dy * geometry.stride * 2,
+    });
+    shell.dispatch({
+      type: 'pointerup',
+      pointerId: id,
+      clientX: origin.x + dx * geometry.stride * 2,
+      clientY: origin.y + dy * geometry.stride * 2,
+    });
+    assert.equal(openDialogElement(), null, '滑动不应打开讲解');
+    if (stepCount() > before) {
+      advanced = true;
+      break;
+    }
+  }
+  assert.ok(advanced, `四个方向都应当至少有一个能推动棋盘，步数停在 ${before}`);
+
+  // 紧接着在同一点再轻触一次：如果滑动没有清掉待配对的轻触，这里会误弹讲解。
+  shell.dispatch({ type: 'pointerdown', pointerId: 79, clientX: origin.x, clientY: origin.y });
+  shell.dispatch({ type: 'pointerup', pointerId: 79, clientX: origin.x, clientY: origin.y });
+  assert.equal(openDialogElement(), null, '滑动之后的单次轻触不应触发讲解');
+});
+
 test('设置入口进入独立的设置页，游戏视图同时隐藏', () => {
   const settings = openSettings();
   assert.equal(settings.querySelectorAll('.board').length, 0, '设置页不得包含棋盘');
   assert.equal(settings.querySelectorAll('.tile').length, 0, '设置页不得包含方块');
   const cards = settings.querySelectorAll('.settings-card').map((node) => node.collectText());
-  assert.equal(cards.length, 6, `设置分区应当有 6 项，实际 ${cards.length}`);
-  for (const name of ['默认配置与预设', '导入与导出', '物质库', '反应表', 'UGC 内容', '调试面板']) {
+  assert.equal(cards.length, 7, `设置分区应当有 7 项，实际 ${cards.length}`);
+  for (const name of ['小课堂', '默认配置与预设', '导入与导出', '物质库', '反应表', 'UGC 内容', '调试面板']) {
     assert.ok(cards.some((text) => text.includes(name)), `设置索引缺少「${name}」`);
   }
+});
+
+test('小课堂分区列出当前配置的稳定结构与讲解', () => {
+  const section = openSection('小课堂');
+  const text = section.collectText();
+  assert.match(text, /稳定结构/, '小课堂应当说明稳定结构的数量');
+  assert.match(text, /元素单质/, '小课堂应当列出元素单质');
+  assert.match(text, /糖类家族/, '小课堂应当列出糖类家族');
+  assert.match(text, /已知稳定结构/, '小课堂应当列出已知稳定结构');
+  const cards = section.querySelectorAll('.lesson');
+  assert.ok(cards.length >= 8, `小课堂应当给出若干篇讲解，实际 ${cards.length}`);
+  // 讲解必须包含稳定的真实结构，而不是库里的全部组合。
+  assert.ok(text.includes('水'), '小课堂应当讲解水');
+  assert.equal(text.includes('HO3'), false, '未命名组合不应出现在小课堂列表里');
+});
+
+test('设置索引展示配置 ID 并可复制', () => {
+  const settings = openSettingsIndex();
+  const hashes = settings.querySelectorAll('.hash');
+  assert.equal(hashes.length, 1, '设置索引应当展示当前配置 ID');
+  const shown = settings.collectText();
+  assert.match(shown, /配置 ID/, '设置索引应当标注配置 ID');
+  assert.match(shown, /字符/, '设置索引应当给出配置 ID 的长度');
+  buttonByLabel(settings, '复制');
 });
 
 test('停留在设置页时方向键不会驱动棋盘', () => {
@@ -238,7 +549,7 @@ test('停留在设置页时方向键不会驱动棋盘', () => {
 });
 
 test('物质库分区改状态会立即重算哈希', () => {
-  const before = hashText();
+  const before = configIdText();
   const section = openSection('物质库');
   const rows = section.querySelectorAll('table.grid tbody tr');
   assert.ok(rows.length > 4, `物质库应当有若干物质，实际 ${rows.length}`);
@@ -246,7 +557,7 @@ test('物质库分区改状态会立即重算哈希', () => {
   assert.ok(selects.length >= 1, '第一行应当有状态下拉框');
   selects[0].value = '0';
   selects[0].dispatch({ type: 'change' });
-  assert.notEqual(hashText(), before, '物质状态改变必须改变配置哈希');
+  assert.notEqual(configIdText(), before, '物质状态改变必须改变配置 ID');
   assertSurface('settings');
 });
 
@@ -258,29 +569,29 @@ test('反应表分区可以筛选并切换整表开关', () => {
   assert.ok(tableToggle, '反应表分区应当提供启用开关');
   const rows = section.querySelectorAll('table.grid tbody tr');
   assert.ok(rows.length > 10, `反应表应当有若干规则，实际 ${rows.length}`);
-  const before = hashText();
+  const before = configIdText();
   tableToggle.checked = false;
   tableToggle.dispatch({ type: 'change', target: tableToggle });
-  assert.notEqual(hashText(), before, '关闭反应表必须改变哈希');
+  assert.notEqual(configIdText(), before, '关闭反应表必须改变配置 ID');
   tableToggle.checked = true;
   tableToggle.dispatch({ type: 'change', target: tableToggle });
 });
 
 test('UGC 分区可以新增物质并写入哈希', () => {
-  const before = hashText();
+  const before = configIdText();
   const section = openSection('UGC 内容');
   const formulaInput = section.querySelectorAll('input')
     .find((node) => String(node.attributes.get('placeholder')).includes('元素计数式'));
   assert.ok(formulaInput, 'UGC 分区应当提供物质输入框');
-  // C4H8O4 超出了当前物质库的元素上限，必须通过 UGC 声明才能存在。
-  formulaInput.value = 'C4H8O4';
+  // C5H12O 既不是目标态也不在已知结构清单里，因此只能通过 UGC 声明才能进入物质库。
+  formulaInput.value = 'C5H12O';
   formulaInput.dispatch({ type: 'change' });
   buttonByLabel(section, '添加物质').click();
-  assert.notEqual(hashText(), before, '新增 UGC 物质必须改变哈希');
-  assert.match(section.collectText(), /C4H8O4/);
+  assert.notEqual(configIdText(), before, '新增 UGC 物质必须改变配置 ID');
+  assert.match(section.collectText(), /C5H12O/);
 });
 
-test('导入导出分区的哈希与顶部一致', () => {
+test('导入导出分区给出可回填校验的配置 ID', () => {
   const section = openSection('导入与导出');
   const areas = section.querySelectorAll('textarea');
   assert.ok(areas.length >= 2, '导入导出分区应当有导出与导入两个输入区');
@@ -293,12 +604,12 @@ test('导入导出分区的哈希与顶部一致', () => {
 });
 
 test('默认配置分区可以切换预设并重建棋盘', () => {
-  const before = hashText();
+  const before = configIdText();
   const section = openSection('默认配置与预设');
   const cards = section.querySelectorAll('.preset-card');
   assert.ok(cards.length >= 8, `内置预设应当有 8 个，实际 ${cards.length}`);
   cards.find((node) => node.collectText().includes('原子')).click();
-  assert.notEqual(hashText(), before, '切换预设必须改变哈希');
+  assert.notEqual(configIdText(), before, '切换预设必须改变配置 ID');
   const title = environment.byId.get('hud').querySelectorAll('.hud-title')[0].collectText();
   assert.match(title, /原子/, '顶部标题应当显示当前预设名称');
   // 载入预设后应当留在设置页，而不是把玩家丢回棋盘。
@@ -355,12 +666,28 @@ test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算�
   assert.equal(stepCount(), afterMove, '同一个手势只能结算一次');
 });
 
-test('对局结束提示排在棋盘下方，不会覆盖棋盘', () => {
-  buttonByLabel(environment.byId.get('toolbar'), '认输').click();
-  const banner = environment.byId.get('board-banner');
-  assert.equal(banner.hidden, false, '认输后应当显示结果提示');
-  assert.match(banner.collectText(), /本局结束/);
-  assert.equal(environment.byId.get('board-shell').querySelectorAll('.board-overlay').length, 0);
+test('对局过程中不出现任何信息提示', () => {
+  assertSurface('play');
+  // 先清空设置操作留下的反馈，再连续滑动，确认对局本身不产生任何气泡。
+  for (const toast of [...toasts()]) toast.remove();
+  const shell = environment.byId.get('board-shell');
+  for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown']) {
+    environment.window.dispatch('keydown', { key });
+  }
+  shell.dispatch({ type: 'pointerdown', pointerId: 3, clientX: 200, clientY: 200 });
+  shell.dispatch({ type: 'pointermove', pointerId: 3, clientX: 200, clientY: 130 });
+  shell.dispatch({ type: 'pointerup', pointerId: 3, clientX: 200, clientY: 130 });
+  assert.deepEqual(
+    toasts().map((node) => node.collectText()),
+    [],
+    '滑动与合成都不得弹出通知气泡',
+  );
+  buttonByLabel(environment.byId.get('toolbar'), '撤销').click();
+  assert.equal(toasts().length, 0, '撤销也不得弹出通知气泡');
+  buttonByLabel(environment.byId.get('toolbar'), '重开').click();
+  assert.equal(toasts().length, 0, '重开也不得弹出通知气泡');
+  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  assert.equal(toasts().length, 0, '开始新的一局也不得弹出通知气泡');
 });
 
 test('本地存档写入了当前配置', () => {
@@ -369,4 +696,7 @@ test('本地存档写入了当前配置', () => {
   const parsed = JSON.parse(stored);
   assert.ok(parsed.id.startsWith('CHO-'));
   assert.ok(parsed.config.board.rows >= 3);
+  // 配置里不再存在目标与失败条件字段。
+  assert.equal('goal' in parsed.config, false, '配置不得再保存目标字段');
+  assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');
 });

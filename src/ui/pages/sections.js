@@ -8,13 +8,20 @@
 
 import { createDebugPanel } from '../panels/debug-panel.js';
 import { createImportExportPanel } from '../panels/import-export.js';
+import { createLessonPanel } from '../panels/lesson-panel.js';
 import { createPresetPanel } from '../panels/presets.js';
-import { createReactionEditor } from '../panels/reaction-editor.js?v=20260920-2';
-import { createSubstanceEditor } from '../panels/substance-editor.js?v=20260920-2';
+import { createReactionEditor } from '../panels/reaction-editor.js?v=20260920-6';
+import { createSubstanceEditor } from '../panels/substance-editor.js?v=20260920-6';
 import { createUgcEditor } from '../panels/ugc-editor.js';
 
 /** All settings sections, in the order they are listed. */
 export const SETTINGS_SECTIONS = Object.freeze([
+  {
+    key: 'lessons',
+    name: '小课堂',
+    summary: '每个稳定结构的名称、讲解与合成方式；对局中双击方块也能看到。',
+    create: createLessonPanel,
+  },
   {
     key: 'presets',
     name: '默认配置与预设',
@@ -30,7 +37,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     key: 'substances',
     name: '物质库',
-    summary: '逐个设置物质的状态、生成与反应权限、优先级与颜色。',
+    summary: '逐个设置物质的状态、生成、反应与产物权限。',
     create: createSubstanceEditor,
   },
   {
@@ -42,7 +49,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     key: 'ugc',
     name: 'UGC 内容',
-    summary: '自定义新物质、新反应、特殊生成规则与目标。',
+    summary: '自定义新物质、新反应与特殊生成规则。',
     create: createUgcEditor,
   },
   {

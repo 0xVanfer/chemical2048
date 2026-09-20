@@ -14,7 +14,7 @@ import { summarizeConfig } from '../../core/config/index.js';
 import { actionButton, summaryBlock } from './shared.js';
 import { confirmDialog, promptDialog } from '../dialog.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-2';
+import { notify, notifyError } from '../notifications.js?v=20260920-6';
 import { listSaved, removeSaved, saveNamed } from '../storage.js';
 
 /**

@@ -18,7 +18,6 @@ import { addSubstance, generateLibrary, refreshSubstance } from '../library.js';
 import { addUgcRules, finalizeRules, generateRules } from '../reactions.js';
 import { STATUS } from '../status.js';
 import { normalizeStatus } from '../status.js';
-import { COLOR_COUNT } from '../substance.js';
 
 /** Separator used inside canonical rule keys. */
 const RULE_ARROW = ' = ';
@@ -60,6 +59,7 @@ export function buildAssets(config) {
     limits: libraryConfig.limits,
     minAtoms: libraryConfig.minAtoms,
     maxAtoms: libraryConfig.maxAtoms,
+    familyMaxX: libraryConfig.familyMaxX,
     order: libraryConfig.order,
     statusPolicy: config.statusPolicy,
   });
@@ -132,10 +132,7 @@ export function applySubstanceStates(library, states) {
       canSpawn: typeof stored.canSpawn === 'boolean' ? stored.canSpawn : undefined,
       canReact: typeof stored.canReact === 'boolean' ? stored.canReact : undefined,
       canBeProduct: typeof stored.canBeProduct === 'boolean' ? stored.canBeProduct : undefined,
-      priority: Number.isInteger(stored.priority) ? stored.priority : substance.priority,
-      color: Number.isInteger(stored.color) ? stored.color : substance.color,
-      note: typeof stored.note === 'string' ? stored.note : substance.note,
-    });
+    }, library);
   }
 }
 
@@ -190,9 +187,6 @@ export function exportSubstanceStates(library) {
       canSpawn: substance.canSpawn,
       canReact: substance.canReact,
       canBeProduct: substance.canBeProduct,
-      priority: substance.priority,
-      color: substance.color,
-      note: substance.note,
     };
   }
   return output;
@@ -230,9 +224,6 @@ export function makeSubstanceState(input = {}) {
     canSpawn: typeof input.canSpawn === 'boolean' ? input.canSpawn : true,
     canReact: typeof input.canReact === 'boolean' ? input.canReact : true,
     canBeProduct: typeof input.canBeProduct === 'boolean' ? input.canBeProduct : true,
-    priority: Number.isInteger(input.priority) ? input.priority : 0,
-    color: Number.isInteger(input.color) ? Math.min(Math.max(input.color, 0), COLOR_COUNT - 1) : 0,
-    note: typeof input.note === 'string' ? input.note : '',
   };
 }
 

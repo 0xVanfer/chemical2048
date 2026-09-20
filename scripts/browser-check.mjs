@@ -3,16 +3,23 @@
  *
  * Drives a real Chromium through the DevTools protocol without any third party dependency: the
  * global WebSocket of Node is enough to talk to the browser. The test loads the game from the
- * configured AI port and checks the two things this interface is required to guarantee, at every
- * viewport from a small phone to a wide desktop:
+ * configured AI port and checks what this interface is required to guarantee, at every viewport
+ * from a small phone to a wide desktop:
  *
  * 1. the board is fully visible — inside the viewport, nothing drawn on top of it, cells large
  *    enough to read, and no translucent layer covering it;
- * 2. settings are a separate page — the board is not displayed at all while settings are open,
- *    and the game controls never open a configuration surface.
+ * 2. a round stays quiet — nothing is announced while playing, and a tile shows its remaining
+ *    countdown steps instead of an atom count;
+ * 3. settings are a separate page — the board is not displayed at all while settings are open,
+ *    the game controls never open a configuration surface, and the settings tables stay readable.
  *
  * It then plays the round with a real touch swipe, because a phone player cannot be expected to
  * find a keyboard.
+ *
+ * The browser is a standalone `chrome-headless-shell` installed under the tool directory by
+ * `scripts/install-headless-browser.sh`, never the developer's desktop Chrome: the shell has no
+ * window, no profile of its own to migrate, and no component updater writing into the user
+ * directory. A system Chrome install is only used as a fallback when the shell is missing.
  *
  * Screenshots are deliberately written outside the repository: the frontend guidelines require
  * that visual inspection artefacts are not kept after the check.
@@ -22,7 +29,8 @@
 
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,11 +38,39 @@ const scriptDir = fileURLToPath(new URL('.', import.meta.url));
 const projectRoot = resolve(scriptDir, '..');
 const outputDir = '/tmp/cho2048-browser-check';
 
+/** Directory that `scripts/install-headless-browser.sh` installs the standalone shell into. */
+const SHELL_DIR = join(homedir(), '.workbuddy', 'tools', 'chrome-headless-shell');
+
+/** Desktop browsers used only when the standalone shell is not installed. */
 const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
 ];
+
+/**
+ * Locate the standalone headless shell.
+ *
+ * The archive unpacks into a platform named directory (`chrome-headless-shell-mac-arm64`), so the
+ * executable is looked up one level down instead of being hard coded per architecture.
+ *
+ * @returns {string|null} Executable path, or null when the shell is not installed.
+ */
+function findHeadlessShell() {
+  if (process.env.CHO2048_HEADLESS_SHELL && existsSync(process.env.CHO2048_HEADLESS_SHELL)) {
+    return process.env.CHO2048_HEADLESS_SHELL;
+  }
+  if (!existsSync(SHELL_DIR)) return null;
+  try {
+    for (const entry of readdirSync(SHELL_DIR)) {
+      const candidate = join(SHELL_DIR, entry, 'chrome-headless-shell');
+      if (existsSync(candidate)) return candidate;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 /** Viewports every build has to survive, narrowest first. */
 const VIEWPORTS = Object.freeze([
@@ -54,6 +90,7 @@ const MIN_TAP = 44;
 
 /** Settings sections and a phrase each is expected to show. */
 const SECTIONS = Object.freeze([
+  ['小课堂', '糖类家族'],
   ['默认配置与预设', '内置预设'],
   ['导入与导出', '导入配置'],
   ['物质库', '物质'],
@@ -65,13 +102,14 @@ const SECTIONS = Object.freeze([
 /**
  * Parse the command line.
  *
- * @returns {{ port: number|null, keep: boolean, debugPort: number }} Arguments.
+ * @returns {{ port: number|null, url: string|null, keep: boolean, debugPort: number }} Arguments.
  */
 function parseArgs() {
   const argv = process.argv.slice(2);
-  const options = { port: null, keep: false, debugPort: 9333 };
+  const options = { port: null, url: null, keep: false, debugPort: 9333 };
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--port') options.port = Number.parseInt(argv[index + 1], 10);
+    else if (argv[index] === '--url') options.url = argv[index + 1];
     else if (argv[index] === '--debug-port') options.debugPort = Number.parseInt(argv[index + 1], 10);
     else if (argv[index] === '--keep') options.keep = true;
   }
@@ -348,11 +386,6 @@ async function probeLayout(client) {
         tileVisible = Boolean(tileHit && tileHit.closest('.tile') === firstTile);
       }
       const banner = document.querySelector('.banner');
-      const bannerBox = banner && !banner.hidden ? box(banner) : null;
-      const overlapsBanner = bannerBox
-        ? !(bannerBox.right <= boardBox.x || bannerBox.x >= boardBox.right
-          || bannerBox.bottom <= boardBox.y || bannerBox.y >= boardBox.bottom)
-        : false;
       const buttons = [...document.querySelectorAll('button')]
         .filter((node) => node.offsetParent !== null)
         .map((node) => ({ text: node.textContent.trim().slice(0, 6), ...box(node) }));
@@ -372,14 +405,19 @@ async function probeLayout(client) {
         tiles: tiles.length,
         tileOpacity: tiles[0] ? getComputedStyle(tiles[0]).opacity : null,
         tileFontSize: tiles[0] ? getComputedStyle(tiles[0].querySelector('.formula')).fontSize : null,
+        tileText: tiles.map((node) => node.innerText.replace(/\\s+/g, ' ').trim()),
+        tileMeta: tiles.map((node) => node.querySelector('.meta')?.textContent.trim() ?? null),
         covered,
         topAtCentre: atCentre ? (atCentre.className || atCentre.tagName) : null,
         tileVisible,
         tileHit: tileHit ? (tileHit.className || tileHit.tagName) : null,
         pointerCoarse: matchMedia('(pointer: coarse)').matches,
+        statLabels: [...document.querySelectorAll('.hud .stat')]
+          .filter((node) => node.offsetParent !== null)
+          .map((node) => node.querySelector('.label')?.textContent.trim() ?? ''),
         overlays: document.querySelectorAll('.board-overlay').length,
-        bannerBox,
-        overlapsBanner,
+        bannerPresent: Boolean(banner),
+        toasts: document.querySelectorAll('.toast').length,
         smallButtons: buttons.filter((node) => node.w < ${MIN_TAP} || node.h < ${MIN_TAP})
           .map((node) => \`\${node.text} \${node.w}×\${node.h}\`),
         buttons: buttons.length,
@@ -389,16 +427,74 @@ async function probeLayout(client) {
 }
 
 /**
+ * Apply a viewport override and wait until the board has re-laid out for it.
+ *
+ * The board recomputes its cell size from the stage box, and the stage box only changes once the
+ * new metrics are applied and a frame has been produced. Measuring straight after the override
+ * therefore reads the size that belonged to the previous viewport, which shows up as a board that
+ * overflows on the smallest one. This waits for two consecutive identical readings that already
+ * fit the viewport, and gives up after a timeout so a genuinely broken layout still fails the
+ * check instead of being hidden by the wait.
+ *
+ * @param {CdpClient} client Protocol client.
+ * @param {{width: number, height: number, mobile: boolean}} viewport Viewport to apply.
+ * @returns {Promise<boolean>} True when the layout settled inside the viewport.
+ */
+async function settleViewport(client, viewport) {
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: viewport.width,
+    height: viewport.height,
+    deviceScaleFactor: viewport.mobile ? 3 : 1,
+    mobile: viewport.mobile,
+  });
+  const read = () => evaluate(client, `
+    (() => {
+      const board = document.querySelector('.board');
+      if (!board) return null;
+      const rect = board.getBoundingClientRect();
+      return {
+        cell: Number.parseFloat(getComputedStyle(board).getPropertyValue('--cell')) || 0,
+        w: Math.round(rect.width),
+        h: Math.round(rect.height),
+        vw: innerWidth,
+        vh: innerHeight,
+      };
+    })()
+  `);
+  let previous = null;
+  const started = Date.now();
+  while (Date.now() - started < 6000) {
+    const now = await read();
+    if (!now) {
+      await new Promise((done) => setTimeout(done, 120));
+      continue;
+    }
+    const stable = previous !== null
+      && previous.cell === now.cell && previous.w === now.w && previous.h === now.h;
+    const fits = now.w <= now.vw + 1 && now.h <= now.vh + 1;
+    if (stable && fits && now.cell > 0) return true;
+    previous = now;
+    await new Promise((done) => setTimeout(done, 120));
+  }
+  return false;
+}
+
+/**
  * Run the browser check.
  *
  * @returns {Promise<void>} Resolves when the check finished.
  */
 async function main() {
   const args = parseArgs();
-  const port = args.port ?? (await readAiPort());
-  const baseUrl = `http://127.0.0.1:${port}/`;
-  const chrome = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
-  if (!chrome) throw new Error('找不到可用的 Chromium 内核浏览器');
+  // --url lets the same check run against a published site, which is the only way to verify the
+  // remote runtime rather than the local files.
+  const port = args.url ? null : (args.port ?? (await readAiPort()));
+  const baseUrl = args.url ?? `http://127.0.0.1:${port}/`;
+  const shell = findHeadlessShell();
+  const chrome = shell ?? CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+  if (!chrome) {
+    throw new Error('找不到可用的无头浏览器：先运行 scripts/install-headless-browser.sh 安装独立 headless shell');
+  }
   if (typeof WebSocket !== 'function') throw new Error('当前 Node 不提供全局 WebSocket，无法连接 DevTools 协议');
 
   await rm(outputDir, { recursive: true, force: true });
@@ -409,8 +505,9 @@ async function main() {
   const tmpDir = join(outputDir, 'tmp');
   await mkdir(homeDir, { recursive: true });
   await mkdir(tmpDir, { recursive: true });
-  const browser = spawn(chrome, [
-    '--headless=new',
+  // 独立 headless shell 天生无窗口，不需要 `--headless`；桌面浏览器则必须显式要求新版无头模式。
+  const browserArgs = [
+    ...(shell ? [] : ['--headless=new']),
     '--no-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
@@ -422,16 +519,25 @@ async function main() {
     '--disable-client-side-phishing-detection',
     '--disable-sync',
     '--metrics-recording-only',
+    // 关闭组件的自动更新、崩溃上报与域名可靠性上报：浏览器只做本次检查，不应写开发者的个人目录。
+    '--disable-component-update',
+    '--disable-domain-reliability',
+    '--disable-breakpad',
+    '--no-service-autorun',
+    '--no-pings',
+    '--disable-default-apps',
     `--remote-debugging-port=${args.debugPort}`,
     `--user-data-dir=${profileDir}`,
     '--window-size=1680,1050',
     'about:blank',
-  ], {
+  ];
+  const browser = spawn(chrome, browserArgs, {
     stdio: 'ignore',
     // 浏览器只在临时目录下使用自己的 HOME 与 TMPDIR，检查过程不会读写开发者本机的浏览器数据，
     // 也不需要访问系统级的偏好、缓存与签名校验路径。
     env: { ...process.env, HOME: homeDir, TMPDIR: tmpDir },
   });
+  const browserKind = shell ? '独立 headless shell' : '桌面浏览器（无头模式）';
 
   const problems = [];
   const steps = [];
@@ -472,15 +578,10 @@ async function main() {
 
     // ---------- 每个视口都必须满足的硬性要求 ----------
     for (const viewport of VIEWPORTS) {
-      await client.send('Emulation.setDeviceMetricsOverride', {
-        width: viewport.width,
-        height: viewport.height,
-        deviceScaleFactor: viewport.mobile ? 3 : 1,
-        mobile: viewport.mobile,
-      });
-      await new Promise((done) => setTimeout(done, 420));
-      const layout = await probeLayout(client);
+      const settled = await settleViewport(client, viewport);
       const label = `${viewport.name} ${viewport.width}×${viewport.height}`;
+      if (!settled) problems.push(`${label}：棋盘在 6 秒内没有按新视口重新计算尺寸`);
+      const layout = await probeLayout(client);
 
       if (layout.playHidden) problems.push(`${label}：游戏视图没有显示`);
       if (layout.cells < 16) problems.push(`${label}：棋盘格子只有 ${layout.cells} 个`);
@@ -506,7 +607,20 @@ async function main() {
       if (layout.document.scrollWidth > viewport.width + 1) {
         problems.push(`${label}：页面出现横向滚动 ${layout.document.scrollWidth} > ${viewport.width}`);
       }
-      if (layout.overlapsBanner) problems.push(`${label}：对局结果提示与棋盘重叠`);
+      if (layout.bannerPresent) problems.push(`${label}：页面上仍然存在对局结果提示元素`);
+      if (layout.toasts !== 0) problems.push(`${label}：对局界面出现了 ${layout.toasts} 条通知`);
+      for (const text of layout.tileText) {
+        if (/原子/.test(text)) problems.push(`${label}：方块显示了原子数量「${text}」`);
+      }
+      for (const meta of layout.tileMeta) {
+        if (meta === null) problems.push(`${label}：方块缺少次行元素`);
+        else if (!/^(?:|剩 \d+ 步)$/.test(meta)) problems.push(`${label}：方块次行只能是「剩 N 步」或留空，实际「${meta}」`);
+      }
+      // 四项统计在任何视口下都必须齐全：手机上只剩「步数」和「最高产物」时，玩家看不到阶梯进度。
+      const expectedStats = ['步数', '最高产物', '最高 x', '棋盘占用'];
+      if (layout.statLabels.join('|') !== expectedStats.join('|')) {
+        problems.push(`${label}：信息区统计不完整，实际 ${JSON.stringify(layout.statLabels)}`);
+      }
       if (viewport.mobile && layout.smallButtons.length > 0) {
         problems.push(`${label}：触控目标小于 ${MIN_TAP}px → ${layout.smallButtons.join('、')}`);
       }
@@ -516,8 +630,7 @@ async function main() {
     }
 
     // ---------- 手机视口下的实际操作 ----------
-    await client.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
-    await new Promise((done) => setTimeout(done, 360));
+    await settleViewport(client, { width: 390, height: 844, mobile: true });
 
     const stepBefore = await readStep(client);
     for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowUp', 38]]) {
@@ -552,6 +665,63 @@ async function main() {
     steps.push(`触摸滑动：步数 ${stepUndo} → ${stepAfterSwipe}`);
     await screenshot(client, 'phone-after-swipe');
 
+    // 对局本身应当安静：滑动、合并、撤销、重开都不产生任何通知气泡。
+    for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowUp', 38]]) {
+      await pressKey(client, key, code);
+    }
+    for (const label of ['撤销', '重开', '新的一局']) {
+      await clickButton(client, label);
+    }
+    const noisy = await evaluate(client, `document.querySelectorAll('.toast').length`);
+    if (noisy !== 0) problems.push(`对局操作产生了 ${noisy} 条通知，对局过程中不得出现信息提示`);
+    steps.push('对局操作后的通知数量：0');
+
+    // 双击方块应当打开小课堂讲解。用真实鼠标事件走完整的指针链路。
+    const tilePoint = await evaluate(client, `
+      (() => {
+        const tiles = [...document.querySelectorAll('.tile')].filter((node) => !node.classList.contains('leave'));
+        if (tiles.length === 0) return null;
+        const rect = tiles[0].getBoundingClientRect();
+        return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+      })()
+    `);
+    if (!tilePoint) {
+      problems.push('棋盘上没有可双击的方块');
+    } else {
+      for (const clickCount of [1, 2]) {
+        await client.send('Input.dispatchMouseEvent', {
+          type: 'mousePressed', x: tilePoint.x, y: tilePoint.y, button: 'left', clickCount,
+        });
+        await client.send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased', x: tilePoint.x, y: tilePoint.y, button: 'left', clickCount,
+        });
+      }
+      await new Promise((done) => setTimeout(done, 260));
+      const lesson = await evaluate(client, `
+        (() => {
+          const dialog = document.querySelector('#dialog-root .dialog');
+          if (!dialog) return { open: false };
+          return {
+            open: true,
+            lessons: dialog.querySelectorAll('.lesson').length,
+            text: dialog.innerText.replace(/\\s+/g, ' ').trim().slice(0, 160),
+            title: dialog.querySelector('h2')?.textContent ?? '',
+          };
+        })()
+      `);
+      if (!lesson.open) problems.push('双击方块没有打开小课堂讲解');
+      else {
+        if (lesson.lessons !== 1) problems.push(`讲解弹层里应当恰好有一篇讲解，实际 ${lesson.lessons}`);
+        if (lesson.text.length < 40) problems.push(`讲解内容过短：${lesson.text}`);
+        if (!lesson.text.includes('个原子')) problems.push(`讲解没有给出原子数：${lesson.text}`);
+        steps.push(`双击方块：${lesson.title} → ${lesson.text.slice(0, 60)}…`);
+        await screenshot(client, 'phone-lesson');
+      }
+      if (!await clickButton(client, '知道了')) problems.push('讲解弹层上没有「知道了」按钮');
+      const leftover = await evaluate(client, `document.getElementById('dialog-root').children.length`);
+      if (leftover !== 0) problems.push(`关闭讲解后弹层没有清空（${leftover} 个子节点）`);
+    }
+
     // ---------- 设置必须与游戏分开 ----------
     if (!await clickButton(client, '设置')) {
       problems.push('找不到「设置」入口');
@@ -573,7 +743,7 @@ async function main() {
       if (!settingsOpen.playHidden) problems.push('进入设置后游戏视图仍然参与显示');
       if (settingsOpen.settingsHidden) problems.push('设置视图没有显示');
       if (settingsOpen.boardHeight !== 0) problems.push(`进入设置后棋盘仍然占据 ${settingsOpen.boardHeight}px`);
-      if (settingsOpen.cards.length !== 6) problems.push(`设置分区应当是 6 项，实际 ${settingsOpen.cards.length}`);
+      if (settingsOpen.cards.length !== 7) problems.push(`设置分区应当是 7 项，实际 ${settingsOpen.cards.length}`);
       if (settingsOpen.bodyScroll > settingsOpen.viewportHeight + 1) {
         problems.push(`设置页把整页撑出滚动 ${settingsOpen.bodyScroll} > ${settingsOpen.viewportHeight}`);
       }
@@ -623,38 +793,205 @@ async function main() {
       steps.push(`返回对局：棋盘重新渲染 ${backToList.tiles} 个方块，格子 ${backToList.cell}px`);
       await screenshot(client, 'phone-back-to-game');
 
-      // 通知必须排在底部操作栏之上，并且不能拦截指针事件，否则它会挡住棋盘滑动。
-      await clickButton(client, '新的一局');
-      const toast = await evaluate(client, `
-        (() => {
-          const node = document.querySelector('.toast');
-          if (!node) return { present: false };
-          const box = node.getBoundingClientRect();
-          const toolbar = document.querySelector('.toolbar').getBoundingClientRect();
-          const overlaps = !(box.right <= toolbar.left || box.left >= toolbar.right
-            || box.bottom <= toolbar.top || box.top >= toolbar.bottom);
-          return {
-            present: true,
-            overlaps,
-            pointerEvents: getComputedStyle(node).pointerEvents,
-            bottom: Math.round(box.bottom),
-            toolbarTop: Math.round(toolbar.top),
-          };
-        })()
-      `);
-      if (!toast.present) {
-        problems.push('操作后没有出现通知，无法校验通知位置');
+      // ---------- 不稳定方块必须显示剩余步数 ----------
+      // 把三个单原子的状态都改成不稳定 3 步：无论开局抽到哪几个原子，棋盘上的方块都必须立刻显示
+      // 「剩 3 步」，走一步之后减少到「剩 2 步」。这是「不稳定态必须展示步数」这条规则的端到端检查。
+      await clickButton(client, '设置');
+      if (!await clickSettingsCard(client, '物质库')) {
+        problems.push('设置索引上打不开「物质库」');
       } else {
-        if (toast.overlaps) problems.push(`通知压住了底部操作栏：通知底边 ${toast.bottom}，操作栏顶边 ${toast.toolbarTop}`);
-        if (toast.pointerEvents !== 'none') problems.push(`通知会拦截指针事件（pointer-events: ${toast.pointerEvents}）`);
-        steps.push(`通知位置：底边 ${toast.bottom}，操作栏顶边 ${toast.toolbarTop}，指针事件 ${toast.pointerEvents}`);
+        for (const formula of ['C', 'H', 'O']) {
+          const changed = await evaluate(client, `
+            (() => {
+              const rows = [...document.querySelectorAll('#settings-root table.grid tbody tr')];
+              const row = rows.find((item) => item.cells[0].textContent.trim() === '${formula}');
+              if (!row) return '找不到单原子 ${formula} 这一行';
+              const select = row.querySelector('select');
+              if (!select) return '${formula} 这一行没有状态下拉框';
+              select.value = '3';
+              select.dispatchEvent(new Event('change', { bubbles: true }));
+              return 'ok';
+            })()
+          `);
+          if (changed !== 'ok') problems.push(`改物质状态失败：${changed}`);
+        }
+        await clickButton(client, '返回设置');
+        await clickButton(client, '回到对局');
+        await new Promise((done) => setTimeout(done, 260));
+
+        const metas = () => evaluate(client, `
+          [...document.querySelectorAll('.tile')]
+            .filter((node) => !node.classList.contains('leave'))
+            .map((node) => node.querySelector('.meta')?.textContent.trim() ?? null)
+        `);
+        const before = await metas();
+        if (before.length === 0) problems.push('把单原子改为不稳定后棋盘上没有方块');
+        for (const text of before) {
+          if (text !== '剩 3 步') problems.push(`不稳定方块没有显示完整剩余步数，实际「${text}」`);
+        }
+        await pressKey(client, 'ArrowLeft', 37);
+        const after = await metas();
+        if (!after.includes('剩 2 步')) {
+          problems.push(`走一步之后剩余步数没有减少，实际 ${JSON.stringify(after)}`);
+        }
+        for (const text of after) {
+          if (!/^剩 [123] 步$/.test(String(text))) problems.push(`不稳定方块的次行异常：「${text}」`);
+        }
+        steps.push(`不稳定方块：改状态后 ${JSON.stringify(before)}，走一步后 ${JSON.stringify(after)}`);
+        await screenshot(client, 'phone-countdown');
+
+        // 改回稳定，避免影响后面的检查。
+        await clickButton(client, '设置');
+        if (await clickSettingsCard(client, '物质库')) {
+          for (const formula of ['C', 'H', 'O']) {
+            await evaluate(client, `
+              (() => {
+                const rows = [...document.querySelectorAll('#settings-root table.grid tbody tr')];
+                const row = rows.find((item) => item.cells[0].textContent.trim() === '${formula}');
+                const select = row?.querySelector('select');
+                if (!select) return false;
+                select.value = '1';
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                return true;
+              })()
+            `);
+          }
+          await clickButton(client, '返回设置');
+          await clickButton(client, '回到对局');
+        }
       }
+
+      // 配置反馈可以出现在设置页，但不得越出视口，也不得拦截指针事件。
+      // 用载入预设触发反馈：它必定成功，因此不会因为浏览器拒绝剪贴板而在控制台留下噪声。
+      await clickButton(client, '设置');
+      if (!await clickSettingsCard(client, '默认配置与预设')) {
+        problems.push('设置索引上打不开「默认配置与预设」');
+      } else {
+        const loaded = await evaluate(client, `
+          (() => {
+            const card = document.querySelector('.preset-card');
+            if (!card) return false;
+            card.click();
+            return true;
+          })()
+        `);
+        if (!loaded) problems.push('预设分区里没有可载入的预设卡片');
+        await new Promise((done) => setTimeout(done, 320));
+        const toast = await evaluate(client, `
+          (() => {
+            const node = document.querySelector('.toast');
+            if (!node) return { present: false };
+            const box = node.getBoundingClientRect();
+            return {
+              present: true,
+              inside: box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1,
+              pointerEvents: getComputedStyle(node).pointerEvents,
+              box: { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) },
+            };
+          })()
+        `);
+        if (!toast.present) problems.push('配置反馈没有出现通知，无法确认反馈通道仍然可用');
+        else {
+          if (!toast.inside) problems.push(`通知越出视口：${JSON.stringify(toast.box)}`);
+          if (toast.pointerEvents !== 'none') problems.push(`通知会拦截指针事件（pointer-events: ${toast.pointerEvents}）`);
+          steps.push(`配置反馈通知：${JSON.stringify(toast.box)}，指针事件 ${toast.pointerEvents}`);
+        }
+      }
+      await clickButton(client, '回到对局');
+
+      // 桌面宽屏下的设置表格：字号、行高与列宽都要实测，不能只凭猜测定尺寸。
+      await settleViewport(client, { width: 1680, height: 1050, mobile: false });
+      await clickButton(client, '设置');
+      if (await clickSettingsCard(client, '物质库')) {
+        const table = await evaluate(client, `
+          (() => {
+            const wrap = document.querySelector('.table-wrap');
+            const grid = document.querySelector('table.grid');
+            if (!wrap || !grid) return { present: false };
+            const head = grid.querySelector('th');
+            const cell = grid.querySelector('tbody td');
+            const headStyle = getComputedStyle(head);
+            const cellStyle = getComputedStyle(cell);
+            const row = grid.querySelector('tbody tr');
+            return {
+              present: true,
+              fontSize: Number.parseFloat(cellStyle.fontSize),
+              lineHeight: Number.parseFloat(cellStyle.lineHeight),
+              headFontSize: Number.parseFloat(headStyle.fontSize),
+              rowHeight: Math.round(row.getBoundingClientRect().height),
+              cellPadding: cellStyle.padding,
+              numbersRight: [...grid.querySelectorAll('th.num, td.num')]
+                .every((node) => getComputedStyle(node).textAlign === 'right'),
+              bodyWidth: Math.round(document.getElementById('settings-root').getBoundingClientRect().width),
+              gridWidth: Math.round(grid.getBoundingClientRect().width),
+              scrollWidth: Math.round(wrap.scrollWidth),
+              clientWidth: Math.round(wrap.clientWidth),
+              pointerCoarse: matchMedia('(pointer: coarse)').matches,
+            };
+          })()
+        `);
+        if (!table.present) problems.push('桌面宽屏下物质库表格没有渲染');
+        else {
+          if (table.fontSize < 13) problems.push(`设置表格字号只有 ${table.fontSize}px`);
+          if (table.rowHeight < 30) problems.push(`设置表格行高只有 ${table.rowHeight}px，行与行太挤`);
+          // 触摸指针下控件必须保留 44px 的触控高度，行高上限因此按指针类型区分。
+          const maxRow = table.pointerCoarse ? 68 : 56;
+          if (table.rowHeight > maxRow) problems.push(`设置表格行高达到 ${table.rowHeight}px，超过 ${maxRow}px 的宽松上限`);
+          if (!table.numbersRight) problems.push('设置表格的数值列没有右对齐');
+          steps.push(`桌面设置表格：字号 ${table.fontSize}px／表头 ${table.headFontSize}px，行高 ${table.rowHeight}px，内边距 ${table.cellPadding}，表格宽 ${table.gridWidth}px／内容区 ${table.bodyWidth}px，横向溢出 ${Math.max(0, table.scrollWidth - table.clientWidth)}px`);
+        }
+        await screenshot(client, 'settings-desktop-substances');
+      } else {
+        problems.push('桌面宽屏下打不开物质库分区');
+      }
+      await clickButton(client, '回到对局');
+
+      // 旋转手机：竖屏与横屏来回切换，棋盘每次都必须在两秒内重新贴合新的可用空间。
+      const portrait = { width: 390, height: 844, mobile: true };
+      const landscape = { width: 844, height: 390, mobile: true };
+      const rotation = [];
+      for (const step of [landscape, portrait, landscape]) {
+        const ok = await settleViewport(client, step);
+        const now = await evaluate(client, `
+          (() => {
+            const board = document.querySelector('.board').getBoundingClientRect();
+            const shell = document.querySelector('.board-shell');
+            const stage = document.querySelector('.stage').getBoundingClientRect();
+            const padding = Number.parseFloat(getComputedStyle(shell).paddingLeft) || 0;
+            return {
+              cell: Number.parseFloat(getComputedStyle(document.querySelector('.board')).getPropertyValue('--cell')) || 0,
+              gap: Number.parseFloat(getComputedStyle(document.querySelector('.board')).getPropertyValue('--gap')) || 0,
+              w: Math.round(board.width),
+              h: Math.round(board.height),
+              vh: innerHeight,
+              stage: { w: Math.round(stage.width), h: Math.round(stage.height) },
+              padding,
+            };
+          })()
+        `);
+        // 棋盘必须按新空间重算：外壳与棋盘一起塞进舞台，且至少有一边贴到极限。
+        // 只检查「装得下」会漏掉「旋转后棋盘缩在角落」这种情况。
+        const usedW = now.w + now.padding * 2;
+        const usedH = now.h + now.padding * 2;
+        const slackW = now.stage.w - usedW;
+        const slackH = now.stage.h - usedH;
+        const slack = Math.min(slackW, slackH);
+        const stepSize = now.cell + now.gap;
+        rotation.push(`${step.width}×${step.height} → 格子 ${now.cell}px，棋盘 ${now.w}×${now.h}，舞台 ${now.stage.w}×${now.stage.h}，剩余 ${slackW}×${slackH}`);
+        if (!ok) problems.push(`旋转到 ${step.width}×${step.height} 后棋盘没有重新贴合可用空间`);
+        if (now.h > now.vh + 1) problems.push(`旋转到 ${step.width}×${step.height} 后棋盘高度 ${now.h} 超出视口 ${now.vh}`);
+        if (slack < -1) problems.push(`旋转到 ${step.width}×${step.height} 后棋盘溢出舞台：舞台 ${now.stage.w}×${now.stage.h}，占用 ${usedW}×${usedH}`);
+        else if (slack >= stepSize + 1) problems.push(`旋转到 ${step.width}×${step.height} 后棋盘没有贴合舞台：剩余 ${slack}px，一个格子加间距才 ${stepSize}px`);
+      }
+      await settleViewport(client, portrait);
+      steps.push(`旋转手机：${rotation.join('；')}`);
     }
 
     await client.send('Emulation.clearDeviceMetricsOverride');
 
     const report = {
       url: baseUrl,
+      browser: `${browserKind}：${chrome}`,
       viewports: VIEWPORTS.map((viewport) => `${viewport.width}×${viewport.height}${viewport.mobile ? ' mobile' : ''}`),
       steps,
       problems,
@@ -662,6 +999,7 @@ async function main() {
     };
     await writeFile(join(outputDir, 'report.json'), JSON.stringify(report, null, 2));
     console.log('== 浏览器机械测试 ==');
+    console.log(`· 浏览器：${report.browser}`);
     for (const step of steps) console.log(`· ${step}`);
     if (problems.length === 0) {
       console.log('浏览器机械测试通过，没有发现问题');

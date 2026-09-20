@@ -30,7 +30,7 @@ import { formatFormula, tryParseFormula } from '../formula.js';
 import { addSubstance, generateLibrary, refreshSubstance } from '../library.js';
 import { addUgcRules, finalizeRules, generateRules } from '../reactions.js';
 import { normalizeStatus } from '../status.js';
-import { STATUS_POLICIES, WHITELIST_SCALES } from '../status-policy.js';
+import { enforceStructureStatus, STATUS_POLICIES, UNSTABLE_STATUS_POLICIES } from '../status-policy.js';
 import { applySubstanceStates, exportRuleStates, ruleKeyOf } from './assets.js';
 import {
   boolEntry,
@@ -40,7 +40,6 @@ import {
   fromTernary,
   getPath,
   intEntry,
-  setPath,
   toTernary,
 } from './entries.js';
 import {
@@ -49,13 +48,9 @@ import {
   CELL_SCALES,
   COLOR_MODES,
   CONSERVATION_LEVELS,
-  COUNTDOWN_DISPLAYS,
-  EXPIRED_ACTIONS,
   EXPORT_FORMATS,
-  GOAL_FAMILY_MODES,
   IMPORT_CONFLICTS,
   LIBRARY_ORDER_MODE_TABLE,
-  LOSE_CONDITIONS,
   MERGE_MODES,
   RATE_LEVELS,
   REACTION_MODE_TABLE,
@@ -63,13 +58,11 @@ import {
   SCAN_ORDERS,
   SPAWN_POOL_MODES,
   SPAWN_TIMINGS,
-  UGC_GOAL_KINDS,
-  UGC_SPAWN_CONDITIONS,
   UNSTABLE_MARKINGS,
 } from './options.js';
 
-/** Digits used by one substance state record: status, spawn, reactant, product, priority, colour. */
-export const SUBSTANCE_STATE_DIGITS = 9;
+/** Digits used by one substance state record: status, spawn, reactant, product. */
+export const SUBSTANCE_STATE_DIGITS = 5;
 
 /** Digits used by one rule state record: three flags packed together plus the priority. */
 export const RULE_STATE_DIGITS = 4;
@@ -220,18 +213,27 @@ function unpackRuleFlags(value) {
 /**
  * Read one substance state record from the configuration.
  *
+ * The stored status is clamped by the structure rule before it is encoded, so a stored value that
+ * asks for a stable status on a composition without a real structure is written as the unstable
+ * status it actually plays as. Encoding and decoding therefore stay symmetric.
+ *
  * @param {object} substance Substance record.
  * @param {object} [stored] Stored state.
+ * @param {object} [policy] Stored status policy.
+ * @param {string[]} [elements] Active element set.
  * @returns {object} Effective state.
  */
-function effectiveSubstanceState(substance, stored) {
+function effectiveSubstanceState(substance, stored, policy, elements) {
   return {
-    status: normalizeStatus(stored?.status ?? substance.status, substance.status),
+    status: enforceStructureStatus(
+      normalizeStatus(stored?.status ?? substance.status, substance.status),
+      substance.counts,
+      elements ?? DEFAULT_ELEMENTS,
+      policy,
+    ),
     canSpawn: typeof stored?.canSpawn === 'boolean' ? stored.canSpawn : substance.canSpawn,
     canReact: typeof stored?.canReact === 'boolean' ? stored.canReact : substance.canReact,
     canBeProduct: typeof stored?.canBeProduct === 'boolean' ? stored.canBeProduct : substance.canBeProduct,
-    priority: Number.isInteger(stored?.priority) ? stored.priority : substance.priority,
-    color: Number.isInteger(stored?.color) ? stored.color : substance.color,
   };
 }
 
@@ -253,7 +255,7 @@ function effectiveRuleState(rule, stored) {
 
 /** Ordered registry. The order is part of the hash format and must not change casually. */
 export const REGISTRY = [
-  intEntry({ key: 'version', label: '配置版本号', group: '元信息', path: 'version', min: 1, max: 8, fallback: 1 }),
+  intEntry({ key: 'version', label: '配置格式版本', group: '元信息', path: 'version', min: 1, max: 8, fallback: 2 }),
 
   intEntry({ key: 'board.rows', label: '棋盘行数', group: '棋盘', path: 'board.rows', min: 3, max: 8, fallback: 4 }),
   intEntry({ key: 'board.cols', label: '棋盘列数', group: '棋盘', path: 'board.cols', min: 3, max: 8, fallback: 4 }),
@@ -324,16 +326,14 @@ export const REGISTRY = [
     },
   }),
   intEntry({ key: 'library.minAtoms', label: '物质最少原子数', group: '物质库', path: 'library.minAtoms', min: 1, max: MAX_ELEMENT_COUNT, fallback: 1 }),
-  intEntry({ key: 'library.maxAtoms', label: '物质最多原子数', group: '物质库', path: 'library.maxAtoms', min: 1, max: MAX_ELEMENT_COUNT, fallback: 6 }),
+  intEntry({ key: 'library.maxAtoms', label: '非目标态物质最多原子数', group: '物质库', path: 'library.maxAtoms', min: 1, max: MAX_ELEMENT_COUNT, fallback: 6 }),
+  intEntry({ key: 'library.familyMaxX', label: '目标态阶梯级数上限', group: '物质库', path: 'library.familyMaxX', min: 1, max: 6, fallback: 6 }),
   enumEntry({ key: 'library.order', label: '物质库排序', group: '物质库', path: 'library.order', values: LIBRARY_ORDER_MODE_TABLE, fallback: 'complexity' }),
 
-  enumEntry({ key: 'statusPolicy.whitelistScale', label: '稳定白名单规模', group: '状态策略', path: 'statusPolicy.whitelistScale', values: WHITELIST_SCALES, fallback: 'medium' }),
-  intEntry({ key: 'statusPolicy.stableAtomLimit', label: '稳定原子数阈值', group: '状态策略', path: 'statusPolicy.stableAtomLimit', min: 1, max: MAX_ELEMENT_COUNT, fallback: 6 }),
-  intEntry({ key: 'statusPolicy.offRatioAtomLimit', label: '偏离态原子数范围', group: '状态策略', path: 'statusPolicy.offRatioAtomLimit', min: 1, max: MAX_ELEMENT_COUNT, fallback: 4 }),
-  enumEntry({ key: 'statusPolicy.offRatioStatus', label: '偏离态默认状态', group: '状态策略', path: 'statusPolicy.offRatioStatus', values: STATUS_POLICIES, fallback: 'conditional3' }),
-  enumEntry({ key: 'statusPolicy.largeAtomStatus', label: '大分子默认状态', group: '状态策略', path: 'statusPolicy.largeAtomStatus', values: STATUS_POLICIES, fallback: 'stable' }),
-  enumEntry({ key: 'statusPolicy.targetFamilyStatus', label: '目标态默认状态', group: '状态策略', path: 'statusPolicy.targetFamilyStatus', values: STATUS_POLICIES, fallback: 'stable' }),
   enumEntry({ key: 'statusPolicy.singleAtomStatus', label: '单原子默认状态', group: '状态策略', path: 'statusPolicy.singleAtomStatus', values: STATUS_POLICIES, fallback: 'stable' }),
+  enumEntry({ key: 'statusPolicy.targetFamilyStatus', label: '目标态默认状态', group: '状态策略', path: 'statusPolicy.targetFamilyStatus', values: STATUS_POLICIES, fallback: 'stable' }),
+  enumEntry({ key: 'statusPolicy.knownStructureStatus', label: '已知稳定结构默认状态', group: '状态策略', path: 'statusPolicy.knownStructureStatus', values: STATUS_POLICIES, fallback: 'stable' }),
+  enumEntry({ key: 'statusPolicy.otherStatus', label: '无结构物质默认状态', group: '状态策略', path: 'statusPolicy.otherStatus', values: UNSTABLE_STATUS_POLICIES, fallback: 'unstable3' }),
 
   derivedStep({
     key: 'library.build',
@@ -348,6 +348,7 @@ export const REGISTRY = [
         limits: libraryConfig.limits,
         minAtoms: libraryConfig.minAtoms,
         maxAtoms: libraryConfig.maxAtoms,
+        familyMaxX: libraryConfig.familyMaxX,
         order: libraryConfig.order === 'target-first' ? 1 : 0,
         statusPolicy: context.config.statusPolicy,
       });
@@ -429,15 +430,15 @@ export const REGISTRY = [
     digitsOf: (context) => SUBSTANCE_STATE_DIGITS * (context.library?.substances?.length ?? 0),
     encode(context) {
       const stored = context.config.substances ?? {};
+      const elements = context.library?.elements ?? DEFAULT_ELEMENTS;
+      const policy = context.config.statusPolicy;
       const digits = [];
       for (const substance of context.library.substances) {
-        const state = effectiveSubstanceState(substance, stored[substance.key]);
+        const state = effectiveSubstanceState(substance, stored[substance.key], policy, elements);
         pushInteger(digits, state.status, 2);
         pushInteger(digits, state.canSpawn ? 1 : 0, 1);
         pushInteger(digits, state.canReact ? 1 : 0, 1);
         pushInteger(digits, state.canBeProduct ? 1 : 0, 1);
-        pushInteger(digits, state.priority, 2);
-        pushInteger(digits, state.color, 2);
       }
       return digits;
     },
@@ -448,19 +449,15 @@ export const REGISTRY = [
         const canSpawn = read(1)[0] === 1;
         const canReact = read(1)[0] === 1;
         const canBeProduct = read(1)[0] === 1;
-        const priority = fromTernary(read(2));
-        const color = fromTernary(read(2));
-        const state = {
-          status: normalizeStatus(status, substance.status),
+        refreshSubstance(substance, { status, canSpawn, canReact, canBeProduct }, context.library);
+        // The state that is written back is the clamped one, so the stored configuration never
+        // claims a status the game does not actually play.
+        states[substance.key] = {
+          status: substance.status,
           canSpawn,
           canReact,
           canBeProduct,
-          priority,
-          color,
-          note: substance.note,
         };
-        states[substance.key] = state;
-        refreshSubstance(substance, state);
       }
       context.config.substances = states;
     },
@@ -537,7 +534,8 @@ export const REGISTRY = [
 
   boolEntry({ key: 'reaction.tableEnabled', label: '启用反应表', group: '反应系统', path: 'reaction.tableEnabled', fallback: true }),
   enumEntry({ key: 'reaction.mode', label: '反应表生成模式', group: '反应系统', path: 'reaction.mode', values: (await import('./options.js')).REACTION_MODE_TABLE, fallback: 'all' }),
-  intEntry({ key: 'reaction.maxProductAtoms', label: '产物原子数上限', group: '反应系统', path: 'reaction.maxProductAtoms', min: 2, max: MAX_ELEMENT_COUNT, fallback: 6 }),
+  intEntry({ key: 'reaction.maxProductAtoms', label: '非目标态产物原子数上限', group: '反应系统', path: 'reaction.maxProductAtoms', min: 2, max: MAX_ELEMENT_COUNT, fallback: 6 }),
+  intEntry({ key: 'reaction.familyOnlyAtoms', label: '目标态阶梯产物原子数下限', group: '反应系统', path: 'reaction.familyOnlyAtoms', min: 2, max: MAX_ELEMENT_COUNT, fallback: 12 }),
   boolEntry({ key: 'reaction.allowSelfReaction', label: '允许同种物质反应', group: '反应系统', path: 'reaction.allowSelfReaction', fallback: true }),
   boolEntry({ key: 'reaction.chainOnlyDefault', label: '新规则默认仅限连续相邻', group: '反应系统', path: 'reaction.chainOnlyDefault', fallback: false }),
   boolEntry({ key: 'reaction.experimentalDefault', label: '新规则默认标记为实验性', group: '反应系统', path: 'reaction.experimentalDefault', fallback: false }),
@@ -684,70 +682,9 @@ export const REGISTRY = [
   intEntry({ key: 'merge.maxChainDepth', label: '最大链式深度', group: '合并规则', path: 'merge.maxChainDepth', min: 1, max: 8, fallback: 8 }),
   boolEntry({ key: 'merge.chainOnlyRespectRuns', label: '仅限连续相邻规则按原始连续段判定', group: '合并规则', path: 'merge.chainOnlyRespectRuns', fallback: true }),
 
-  boolEntry({ key: 'countdown.enabled', label: '启用倒计时', group: '倒计时', path: 'countdown.enabled', fallback: true }),
   intEntry({ key: 'countdown.decayPerStep', label: '每步衰减', group: '倒计时', path: 'countdown.decayPerStep', min: 1, max: 3, fallback: 1 }),
   boolEntry({ key: 'countdown.newTileImmune', label: '新块当步不倒计时', group: '倒计时', path: 'countdown.newTileImmune', fallback: true }),
-  enumEntry({ key: 'countdown.expiredAction', label: '倒计时归零处理', group: '倒计时', path: 'countdown.expiredAction', values: EXPIRED_ACTIONS, fallback: 'lose' }),
   enumEntry({ key: 'countdown.marking', label: '稳定加不稳定的标记规则', group: '倒计时', path: 'countdown.marking', values: UNSTABLE_MARKINGS, fallback: 'inherit' }),
-
-  enumEntry({ key: 'goal.familyMode', label: '胜利目标类型', group: '目标', path: 'goal.familyMode', values: GOAL_FAMILY_MODES, fallback: 'familyX' }),
-  intEntry({ key: 'goal.targetX', label: '目标 x 阈值', group: '目标', path: 'goal.targetX', min: 1, max: MAX_ELEMENT_COUNT, fallback: 4 }),
-  customEntry({
-    key: 'goal.specificSubstance',
-    label: '指定目标物质',
-    group: '目标',
-    kind: 'enum',
-    digitsOf: (context) => substanceIndexDigits(context),
-    encode(context) {
-      const formula = context.config.goal?.specificSubstance ?? '';
-      const index = formula ? context.library.index.get(formula) : undefined;
-      return toTernary(index === undefined ? 0 : index + 1, substanceIndexDigits(context));
-    },
-    decode(context, read) {
-      const raw = fromTernary(read(substanceIndexDigits(context)));
-      context.config.goal = context.config.goal ?? {};
-      context.config.goal.specificSubstance = raw === 0 ? '' : context.library.substances[raw - 1]?.key ?? '';
-    },
-    describe(context) {
-      return context.config.goal?.specificSubstance || '未指定';
-    },
-  }),
-  intEntry({ key: 'goal.requiredCount', label: '需要同时存在的目标数', group: '目标', path: 'goal.requiredCount', min: 1, max: 8, fallback: 1 }),
-  boolEntry({ key: 'goal.winEnabled', label: '启用胜利判定', group: '目标', path: 'goal.winEnabled', fallback: true }),
-  boolEntry({ key: 'goal.requireOnBoard', label: '目标必须留在棋盘上', group: '目标', path: 'goal.requireOnBoard', fallback: true }),
-
-  customEntry({
-    key: 'lose.conditions',
-    label: '失败条件与判定顺序',
-    group: '目标',
-    kind: 'section',
-    digits: LOSE_CONDITIONS.length * 3,
-    encode(context) {
-      const digits = [];
-      for (const condition of LOSE_CONDITIONS) {
-        const stored = context.config.lose?.[condition.key] ?? {};
-        pushInteger(digits, stored.enabled === false ? 0 : 1, 1);
-        pushInteger(digits, Number.isInteger(stored.rank) ? stored.rank : LOSE_CONDITIONS.indexOf(condition), 2);
-      }
-      return digits;
-    },
-    decode(context, read) {
-      const conditions = {};
-      for (const condition of LOSE_CONDITIONS) {
-        const enabled = read(1)[0] === 1;
-        const rank = fromTernary(read(2));
-        conditions[condition.key] = { enabled, rank };
-      }
-      context.config.lose = conditions;
-    },
-    describe(context) {
-      const lose = context.config.lose ?? {};
-      return LOSE_CONDITIONS
-        .filter((condition) => lose[condition.key]?.enabled !== false)
-        .map((condition) => condition.label)
-        .join('、') || '全部关闭';
-    },
-  }),
 
   intEntry({ key: 'system.undoLimit', label: '撤销次数上限', group: '系统', path: 'system.undoLimit', min: 0, max: 8, fallback: 5 }),
   enumEntry({ key: 'system.saveMode', label: '存档方式', group: '系统', path: 'system.saveMode', values: SAVE_MODES, fallback: 'local' }),
@@ -759,11 +696,9 @@ export const REGISTRY = [
   enumEntry({ key: 'system.exportFormat', label: '导出格式', group: '系统', path: 'system.exportFormat', values: EXPORT_FORMATS, fallback: 'full' }),
   enumEntry({ key: 'system.archiveMode', label: '附加数据块', group: '系统', path: 'system.archiveMode', values: ARCHIVE_MODES, fallback: 'ugc' }),
 
-  enumEntry({ key: 'display.countdownDisplay', label: '倒计时显示', group: '显示', path: 'display.countdownDisplay', values: COUNTDOWN_DISPLAYS, fallback: 'numberColor' }),
   enumEntry({ key: 'display.animationSpeed', label: '动画速度', group: '显示', path: 'display.animationSpeed', values: ANIMATION_SPEEDS, fallback: 'normal' }),
   enumEntry({ key: 'display.colorMode', label: '配色方式', group: '显示', path: 'display.colorMode', values: COLOR_MODES, fallback: 'hybrid' }),
   boolEntry({ key: 'display.highlightTarget', label: '高亮目标态', group: '显示', path: 'display.highlightTarget', fallback: true }),
-  boolEntry({ key: 'display.showNote', label: '显示物质备注', group: '显示', path: 'display.showNote', fallback: false }),
   boolEntry({ key: 'display.targetGlow', label: '目标态发光边框', group: '显示', path: 'display.targetGlow', fallback: true }),
 
   sectionStep({
@@ -799,41 +734,6 @@ export const REGISTRY = [
       context.spawnRules = rules;
     },
     summary: (context) => `${(context.config.ugc?.spawnRules ?? []).length} 项`,
-  }),
-  sectionStep({
-    key: 'ugc.goals',
-    label: 'UGC 自定义目标',
-    group: 'UGC',
-    countDigits: 2,
-    collect: (context) => (context.mode === 'encode' ? buildGoalItems(context) : []),
-    encodeItem(context, item) {
-      const digits = [];
-      pushInteger(digits, item.kind, 1);
-      pushInteger(digits, item.targetX, ELEMENT_DIGIT_COUNT);
-      pushInteger(digits, item.requiredCount, 2);
-      pushInteger(digits, item.enabled ? 1 : 0, 1);
-      return digits;
-    },
-    decodeItem(context, read) {
-      const kind = fromTernary(read(1));
-      const targetX = fromTernary(read(ELEMENT_DIGIT_COUNT));
-      const requiredCount = fromTernary(read(2));
-      const enabled = read(1)[0] === 1;
-      return { kind, targetX, requiredCount, enabled };
-    },
-    apply(context, items) {
-      const goals = items.map((item) => ({
-        kind: UGC_GOAL_KINDS[item.kind]?.key ?? 'reachX',
-        targetX: item.targetX,
-        requiredCount: item.requiredCount,
-        enabled: item.enabled,
-      }));
-      if (context.mode === 'decode') {
-        context.config.ugc.goals = goals;
-      }
-      context.ugcGoals = goals;
-    },
-    summary: (context) => `${(context.config.ugc?.goals ?? []).length} 项`,
   }),
 ];
 
@@ -956,25 +856,6 @@ function buildSpawnRuleItems(context) {
     output.push({ index, rate, condition });
   }
   return output;
-}
-
-/**
- * Collect user generated goals in a form that can be encoded.
- *
- * @param {object} context Codec context.
- * @returns {Array<object>} Goal items.
- */
-function buildGoalItems(context) {
-  const kindIndex = (key) => {
-    const found = UGC_GOAL_KINDS.findIndex((entry) => entry.key === key);
-    return found >= 0 ? found : 0;
-  };
-  return (context.config.ugc?.goals ?? []).map((goal) => ({
-    kind: kindIndex(goal.kind),
-    targetX: Math.min(Math.max(goal.targetX ?? 1, 1), MAX_ELEMENT_COUNT),
-    requiredCount: Math.min(Math.max(goal.requiredCount ?? 1, 1), 8),
-    enabled: goal.enabled !== false,
-  }));
 }
 
 /**

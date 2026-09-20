@@ -1,20 +1,23 @@
 /**
  * Substance library editor.
  *
- * Every substance carries its own status, generation permission, reactant permission, product
- * permission, display priority, colour and note. This panel edits those values directly; the
- * enumeration of the library itself stays a function of the parameters, so a generated
- * substance is removed by disabling it, while user generated substances are added and removed
- * in the UGC panel.
+ * Every substance carries its own status, generation permission, reactant permission and product
+ * permission. This panel edits those values directly; the enumeration of the library itself stays
+ * a function of the parameters, so a generated substance is removed by disabling it, while user
+ * generated substances are added and removed in the UGC panel.
+ *
+ * Nothing about the appearance is edited here: the palette follows the composition, so the same
+ * substance is drawn the same way in every configuration.
  */
 
 import { buildAssets, exportSubstanceStates } from '../../core/config/assets.js';
-import { SUBSTANCE_NOTES } from '../../core/config/options.js';
+import { knownStructureName } from '../../core/known-structures.js';
+import { DEFAULT_ELEMENTS } from '../../core/elements.js';
 import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry.js';
 import { STATUS, statusTicks } from '../../core/status.js';
+import { hasRealStructure, UNSTABLE_STATUS_POLICIES } from '../../core/status-policy.js';
 import {
   actionButton,
-  colorSelect,
   gridTable,
   pageSlice,
   pagination,
@@ -23,7 +26,7 @@ import {
   textInput,
 } from './shared.js';
 import { checkbox, el, select, shortHash } from '../dom.js';
-import { notify } from '../notifications.js?v=20260920-2';
+import { notify } from '../notifications.js?v=20260920-6';
 
 /** Filter predicates offered by the panel. */
 const FILTERS = Object.freeze([
@@ -35,6 +38,25 @@ const FILTERS = Object.freeze([
   { key: 'disabled', label: '已禁用' },
   { key: 'ugc', label: 'UGC 物质' },
 ]);
+
+/** Statuses a composition without a real structure may take, see status-policy.js. */
+const SPILL_OVER_STATUS_CODES = Object.freeze(UNSTABLE_STATUS_POLICIES.map((entry) => entry.status));
+
+/**
+ * List the statuses the editor may offer for a substance.
+ *
+ * A composition that has no real structure can only be unstable or disabled: offering it a stable
+ * status would let the panel write a value the game immediately clamps back, which reads as a
+ * control that does nothing.
+ *
+ * @param {object} substance Substance record.
+ * @param {string[]} elements Active element set of the current library.
+ * @returns {number[]} Allowed status codes.
+ */
+function allowedStatusCodes(substance, elements) {
+  if (hasRealStructure(substance.counts, elements ?? DEFAULT_ELEMENTS)) return null;
+  return [...SPILL_OVER_STATUS_CODES];
+}
 
 /** Page sizes offered by the panel. */
 const PAGE_SIZES = Object.freeze([40, 60, 120, 240]);
@@ -61,9 +83,6 @@ export function createSubstanceEditor(app, context) {
     canSpawn: substance.canSpawn,
     canReact: substance.canReact,
     canBeProduct: substance.canBeProduct,
-    priority: substance.priority,
-    color: substance.color,
-    note: substance.note,
   };
 
   /**
@@ -126,27 +145,29 @@ export function createSubstanceEditor(app, context) {
 
     const columns = [
       { label: '元素计数式', className: 'mono' },
-      { label: '原子数' },
-      { label: '目标 x' },
+      { label: '结构名称' },
+      { label: '原子数', className: 'num' },
+      { label: '目标 x', className: 'num' },
       { label: '状态' },
       { label: '可生成' },
       { label: '可反应' },
       { label: '可作产物' },
-      { label: '显示优先级' },
-      { label: '颜色' },
-      { label: '备注' },
     ];
 
     const tableRows = page.items.map(({ substance, record }) => ({
       className: substance.familyX > 0 ? 'target' : substance.offRatio ? 'offratio' : '',
       cells: [
         substance.key,
+        // 结构名称是稳定性的依据：只有真实存在且有命名的结构才允许稳定，其余一律按倒计时处理。
+        substance.familyX > 0
+          ? `目标态 x=${substance.familyX}`
+          : knownStructureName(substance.key) || '—',
         String(substance.atoms),
         substance.familyX > 0 ? `x=${substance.familyX}` : '—',
         statusSelect(record.status, (value) => {
           patch(substance.key, { status: value });
           render();
-        }),
+        }, allowedStatusCodes(substance, app.assets.library.elements)),
         checkbox('', record.canSpawn !== false, (value) => {
           patch(substance.key, { canSpawn: value });
           render();
@@ -157,22 +178,6 @@ export function createSubstanceEditor(app, context) {
         }),
         checkbox('', record.canBeProduct !== false, (value) => {
           patch(substance.key, { canBeProduct: value });
-          render();
-        }),
-        select(
-          Array.from({ length: 9 }, (_, index) => ({ key: String(index), label: String(index) })),
-          String(record.priority ?? 0),
-          (value) => {
-            patch(substance.key, { priority: Number.parseInt(value, 10) });
-            render();
-          },
-        ),
-        colorSelect(record.color ?? 0, (value) => {
-          patch(substance.key, { color: value });
-          render();
-        }),
-        select(SUBSTANCE_NOTES, record.note ?? '', (value) => {
-          patch(substance.key, { note: value });
           render();
         }),
       ],
@@ -257,7 +262,7 @@ export function createSubstanceEditor(app, context) {
   render();
   return {
     title: '物质库',
-    subtitle: '每个物质独立配置状态、生成与反应权限、优先级、颜色与备注，改动立即重算哈希',
+    subtitle: '每个物质独立配置状态、生成与反应权限，颜色由元素计数式统一推导，改动立即重算哈希',
     body: [container],
     actions: [actionButton('返回设置', () => context.close())],
     render,

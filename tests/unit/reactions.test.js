@@ -4,7 +4,8 @@
  * Every rule must be a two-into-one combination whose product is the element wise sum of its
  * reactants. These tests prove that the generator only emits conserving rules, that the
  * validator rejects multi product and reduction style rules, and that rule selection follows
- * the documented ranking.
+ * the documented ranking. They also pin the large product restriction, which is what keeps the
+ * combinatorial library from filling the board with molecules that do not exist.
  */
 
 import assert from 'node:assert/strict';
@@ -12,11 +13,13 @@ import { test } from 'node:test';
 
 import { addCounts } from '../../src/core/formula.js';
 import { generateLibrary } from '../../src/core/library.js';
+import { isKnownStructure } from '../../src/core/known-structures.js';
 import {
   addUgcRules,
   checkConservation,
   finalizeRules,
   generateRules,
+  isAnchorStructure,
   pairKey,
   rulesForPair,
   selectRule,
@@ -26,6 +29,14 @@ import { STATUS } from '../../src/core/status.js';
 import { DEFAULT_ELEMENTS } from '../../src/core/elements.js';
 
 const LIBRARY_CONFIG = { elements: DEFAULT_ELEMENTS, limits: { C: 2, H: 4, O: 2 }, minAtoms: 1, maxAtoms: 6 };
+
+/** Library wide enough to reach the family only size: C3H6O3 needs 12 atoms. */
+const BIG_LIBRARY_CONFIG = {
+  elements: DEFAULT_ELEMENTS,
+  limits: { C: 3, H: 6, O: 3 },
+  minAtoms: 1,
+  maxAtoms: 12,
+};
 
 function build() {
   const library = generateLibrary(LIBRARY_CONFIG);
@@ -47,16 +58,93 @@ test('派生规则表全部满足原子守恒与单产物约束', () => {
   }
 });
 
-test('规则表尊重产物原子数上限与禁用状态', () => {
+test('非目标态产物受原子数上限约束，目标态阶梯不受约束', () => {
   const library = generateLibrary(LIBRARY_CONFIG);
   const table = generateRules(library, { mode: 0, maxProductAtoms: 4 });
   for (const rule of table.rules) {
-    assert.ok(library.substances[rule.product].atoms <= 4);
+    const product = library.substances[rule.product];
+    if (product.familyX > 0) continue;
+    assert.ok(product.atoms <= 4, `${product.key} 不是目标态，不得超过产物原子数上限`);
   }
+  // 阶梯必须完整：两个 x=2 相加得到 x=4，两个 x=2 相加得到 x=4 是本条测试的核心。
+  const fourth = library.byFormula.get('C4H8O4');
+  assert.ok(fourth, '物质库必须包含 x=4 的阶梯成员');
+  const ladderRules = table.rules.filter((rule) => rule.product === library.index.get('C4H8O4'));
+  assert.ok(ladderRules.length > 0, '两个 x=2 必须能够合成 x=4');
+  for (const rule of ladderRules) {
+    assert.ok(
+      library.substances[rule.a].familyX > 0 && library.substances[rule.b].familyX > 0,
+      '阶梯成员只能由两个阶梯成员相加得到',
+    );
+  }
+  const twoPlusTwo = ladderRules.some((rule) => (
+    library.substances[rule.a].key === 'C2H4O2' && library.substances[rule.b].key === 'C2H4O2'
+  ));
+  assert.ok(twoPlusTwo, '必须存在 C2H4O2 + C2H4O2 → C4H8O4');
+
   const disabled = library.substances.find((substance) => substance.status === STATUS.DISABLED);
   if (disabled) {
     assert.ok(!table.rules.some((rule) => rule.product === library.index.get(disabled.key)));
   }
+});
+
+test('大分子只允许由已知结构拼成', () => {
+  const library = generateLibrary(BIG_LIBRARY_CONFIG);
+  const table = generateRules(library, { mode: 0, maxProductAtoms: 12, familyOnlyAtoms: 12 });
+  const familyOnly = 12;
+
+  for (const rule of table.rules) {
+    const a = library.substances[rule.a];
+    const b = library.substances[rule.b];
+    const product = library.substances[rule.product];
+    if (product.atoms < familyOnly) continue;
+    if (product.familyX > 0) {
+      assert.ok(a.familyX > 0 && b.familyX > 0, `${a.key} + ${b.key} → ${product.key}：目标态必须由两个目标态合成`);
+      continue;
+    }
+    assert.equal(isKnownStructure(product.key), true, `${product.key} 不是已知稳定结构，不应成为大分子产物`);
+    assert.ok(isAnchorStructure(a) && isAnchorStructure(b), `${a.key} 或 ${b.key} 不是已知结构，不能拼出 ${product.key}`);
+  }
+
+  // C3H6O3 只能由 CH2O + C2H4O2 合成，也就是 (CH2O)1 + (CH2O)2。
+  const target = library.index.get('C3H6O3');
+  const producers = table.rules.filter((rule) => rule.product === target);
+  assert.deepEqual(
+    producers.map((rule) => `${library.substances[rule.a].key}+${library.substances[rule.b].key}`),
+    ['CH2O+C2H4O2'],
+    'C3H6O3 的合成方式必须唯一，且来自两个目标态',
+  );
+});
+
+test('小分子中间体不受大分子限制', () => {
+  const library = generateLibrary(BIG_LIBRARY_CONFIG);
+  const table = generateRules(library, { mode: 0, maxProductAtoms: 12, familyOnlyAtoms: 12 });
+  const water = library.index.get('H2O');
+  const producers = table.rules.filter((rule) => rule.product === water);
+  assert.ok(producers.length > 0, '水必须仍然可以合成');
+  assert.ok(
+    producers.some((rule) => library.substances[rule.a].atoms + library.substances[rule.b].atoms <= 3),
+    '小分子允许由单原子与小中间体拼成',
+  );
+
+  // 限制提高到 4 原子以后，连水都不允许由两个锚点之外的东西拼成。
+  const strict = generateRules(library, { mode: 0, maxProductAtoms: 12, familyOnlyAtoms: 4 });
+  for (const rule of strict.rules) {
+    const product = library.substances[rule.product];
+    if (product.atoms < 4) continue;
+    const a = library.substances[rule.a];
+    const b = library.substances[rule.b];
+    if (product.familyX > 0) assert.ok(a.familyX > 0 && b.familyX > 0);
+    else assert.ok(isKnownStructure(product.key));
+  }
+});
+
+test('锚点结构包含单原子、目标态与已知结构', () => {
+  const library = generateLibrary(BIG_LIBRARY_CONFIG);
+  assert.equal(isAnchorStructure(library.byFormula.get('C')), true, '单原子是锚点');
+  assert.equal(isAnchorStructure(library.byFormula.get('CH2O')), true, '目标态是锚点');
+  assert.equal(isAnchorStructure(library.byFormula.get('H2O')), true, '已知结构是锚点');
+  assert.equal(isAnchorStructure(library.byFormula.get('HO3')), false, '陌生结构不是锚点');
 });
 
 test('规则表顺序稳定可复现', () => {

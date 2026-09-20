@@ -22,7 +22,12 @@ import {
   totalAtoms,
 } from './formula.js';
 import { makeSubstance, substanceKey } from './substance.js';
-import { defaultStatusFor, resolveStatusPolicy } from './status-policy.js';
+import {
+  DEFAULT_STATUS_POLICY,
+  defaultStatusFor,
+  enforceStructureStatus,
+  resolveStatusPolicy,
+} from './status-policy.js';
 import { STATUS, canBeProductWithStatus, canSpawnWithStatus, isWhitelisted, statusTicks } from './status.js';
 import { LIBRARY_ORDER_MODE_TABLE } from './config/options.js';
 
@@ -67,20 +72,54 @@ export const DEFAULT_LIBRARY_CONFIG = Object.freeze({
   limits: { C: 4, H: 8, O: 4 },
   minAtoms: 1,
   maxAtoms: 6,
+  familyMaxX: 6,
   order: 0,
   statusPolicy: undefined,
 });
 
 /**
+ * Build the count vectors of the target family ladder.
+ *
+ * The ladder is the spine of the game: (CH2O)x + (CH2O)y -> (CH2O)(x+y). Its members are therefore
+ * always enumerated up to `familyMaxX`, independently of the element limits and of the atom
+ * ceiling, which only bound the combinatorial spill-over. Without this a library would stop the
+ * ladder at whatever size the limits happen to allow and two x=2 tiles could never build x=4.
+ *
+ * @param {string[]} elements Active element set.
+ * @param {number} familyMaxX Deepest family index to enumerate.
+ * @returns {number[][]} Count vectors, shallowest first.
+ */
+export function familyCounts(elements, familyMaxX) {
+  const positionOf = new Map(elements.map((symbol, position) => [symbol, position]));
+  const carbon = positionOf.get('C');
+  const hydrogen = positionOf.get('H');
+  const oxygen = positionOf.get('O');
+  if (carbon === undefined || hydrogen === undefined || oxygen === undefined) return [];
+  const deepest = Math.min(Math.max(Math.trunc(familyMaxX) || 0, 0), 26);
+  const ladder = [];
+  for (let index = 1; index <= deepest; index += 1) {
+    const vector = new Array(elements.length).fill(0);
+    vector[carbon] = index;
+    vector[hydrogen] = index * 2;
+    vector[oxygen] = index;
+    ladder.push(vector);
+  }
+  return ladder;
+}
+
+/**
  * Enumerate every element-count combination inside the configured limits.
  *
- * Enumeration is depth first over the element set and independent of any substance list.
+ * Enumeration is depth first over the element set and independent of any substance list. The
+ * target family ladder is appended afterwards, because its members are part of the game even when
+ * they are larger than the atom ceiling.
  *
  * @param {object} config Library configuration.
  * @param {string[]} config.elements Active element set.
  * @param {Record<string, number>} config.limits Upper atom count per element symbol.
  * @param {number} config.minAtoms Lower bound of total atom count.
- * @param {number} config.maxAtoms Upper bound of total atom count.
+ * @param {number} config.maxAtoms Upper bound of total atom count for substances outside the ladder.
+ * @param {number} [config.familyMaxX] Deepest target family index, see familyCounts.
  * @param {number} [config.order] Index inside LIBRARY_ORDER_MODES.
  * @returns {Array<number[]>} Count vectors in canonical library order.
  */
@@ -109,6 +148,17 @@ export function enumerateCounts(config) {
   };
 
   walk(0, 0);
+
+  // Ladder members that the limits cut off are added on top, then the whole list is sorted, so the
+  // library order stays a pure function of the parameters.
+  const seen = new Set(results.map((vector) => vector.join(',')));
+  for (const vector of familyCounts(elements, config.familyMaxX ?? DEFAULT_LIBRARY_CONFIG.familyMaxX)) {
+    const key = vector.join(',');
+    if (seen.has(key)) continue;
+    if (totalAtoms(vector) < minAtoms) continue;
+    seen.add(key);
+    results.push(vector);
+  }
 
   const order = config.order ?? 0;
   const orderIndex = typeof order === 'string'
@@ -143,6 +193,7 @@ export function enumerateCounts(config) {
  *   limits: Record<string, number>,
  *   minAtoms: number,
  *   maxAtoms: number,
+ *   familyMaxX: number,
  *   order: number,
  *   substances: object[],
  *   index: Map<string, number>,
@@ -165,6 +216,7 @@ export function generateLibrary(config = {}) {
       elements,
       status,
       color: defaultColorFor(vector, elements, totalAtoms(vector), familyX),
+      policy,
     });
   });
   return buildLibraryView({
@@ -172,6 +224,7 @@ export function generateLibrary(config = {}) {
     limits: { ...merged.limits },
     minAtoms: merged.minAtoms,
     maxAtoms: merged.maxAtoms,
+    familyMaxX: merged.familyMaxX,
     order: merged.order,
     statusPolicy: merged.statusPolicy,
     substances,
@@ -200,6 +253,7 @@ export function buildLibraryView(input) {
     limits: input.limits ?? {},
     minAtoms: input.minAtoms ?? 1,
     maxAtoms: input.maxAtoms ?? 6,
+    familyMaxX: input.familyMaxX ?? DEFAULT_LIBRARY_CONFIG.familyMaxX,
     order: input.order ?? 0,
     statusPolicy: input.statusPolicy,
     substances,
@@ -221,17 +275,26 @@ export function buildLibraryView(input) {
  * Refresh the derived fields of a substance after its status or flags changed.
  *
  * The status is authoritative for the generation and product permissions unless the
- * patch carries an explicit boolean for them.
+ * patch carries an explicit boolean for them. The structure rule is applied here as well, so a
+ * status that arrived from a stored configuration, an imported configuration ID or the substance
+ * editor cannot make a composition without a real structure stable.
  *
  * @param {object} substance Substance record to refresh in place.
  * @param {object} [patch] Optional field patch applied before refreshing.
+ * @param {object} [library] Owning library, used for its element set and status policy.
  * @returns {object} The same substance record.
  */
-export function refreshSubstance(substance, patch = {}) {
+export function refreshSubstance(substance, patch = {}, library = null) {
   const explicitSpawn = typeof patch.canSpawn === 'boolean' ? patch.canSpawn : null;
   const explicitProduct = typeof patch.canBeProduct === 'boolean' ? patch.canBeProduct : null;
   Object.assign(substance, patch);
-  substance.status = Number.isInteger(substance.status) ? substance.status : STATUS.STABLE;
+  const elements = library?.elements ?? DEFAULT_ELEMENTS;
+  substance.status = enforceStructureStatus(
+    Number.isInteger(substance.status) ? substance.status : STATUS.STABLE,
+    substance.counts,
+    elements,
+    library?.statusPolicy ?? DEFAULT_STATUS_POLICY,
+  );
   substance.canSpawn = explicitSpawn ?? canSpawnWithStatus(substance.status);
   substance.canBeProduct = explicitProduct ?? canBeProductWithStatus(substance.status);
   substance.whitelisted = isWhitelisted(substance.status);
@@ -243,6 +306,9 @@ export function refreshSubstance(substance, patch = {}) {
 /**
  * Add a substance to a library and rebuild the derived collections.
  *
+ * The palette index follows the same rule as every generated substance, so an added substance
+ * never carries a colour of its own.
+ *
  * @param {object} library Library object.
  * @param {number[]} counts Atom count per element.
  * @param {object} [options] Record options forwarded to makeSubstance.
@@ -253,9 +319,13 @@ export function addSubstance(library, counts, options = {}) {
     counts,
     elements: library.elements,
     status: options.status,
-    priority: options.priority,
-    color: options.color,
-    note: options.note,
+    color: defaultColorFor(
+      counts,
+      library.elements,
+      totalAtoms(counts),
+      targetFamilyIndex(counts, library.elements),
+    ),
+    policy: library.statusPolicy,
     source: options.source ?? 'ugc',
   });
   const substances = library.substances.concat([record]);
@@ -264,6 +334,7 @@ export function addSubstance(library, counts, options = {}) {
     limits: library.limits,
     minAtoms: library.minAtoms,
     maxAtoms: library.maxAtoms,
+    familyMaxX: library.familyMaxX,
     order: library.order,
     statusPolicy: library.statusPolicy,
     substances,

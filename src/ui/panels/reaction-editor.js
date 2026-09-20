@@ -21,7 +21,7 @@ import {
 } from './shared.js';
 import { checkbox, chip, el, select, shortHash } from '../dom.js';
 import { confirmDialog } from '../dialog.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-2';
+import { notify, notifyError } from '../notifications.js?v=20260920-6';
 
 /** Filters offered by the panel. */
 const FILTERS = Object.freeze([
@@ -123,9 +123,9 @@ export function createReactionEditor(app, context) {
 
     const columns = [
       { label: '规则', className: 'mono' },
-      { label: '产物原子数' },
+      { label: '产物原子数', className: 'num' },
       { label: '启用' },
-      { label: '优先级' },
+      { label: '优先级', className: 'num' },
       { label: '仅限连续相邻' },
       { label: '实验性' },
       { label: '来源' },
@@ -336,7 +336,7 @@ export function createReactionEditor(app, context) {
               const keyA = formatFormula(a.counts, app.assets.elements);
               const keyB = formatFormula(b.counts, app.assets.elements);
               app.commit((config) => {
-                config.ugc = config.ugc ?? { substances: [], reactions: [], spawnRules: [], goals: [] };
+                config.ugc = config.ugc ?? { substances: [], reactions: [], spawnRules: [] };
                 config.ugc.reactions = [...(config.ugc.reactions ?? []), { a: keyA, b: keyB }];
               }, { quiet: true });
               notify('success', '已添加 UGC 反应', `${keyA} + ${keyB} → ${validation.product}`);

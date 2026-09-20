@@ -63,7 +63,7 @@ async function listUiFiles() {
 test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
   const html = await readHtml();
   const declared = new Set([...html.matchAll(/id="([^"]+)"/g)].map((match) => match[1]));
-  for (const required of ['board', 'board-shell', 'stage', 'board-banner', 'boot-note', 'hud', 'toolbar', 'view-play', 'settings-root', 'toast-stack', 'dialog-root']) {
+  for (const required of ['board', 'board-shell', 'stage', 'boot-note', 'hud', 'toolbar', 'view-play', 'settings-root', 'toast-stack', 'dialog-root']) {
     assert.ok(declared.has(required), `页面必须提供 #${required}`);
   }
 
@@ -117,24 +117,44 @@ test('棋盘容器里只有棋盘本身，不存在覆盖棋盘的浮层', async
   const html = await readHtml();
   assert.equal(/board-overlay/.test(html), false, '页面不得存在任何棋盘遮罩元素');
   const shellStart = html.indexOf('class="board-shell"');
-  const bannerStart = html.indexOf('<p class="banner"');
   assert.ok(shellStart > 0, '页面必须提供棋盘容器');
-  assert.ok(bannerStart > shellStart, '结果提示必须排在棋盘容器之后');
-  const shellHtml = html.slice(shellStart, bannerStart);
+  const stageEnd = html.indexOf('</main>');
+  assert.ok(stageEnd > shellStart, '棋盘容器必须位于舞台内部');
+  const shellHtml = html.slice(shellStart, stageEnd);
   const ids = [...shellHtml.matchAll(/id="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(ids, ['board-shell', 'board'], '棋盘容器只能包含棋盘，不允许任何覆盖层');
+});
+
+test('页面骨架不含对局结果提示位', async () => {
+  const html = await readHtml();
+  // 对局没有终点，因此页面不再需要任何承载胜负结果的位置。
+  assert.equal(/board-banner/.test(html), false, '页面不得再提供对局结果提示位');
+  assert.equal(/class="banner"/.test(html), false, '页面不得再提供结果提示元素');
 });
 
 test('样式表覆盖界面用到的主要类名', async () => {
   const css = await readCss();
   const classes = [
-    '.board', '.cell', '.tile', '.hud', '.toolbar', '.banner', '.stage',
+    '.board', '.cell', '.tile', '.hud', '.toolbar', '.stage',
     '.view-play', '.view-settings', '.settings-card', '.settings-list', '.section-body',
     '.toast-stack', '.dialog-root', '.dialog', 'table.grid', '.preset-card',
   ];
   for (const className of classes) {
     assert.ok(css.includes(className), `样式表缺少 ${className}`);
   }
+  assert.equal(/^\s*\.banner\b/m.test(css), false, '样式表不得再保留结果提示的样式');
+});
+
+test('设置页表格按可读性排版', async () => {
+  const css = await readCss();
+  const tableRule = css.match(/table\.grid\s*\{[^}]*\}/);
+  assert.ok(tableRule, '样式表必须定义 table.grid');
+  assert.match(tableRule[0], /font-size:\s*13px/, '设置页表格正文不小于 13px');
+  const cellRule = css.match(/table\.grid th,\s*\ntable\.grid td\s*\{[^}]*\}/);
+  assert.ok(cellRule, '样式表必须定义单元格内边距');
+  assert.match(cellRule[0], /padding:\s*9px/, '单元格需要有足够的内边距，行与行才不挤');
+  assert.match(css, /table\.grid th\.num,[\s\S]{0,60}?text-align:\s*right/, '数值列必须右对齐');
+  assert.match(css, /font-variant-numeric:\s*tabular-nums/, '数值列必须用等宽数字');
 });
 
 test('样式表不允许隐藏元素被 display 规则盖掉', async () => {

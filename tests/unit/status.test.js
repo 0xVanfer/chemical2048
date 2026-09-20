@@ -3,7 +3,9 @@
  *
  * The nine statuses fill the whole two ternary digit value range, the stable whitelist is
  * derived from those statuses rather than written down, and the status policy decides which
- * default a freshly generated substance receives.
+ * default a freshly generated substance receives. The policy is what keeps the combinatorial
+ * library honest: only elements, the (CH2O)x family and the known stable structures are stable,
+ * everything else is a transient.
  */
 
 import assert from 'node:assert/strict';
@@ -23,12 +25,19 @@ import {
 } from '../../src/core/status.js';
 import {
   DEFAULT_STATUS_POLICY,
-  resolveStatusPolicy,
+  UNSTABLE_STATUS_POLICIES,
   defaultStatusFor,
-  policyIndexByStatus,
-  policyStatusByIndex,
+  enforceStructureStatus,
+  hasRealStructure,
+  resolveStatusPolicy,
 } from '../../src/core/status-policy.js';
-import { parseFormulaStrict } from '../../src/core/formula.js';
+import {
+  KNOWN_STRUCTURES,
+  KNOWN_STRUCTURE_LIMIT_ATOMS,
+  isKnownStructure,
+  knownStructureName,
+} from '../../src/core/known-structures.js';
+import { parseFormulaStrict, targetFamilyIndex, totalAtoms } from '../../src/core/formula.js';
 import { DEFAULT_ELEMENTS } from '../../src/core/elements.js';
 
 test('九种状态覆盖两位三进制的全部取值', () => {
@@ -75,36 +84,115 @@ test('倒计时步数与条件触发标记', () => {
 });
 
 test('策略可以写成键名或状态码', () => {
-  const byKey = resolveStatusPolicy({ offRatioStatus: 'unstable5', whitelistScale: 'small' });
-  assert.equal(byKey.offRatioStatus, STATUS.UNSTABLE_5);
-  assert.equal(byKey.stableAtomLimit, 4);
-  const byCode = resolveStatusPolicy({ offRatioStatus: STATUS.UNSTABLE_1 });
-  assert.equal(byCode.offRatioStatus, STATUS.UNSTABLE_1);
-  const fallback = resolveStatusPolicy({ offRatioStatus: '不存在的键' });
-  assert.equal(fallback.offRatioStatus, STATUS.STABLE_UNSTABLE_3);
-  assert.equal(resolveStatusPolicy(DEFAULT_STATUS_POLICY).whitelistScale, 1);
-});
-
-test('策略索引与状态码可以互相换算', () => {
-  STATUS_TABLE.forEach((entry) => {
-    const index = policyIndexByStatus(entry.code);
-    assert.ok(index >= 0);
-    assert.equal(policyStatusByIndex(index), entry.code);
-  });
+  const byKey = resolveStatusPolicy({ otherStatus: 'unstable5' });
+  assert.equal(byKey.otherStatus, STATUS.UNSTABLE_5);
+  const byCode = resolveStatusPolicy({ otherStatus: STATUS.UNSTABLE_1 });
+  assert.equal(byCode.otherStatus, STATUS.UNSTABLE_1);
+  const fallback = resolveStatusPolicy({ otherStatus: '不存在的键' });
+  assert.equal(fallback.otherStatus, STATUS.UNSTABLE_3);
+  const defaults = resolveStatusPolicy(DEFAULT_STATUS_POLICY);
+  assert.equal(defaults.singleAtomStatus, STATUS.STABLE);
+  assert.equal(defaults.targetFamilyStatus, STATUS.STABLE);
+  assert.equal(defaults.knownStructureStatus, STATUS.STABLE);
+  assert.equal(defaults.otherStatus, STATUS.UNSTABLE_3, '其余物质默认必须是不稳定态');
 });
 
 test('按策略推导物质默认状态', () => {
   const policy = resolveStatusPolicy({
-    whitelistScale: 'medium',
-    offRatioAtomLimit: 3,
-    offRatioStatus: 'unstable3',
-    largeAtomStatus: 'conditional5',
+    singleAtomStatus: 'stable',
+    targetFamilyStatus: 'stable',
+    knownStructureStatus: 'stable',
+    otherStatus: 'unstable3',
   });
   const status = (formula) => defaultStatusFor(parseFormulaStrict(formula), DEFAULT_ELEMENTS, policy);
-  assert.equal(status('CH2O'), STATUS.STABLE, '目标态默认稳定');
   assert.equal(status('C'), STATUS.STABLE, '单原子默认稳定');
-  assert.equal(status('H2O'), STATUS.UNSTABLE_3, '小分子偏离态使用偏离策略');
-  assert.equal(status('H3'), STATUS.UNSTABLE_3);
-  assert.equal(status('C3H6O3'), STATUS.STABLE, '目标态优先于尺寸判断');
-  assert.equal(status('C4H6O4'), STATUS.STABLE_UNSTABLE_5, '大分子偏离态使用大分子策略');
+  assert.equal(status('CH2O'), STATUS.STABLE, '目标态默认稳定');
+  assert.equal(status('C3H6O3'), STATUS.STABLE, '目标态优先于结构清单');
+  assert.equal(status('H2O'), STATUS.STABLE, '水是已知稳定结构');
+  assert.equal(status('CH4'), STATUS.STABLE, '甲烷是已知稳定结构');
+  assert.equal(status('H3'), STATUS.UNSTABLE_3, '库里有但不存在的结构默认不稳定');
+  assert.equal(status('HO3'), STATUS.UNSTABLE_3, 'HO3 不存在命名结构，默认不稳定');
+  assert.equal(status('C4H6O4'), STATUS.STABLE, '琥珀酸是已知稳定结构');
+  assert.equal(status('C4H8O4'), STATUS.STABLE, 'C4H8O4 就是 (CH2O)4，属于目标态');
+  assert.equal(status('C4H8O3'), STATUS.UNSTABLE_3, '陌生大分子默认不稳定');
+  assert.equal(status('H8O4'), STATUS.UNSTABLE_3);
+});
+
+test('策略允许把其余物质设成别的状态', () => {
+  const policy = resolveStatusPolicy({ otherStatus: 'unstable1' });
+  const status = (formula) => defaultStatusFor(parseFormulaStrict(formula), DEFAULT_ELEMENTS, policy);
+  assert.equal(status('HO3'), STATUS.UNSTABLE_1);
+  assert.equal(status('H2O'), STATUS.STABLE, '已知结构不受其余物质策略影响');
+});
+
+test('已知稳定结构清单本身是自洽的', () => {
+  assert.ok(KNOWN_STRUCTURES.length > 30, '清单应当覆盖常见的已知分子');
+  assert.equal(new Set(KNOWN_STRUCTURES.map((entry) => entry.formula)).size, KNOWN_STRUCTURES.length, '清单不得有重复结构');
+  for (const entry of KNOWN_STRUCTURES) {
+    const counts = parseFormulaStrict(entry.formula);
+    assert.equal(
+      totalAtoms(counts),
+      counts.reduce((sum, value) => sum + value, 0),
+      `${entry.formula} 的原子数计算必须自洽`,
+    );
+    assert.ok(entry.name.length > 0, `${entry.formula} 必须有名称`);
+    // 清单只描述非家族结构：家族由目标态策略单独负责，两处不能同时定义。
+    assert.equal(targetFamilyIndex(counts, DEFAULT_ELEMENTS), 0, `${entry.formula} 不应是目标态家族成员`);
+    // 上限之内的结构才允许稳定，超过上限的只剩目标态。
+    assert.ok(
+      totalAtoms(counts) <= KNOWN_STRUCTURE_LIMIT_ATOMS,
+      `${entry.formula} 超出了已知结构上限`,
+    );
+    assert.equal(isKnownStructure(entry.formula), true);
+    assert.equal(knownStructureName(entry.formula), entry.name);
+  }
+  assert.equal(isKnownStructure('HO3'), false, 'HO3 不在清单中');
+  assert.equal(knownStructureName('HO3'), '');
+});
+
+test('只有真实存在的结构才配得上稳定态', () => {
+  const real = (formula) => hasRealStructure(parseFormulaStrict(formula), DEFAULT_ELEMENTS);
+  assert.equal(real('C'), true, '单原子是结构');
+  assert.equal(real('CH2O'), true, '目标态是结构');
+  assert.equal(real('C6H12O6'), true);
+  assert.equal(real('H2O'), true, '清单里的分子是结构');
+  assert.equal(real('C6H6'), true);
+  assert.equal(real('HO3'), false, 'HO3 没有任何真实结构');
+  assert.equal(real('H8O4'), false);
+  assert.equal(real('C2H8O2'), false);
+  assert.equal(real('C5H12O'), false, '清单之外的组合不是结构');
+});
+
+test('无结构物质的稳定态请求会被压回不稳定态', () => {
+  const policy = resolveStatusPolicy({ otherStatus: 'unstable1' });
+  const spill = (status, formula = 'HO3') => enforceStructureStatus(
+    status,
+    parseFormulaStrict(formula),
+    DEFAULT_ELEMENTS,
+    policy,
+  );
+  assert.equal(spill(STATUS.STABLE), STATUS.UNSTABLE_1, '稳定请求按策略回落到无结构物质的默认状态');
+  assert.equal(spill(STATUS.STABLE_UNSTABLE_3), STATUS.UNSTABLE_1, '稳定加不稳定同样是稳定态，必须回落');
+  assert.equal(spill(STATUS.UNSTABLE_5), STATUS.UNSTABLE_5, '不稳定档位可以自由选择');
+  assert.equal(spill(STATUS.DISABLED), STATUS.DISABLED, '禁用是允许的');
+  assert.equal(spill(STATUS.EXPERIMENTAL), STATUS.EXPERIMENTAL, '实验保留不是稳定态');
+  // 真实结构不受这条规则影响。
+  assert.equal(spill(STATUS.STABLE, 'H2O'), STATUS.STABLE);
+  assert.equal(spill(STATUS.STABLE_UNSTABLE_5, 'CH2O'), STATUS.STABLE_UNSTABLE_5);
+});
+
+test('无结构物质的默认状态只能取不稳定或禁用', () => {
+  for (const entry of UNSTABLE_STATUS_POLICIES) {
+    assert.equal(isWhitelisted(entry.status), false, `${entry.label} 不能让无结构物质稳定`);
+  }
+  const keys = UNSTABLE_STATUS_POLICIES.map((entry) => entry.key);
+  assert.ok(keys.includes('unstable1') && keys.includes('unstable3') && keys.includes('unstable5'));
+  assert.ok(keys.includes('disabled'));
+  assert.equal(keys.includes('stable'), false);
+  assert.equal(keys.includes('conditional3'), false);
+  // 存储的配置里写了稳定态时，解析结果也必须是不稳定态。
+  assert.equal(resolveStatusPolicy({ otherStatus: 'stable' }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: 'conditional5' }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: STATUS.STABLE }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: 'unstable5' }).otherStatus, STATUS.UNSTABLE_5);
 });

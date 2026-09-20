@@ -7,37 +7,35 @@
  */
 
 import { STATUS_LABELS, STATUS_TABLE } from '../../core/status.js';
-import { COLOR_PALETTE } from '../../core/substance.js';
 import { chip, el, formatNumber, select } from '../dom.js';
 
 /**
  * Create a status selector.
  *
+ * The list of statuses can be narrowed, which is how the substance editor keeps a composition
+ * without a real structure from being offered a stable status it can never hold.
+ *
  * @param {number} current Current status code.
  * @param {(status: number) => void} onChange Change handler.
+ * @param {number[]|null} [allowed] Status codes to offer, or null for all of them.
  * @returns {HTMLSelectElement} Select element.
  */
-export function statusSelect(current, onChange) {
-  const options = STATUS_TABLE.map((entry, index) => ({ key: String(index), label: entry.label }));
+export function statusSelect(current, onChange, allowed = null) {
+  const options = STATUS_TABLE
+    .map((entry, index) => ({ index, entry }))
+    .filter(({ index }) => !allowed || allowed.includes(index))
+    .map(({ index, entry }) => ({ key: String(index), label: entry.label }));
   const node = select(options, String(current), (value) => onChange(Number.parseInt(value, 10)));
   node.title = STATUS_TABLE[current]?.key ?? '';
   return node;
 }
 
 /**
- * Create a colour selector.
- *
- * @param {number} current Current colour code.
- * @param {(color: number) => void} onChange Change handler.
- * @returns {HTMLSelectElement} Select element.
- */
-export function colorSelect(current, onChange) {
-  const options = COLOR_PALETTE.map((entry, index) => ({ key: String(index), label: entry.label }));
-  return select(options, String(current), (value) => onChange(Number.parseInt(value, 10)));
-}
-
-/**
  * Create a scrollable table.
+ *
+ * The class name of a column describes how its values are rendered — a monospaced formula, a
+ * right aligned number — so it is applied to the body cells only; a header keeps the uniform
+ * header style.
  *
  * @param {Array<{label: string, key: string, className?: string}>} columns Column descriptions.
  * @param {Array<{cells: Array<HTMLElement|string>, className?: string, keys?: string[]}>} rows Row descriptions.
@@ -48,7 +46,7 @@ export function gridTable(columns, rows, emptyText = '没有符合条件的内�
   const head = el('thead', {
     children: [
       el('tr', {
-        children: columns.map((column) => el('th', { text: column.label, class: column.className })),
+        children: columns.map((column) => el('th', { text: column.label })),
       }),
     ],
   });
@@ -179,8 +177,8 @@ export function analysisBlock(analysis) {
   const rows = [
     el('div.item', {
       children: [
-        chip(analysis.goal.reachable ? '目标可达' : '目标不可达', analysis.goal.reachable ? 'ok' : 'error'),
-        el('span.grow', { text: analysis.goal.message }),
+        chip(analysis.family.reachable ? '目标态可达' : '目标态不可达', analysis.family.reachable ? 'ok' : 'error'),
+        el('span.grow', { text: analysis.family.message }),
       ],
     }),
     el('div.item', {
@@ -203,11 +201,11 @@ export function analysisBlock(analysis) {
     }),
     el('div.item', {
       children: [
-        chip('目标链', analysis.goal.witness.length > 0 ? 'ok' : 'warn'),
+        chip('目标态合成链', analysis.family.witness.length > 0 ? 'ok' : 'warn'),
         el('span.grow', {
-          text: analysis.goal.witness.length > 0
-            ? analysis.goal.witness.join('；')
-            : '没有找到任何合成路径，请检查生成池与反应表。',
+          text: analysis.family.witness.length > 0
+            ? analysis.family.witness.join('；')
+            : '没有找到任何进入 (CH2O)x 家族的合成路径，请检查生成池与反应表。',
         }),
       ],
     }),

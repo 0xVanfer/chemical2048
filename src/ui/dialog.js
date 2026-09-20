@@ -1,10 +1,13 @@
 /**
- * Confirmation and input dialogs.
+ * Confirmation, input and content dialogs.
  *
- * These are the only two interruptions left in the interface, and they exist purely for decisions
- * that must be answered before anything else happens (deleting a saved preset, choosing how an
- * imported configuration merges). Everything that merely configures the game is a settings page
- * instead, so no configuration surface is ever drawn on top of the running board.
+ * The first two are the only interruptions that exist purely for decisions that must be answered
+ * before anything else happens (deleting a saved preset, choosing how an imported configuration
+ * merges). Everything that merely configures the game is a settings page instead, so no
+ * configuration surface is ever drawn on top of the running board.
+ *
+ * The content dialog is read only: it is used for the mini lesson a double click opens on a
+ * tile. It never changes the game, so it can be dismissed by tapping anywhere outside it.
  *
  * The scrim is a flat translucent layer without any blur, and on narrow screens the dialog docks
  * to the bottom of the viewport with full width buttons, which keeps it usable on a phone.
@@ -75,6 +78,34 @@ function openDialog(input) {
 
   host.append(scrim);
   handle.element = dialog;
+  return handle;
+}
+
+/**
+ * Open a read only dialog with arbitrary content.
+ *
+ * @param {object} input Dialog input.
+ * @param {string} input.title Dialog title.
+ * @param {string} [input.subtitle] One line description.
+ * @param {HTMLElement[]} [input.body] Body content.
+ * @param {number} [input.width] Maximum width in pixels on wide screens.
+ * @returns {{ close: () => void, element: HTMLElement }} Dialog handle.
+ */
+export function contentDialog(input) {
+  // The handle only exists after openDialog returns, and the button is clicked long after that,
+  // so the closure reads the assigned handle instead of the initial null.
+  let handle = null;
+  handle = openDialog({
+    title: input.title,
+    subtitle: input.subtitle,
+    width: input.width ?? 520,
+    body: input.body ?? [],
+    actions: [el('button', {
+      text: '知道了',
+      class: 'primary',
+      on: { click: () => handle.close() },
+    })],
+  });
   return handle;
 }
 

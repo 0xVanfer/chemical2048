@@ -42,25 +42,13 @@ export const SCAN_ORDERS = Object.freeze([
   { key: 'tail', label: '从另一端开始' },
 ]);
 
-/** What happens to a tile whose countdown reached zero. */
-export const EXPIRED_ACTIONS = Object.freeze([
-  { key: 'lose', label: '判定失败' },
-  { key: 'remove', label: '移除该块' },
-  { key: 'freeze', label: '冻结为稳定态' },
-]);
-
-/** When a stable-conditional substance actually starts its countdown. */
+/**
+ * When a stable-conditional substance actually starts its countdown.
+ */
 export const UNSTABLE_MARKINGS = Object.freeze([
   { key: 'none', label: '不标记为不稳定' },
   { key: 'inherit', label: '反应物不稳定时继承' },
   { key: 'always', label: '生成即标记为不稳定' },
-]);
-
-/** How the victory target is expressed. */
-export const GOAL_FAMILY_MODES = Object.freeze([
-  { key: 'familyX', label: '达到 (CH2O)x 的 x 阈值' },
-  { key: 'specific', label: '合成指定物质' },
-  { key: 'count', label: '棋盘上同时存在多个目标态' },
 ]);
 
 /** Persistence behaviour of the running game. */
@@ -98,13 +86,6 @@ export const ARCHIVE_MODES = Object.freeze([
   { key: 'all', label: '携带完整附加数据块' },
 ]);
 
-/** Countdown rendering style. */
-export const COUNTDOWN_DISPLAYS = Object.freeze([
-  { key: 'none', label: '不显示' },
-  { key: 'number', label: '显示数字' },
-  { key: 'numberColor', label: '显示数字与颜色渐变' },
-]);
-
 /** Tile animation speed. */
 export const ANIMATION_SPEEDS = Object.freeze([
   { key: 'off', label: '无动画' },
@@ -127,44 +108,11 @@ export const CELL_SCALES = Object.freeze([
   { key: 'large', label: '大' },
 ]);
 
-/**
- * Losing conditions. The list order defines both the hash layout and the default
- * evaluation order; the per-condition rank stored in the configuration decides which
- * condition wins when several trigger on the same move.
- */
-export const LOSE_CONDITIONS = Object.freeze([
-  { key: 'countdownExpired', label: '不稳定态倒计时归零' },
-  { key: 'boardFull', label: '棋盘满且无合法反应' },
-  { key: 'noLegalMove', label: '无合法滑动' },
-  { key: 'forfeit', label: '玩家认输' },
-  { key: 'targetUnreachable', label: '目标不可达提示后仍继续' },
-]);
-
-/** Kinds of victory condition that UGC can declare. */
-export const UGC_GOAL_KINDS = Object.freeze([
-  { key: 'produceSubstance', label: '合成指定物质' },
-  { key: 'reachX', label: '达到指定 x' },
-  { key: 'holdCount', label: '同时保持若干目标态' },
-]);
-
 /** Optional generation rules that UGC can declare. */
 export const UGC_SPAWN_CONDITIONS = Object.freeze([
   { key: 'always', label: '始终生效' },
   { key: 'whenBoardSparse', label: '棋盘块数较少时' },
   { key: 'whenStalled', label: '无合法反应时' },
-]);
-
-/** Notes selectable for a substance record, kept as a short code inside the hash. */
-export const SUBSTANCE_NOTES = Object.freeze([
-  { key: '', label: '无备注' },
-  { key: 'target', label: '目标态候选' },
-  { key: 'interference', label: '干扰项' },
-  { key: 'intermediate', label: '中间体' },
-  { key: 'volatile', label: '易分解' },
-  { key: 'rare', label: '稀有' },
-  { key: 'blocked', label: '已封锁' },
-  { key: 'experimental', label: '实验内容' },
-  { key: 'custom', label: '自定义' },
 ]);
 
 /**

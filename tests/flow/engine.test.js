@@ -5,14 +5,17 @@
  * countdown, let the generator fill the board and play thousands of random moves. The invariants
  * checked along the way are the rules of the game itself: every reaction conserves atoms, a
  * disabled substance never appears, an invalid direction never consumes a step, undo restores the
- * exact previous state and every finished round reports a configured reason.
+ * exact previous state, and a round never reaches an outcome — a full board, a board without a
+ * legal move and a tile whose countdown ran out all leave the game playable.
  */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { analyzeConfiguration } from '../../src/core/analysis.js';
 import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
+import { isKnownStructure } from '../../src/core/known-structures.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
 import { createSpawner } from '../../src/game/bag.js';
@@ -21,8 +24,6 @@ import {
   boardSignature,
   createGame,
   debugSpawn,
-  evaluateEnd,
-  forfeit,
   gameSummary,
   hasReactionPair,
   legalMoves,
@@ -30,9 +31,13 @@ import {
   move,
   restart,
   restoreState,
+  retargetTile,
   snapshotState,
   undo,
 } from '../../src/game/engine.js';
+
+/** Number of random moves each preset takes in the long run test. */
+const STRESS_MOVES = 600;
 
 /**
  * Build a game from a preset with a parameter patch.
@@ -110,6 +115,26 @@ function readBoard(game) {
   return rows;
 }
 
+/**
+ * Play a fixed number of random legal moves.
+ *
+ * @param {object} game Game state.
+ * @param {string|number} seed Walker seed.
+ * @param {number} [maxMoves] Move budget.
+ * @returns {number} Moves actually applied.
+ */
+function walk(game, seed, maxMoves = STRESS_MOVES) {
+  const rng = new Rng(seed);
+  let applied = 0;
+  for (let index = 0; index < maxMoves; index += 1) {
+    const options = legalMoves(game);
+    if (options.length === 0) break;
+    const result = move(game, options[rng.nextInt(0, options.length - 1)]);
+    if (result.moved) applied += 1;
+  }
+  return applied;
+}
+
 test('无效方向不消耗步数，也不生成新块', () => {
   const { game } = gameWith('atom', { initial: { tileCount: 2 } }, 'invalid');
   setBoard(game, [['C', null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]]);
@@ -150,55 +175,84 @@ test('链式合并与单次合并、同时触发的行为可区分', () => {
   assert.ok(results.any.tiles <= 2, '同时触发模式下两个相邻对可以一起反应');
 });
 
-test('棋盘满且反应表关闭时立即判定失败', () => {
+test('棋盘满且反应表关闭时对局继续', () => {
   const { game } = gameWith('atom', {
     initial: { tileCount: 16 },
     reaction: { tableEnabled: false },
-    lose: { boardFull: { enabled: true, rank: 1 }, noLegalMove: { enabled: true, rank: 2 } },
   }, 'full');
   assert.equal(isFull(game.board), true);
-  assert.equal(game.status, 'lost');
-  assert.ok(['boardFull', 'noLegalMove'].includes(game.endKey));
+  assert.equal(hasReactionPair(game), false);
+  assert.equal(legalMoves(game).length, 0);
+  // 没有方向能改变棋盘，因此不消耗步数；但棋盘本身仍然完全可用。
+  assert.equal(move(game, 'left').moved, false);
+  assert.equal(game.step, 0);
+  const freed = game.board.cells.findIndex(Boolean);
+  game.board.cells[freed] = null;
+  assert.equal(legalMoves(game).length > 0, true, '腾出空位后棋盘立刻恢复可动');
+  assert.equal(move(game, 'left').moved, true);
 });
 
-test('不稳定态倒计时归零按配置处理', () => {
+test('两个 x=2 的目标态可以合成 x=4，阶梯逐级向上', () => {
+  // 玩家的原话：「(CH2O)x 之间必须能够合成，现在两个 2 不能合成 4」。
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'ladder');
+  setBoard(game, [['C2H4O2', 'C2H4O2', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  const cells = game.board.cells.filter(Boolean).map((tile) => tile.key);
+  assert.ok(cells.includes('C4H8O4'), `两个 C2H4O2 必须合成 C4H8O4，实际棋盘 ${cells.join(' ')}`);
+
+  // 一级一级向上：x=4 再和 x=2 相加得到 x=6（C6H12O6，阶梯顶端）。
+  setBoard(game, [['C4H8O4', 'C2H4O2', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  const higher = game.board.cells.filter(Boolean).map((tile) => tile.key);
+  assert.ok(higher.includes('C6H12O6'), `C4H8O4 + C2H4O2 必须合成 C6H12O6，实际 ${higher.join(' ')}`);
+
+  // 阶梯产物是稳定态，不会自己消失。
+  const product = game.board.cells.find((tile) => tile?.key === 'C6H12O6');
+  assert.equal(product.ticksLeft, null, '阶梯成员必须稳定留在棋盘上');
+});
+
+test('不稳定态倒计时归零只移除方块本身，不改变对局状态', () => {
   // 每个物质的状态是独立配置项，因此这里直接给出 H2O 的状态（不稳定 1 步）。
-  const base = {
+  const { game } = gameWith('atom', {
     substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
-    countdown: { enabled: true },
+    countdown: { decayPerStep: 1, newTileImmune: true },
     spawn: { timing: 'manual' },
-  };
-
-  const losing = gameWith('atom', {
-    ...base,
-    countdown: { enabled: true, expiredAction: 'lose' },
-    lose: { countdownExpired: { enabled: true, rank: 0 } },
-  }, 'tick-lose');
-  setBoard(losing.game, [['H2O', null, null, null], ['C', null, null, null]]);
-  const tile = losing.game.board.cells[0];
+  }, 'tick-remove');
+  setBoard(game, [['H2O', null, null, null], ['C', null, null, null]]);
+  const tile = game.board.cells[0];
   assert.equal(tile.ticksLeft, 1, '不稳定态生成时带上配置的倒计时');
-  move(losing.game, 'right');
-  assert.equal(losing.game.status, 'lost');
-  assert.equal(losing.game.endKey, 'countdownExpired');
+  move(game, 'right');
+  assert.equal(occupiedCount(game.board), 1, '到期的方块被移除');
+  assert.equal(game.board.cells.some((cell) => cell?.key === 'H2O'), false, '到期后棋盘上不再有该物质');
+  assert.equal('status' in game, false, '到期不产生任何胜负状态');
+  assert.equal('reason' in game, false);
+  const before = game.step;
+  assert.equal(move(game, 'left').moved, true, '到期之后对局照常继续');
+  assert.equal(game.step, before + 1);
+});
 
-  const removing = gameWith('atom', { ...base, countdown: { enabled: true, expiredAction: 'remove' } }, 'tick-remove');
-  setBoard(removing.game, [['H2O', null, null, null], ['C', null, null, null]]);
-  move(removing.game, 'right');
-  assert.equal(removing.game.status, 'playing');
-  assert.equal(occupiedCount(removing.game.board), 1);
-
-  const freezing = gameWith('atom', { ...base, countdown: { enabled: true, expiredAction: 'freeze' } }, 'tick-freeze');
-  setBoard(freezing.game, [['H2O', null, null, null], ['C', null, null, null]]);
-  move(freezing.game, 'right');
-  const frozen = freezing.game.board.cells.find((entry) => entry?.key === 'H2O');
-  assert.equal(frozen.ticksLeft, null);
-  assert.equal(freezing.game.status, 'playing');
+test('把方块指向不稳定物质时会补上完整倒计时', () => {
+  // 配置改动是就地重映射棋盘，不重开对局；方块从稳定物质改为不稳定物质时必须立刻进入倒计时，
+  // 否则它会既没有剩余步数、也永远不会到期。
+  const { game } = gameWith('atom', {
+    substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
+    spawn: { timing: 'manual' },
+  }, 'retarget');
+  setBoard(game, [['C', null, null, null], ['O', null, null, null]]);
+  const stable = game.board.cells.find((cell) => cell?.key === 'C');
+  assert.equal(stable.ticksLeft, null, '稳定物质本来没有倒计时');
+  retargetTile(game, stable, game.library.index.get('H2O'));
+  assert.equal(stable.status, STATUS.UNSTABLE_1);
+  assert.equal(stable.ticksLeft, 1, '改为不稳定物质后必须拿到完整倒计时');
+  assert.equal(stable.marked, true);
+  retargetTile(game, stable, game.library.index.get('O'));
+  assert.equal(stable.ticksLeft, null, '改回稳定物质后不再倒计时');
 });
 
 test('新块在生成的当步不倒计时', () => {
   const { game } = gameWith('atom', {
     substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
-    countdown: { enabled: true, expiredAction: 'lose', newTileImmune: true },
+    countdown: { decayPerStep: 1, newTileImmune: true },
     spawn: { timing: 'afterMove', poolMode: 'custom', bagSequence: ['H2O'], allowUnstable: true },
   }, 'immune');
   setBoard(game, [['C', null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]]);
@@ -234,12 +288,7 @@ test('撤销恢复棋盘与随机数状态', () => {
 test('同样的种子与操作序列得到同样的棋盘', () => {
   const run = () => {
     const { game } = gameWith('standard', {}, 'determinism');
-    const rng = new Rng('walker');
-    for (let index = 0; index < 40 && game.status === 'playing'; index += 1) {
-      const options = legalMoves(game);
-      if (options.length === 0) break;
-      move(game, options[rng.nextInt(0, options.length - 1)]);
-    }
+    walk(game, 'walker', 40);
     return boardSignature(game.board);
   };
   assert.equal(run(), run());
@@ -266,30 +315,21 @@ test('袋抽长期比例趋向配置的 1:2:1，并保留局部波动', () => {
   assert.equal(cycle, 'CHHO', '无波动时一个袋抽周期正好是 C:H:O = 1:2:1');
 });
 
-test('达成目标 x 立即胜利，且失败条件按 rank 排序', () => {
-  const { game } = gameWith('atom', {
-    goal: { familyMode: 'familyX', targetX: 1 },
-    spawn: { timing: 'manual' },
-  }, 'win');
+test('合成出 (CH2O)x 家族不会结束对局', () => {
+  const { game } = gameWith('atom', { spawn: { timing: 'manual' } }, 'family');
   setBoard(game, [[null, 'C', null, null], ['H', null, null, null], ['CH2O', null, null, null], [null, null, null, null]]);
-  move(game, 'left');
-  assert.equal(game.status, 'won');
-  assert.equal(game.endKey, 'win');
-  assert.match(game.reason, /x=/);
+  const result = move(game, 'left');
+  assert.equal(result.moved, true);
+  const reached = readBoard(game).flat().filter(Boolean);
+  assert.ok(reached.some((key) => game.library.byFormula.get(key).familyX > 0), '棋盘上应当出现目标态家族成员');
+  assert.equal('status' in game, false, '对局状态里不存在胜负字段');
+  assert.equal('endKey' in game, false, '对局状态里不存在结束原因字段');
 });
 
-test('认输按失败条件处理', () => {
-  const { game } = gameWith('atom', {}, 'forfeit');
-  forfeit(game);
-  assert.equal(game.status, 'lost');
-  assert.equal(game.endKey, 'forfeit');
-});
-
-test('棋盘满且没有可反应邻对时判定失败', () => {
+test('棋盘满且没有可反应邻对时仍然可以继续操作', () => {
   const { game } = gameWith('atom', {
     reaction: { tableEnabled: false },
     initial: { tileCount: 15 },
-    lose: { boardFull: { enabled: true, rank: 1 } },
   }, 'stall');
   // 填满最后一个空格后，棋盘上不再存在任何合法滑动
   const free = game.board.cells.findIndex((cell) => cell === null);
@@ -298,9 +338,34 @@ test('棋盘满且没有可反应邻对时判定失败', () => {
   assert.equal(hasReactionPair(game), false);
   assert.equal(legalMoves(game).length, 0);
   assert.equal(move(game, 'left').moved, false, '没有合法走子时不应消耗步数');
-  evaluateEnd(game);
-  assert.equal(game.status, 'lost');
-  assert.equal(game.endKey, 'boardFull');
+  assert.equal(game.step, 0);
+  // 打开反应表后同一块棋盘立刻重新可动，说明对局从未被判定结束。
+  const revived = gameWith('atom', { initial: { tileCount: 15 } }, 'stall-revived');
+  revived.game.board.cells.fill(null);
+  for (let index = 0; index < revived.game.board.cells.length; index += 1) {
+    revived.game.board.cells[index] = makeTile(revived.game, revived.game.library.index.get(index % 2 === 0 ? 'C' : 'O'));
+  }
+  assert.equal(hasReactionPair(revived.game), true);
+  assert.equal(move(revived.game, 'left').moved, true);
+});
+
+test('倒计时归零、棋盘占满、无合法走子都不会结束对局', () => {
+  const { game } = gameWith('atom', {
+    substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
+    countdown: { decayPerStep: 3, newTileImmune: true },
+    spawn: { timing: 'manual' },
+  }, 'no-end');
+  setBoard(game, [['H2O', null, null, null], ['H2O', null, null, null]]);
+  for (let index = 0; index < 6; index += 1) move(game, index % 2 === 0 ? 'right' : 'left');
+  assert.equal(occupiedCount(game.board), 0, '两个不稳定方块都到期消失，棋盘上不会留下任何方块');
+  assert.equal('status' in game, false, '倒计时归零不产生胜负状态');
+  assert.equal('endKey' in game, false);
+  assert.equal(game.step > 0, true, '到期过程本身就是正常走子');
+  const before = game.step;
+  assert.equal(move(game, 'right').moved, false, '空棋盘没有可以位移的方块');
+  assert.equal(game.step, before, '无效方向不消耗步数，但也没有结束对局');
+  debugSpawn(game, 'C');
+  assert.equal(move(game, 'right').moved, true, '重新出现方块后对局继续');
 });
 
 test('重开保留配置并产生新的对局', () => {
@@ -312,8 +377,8 @@ test('重开保留配置并产生新的对局', () => {
   }
   restart(game, 'restart-2');
   assert.equal(game.step, 0);
-  assert.equal(game.status, 'playing');
   assert.equal(game.seed, 'restart-2');
+  assert.equal(game.history.length, 0);
 });
 
 test('调试生成会校验物质是否在库中', () => {
@@ -324,17 +389,45 @@ test('调试生成会校验物质是否在库中', () => {
   assert.equal(tile.key, 'CH2O');
 });
 
-test('全部预设随机走子保持规则不变量', () => {
+test('全部预设长时间随机走子保持规则不变量且永不结束', () => {
   const presets = ['tutorial', 'standard', 'hard', 'chaos', 'zen', 'atom', 'sandbox', 'ugcLab'];
   for (const key of presets) {
     const base = presetConfig(key);
     const assets = assetsOf(base);
+    const familyOnlyAtoms = base.reaction?.familyOnlyAtoms ?? 12;
+
+    // 派生规则表不得产出任何陌生大分子：≥ 阈值原子的产物只能是目标态或已知稳定结构。
+    for (const rule of assets.table.rules) {
+      const product = assets.library.substances[rule.product];
+      if (product.atoms < familyOnlyAtoms) continue;
+      assert.ok(
+        product.familyX > 0 || isKnownStructure(product.key),
+        `${key}：${product.key} 既不是目标态也不是已知稳定结构，不应出现在规则表里`,
+      );
+      if (product.familyX > 0) {
+        const a = assets.library.substances[rule.a];
+        const b = assets.library.substances[rule.b];
+        assert.ok(
+          a.familyX > 0 && b.familyX > 0,
+          `${key}：${product.key} 必须由两个目标态合成，实际 ${a.key} + ${b.key}`,
+        );
+      }
+    }
+
+    // 目标态家族在每一份预设里都必须可达，否则玩家永远无法把合成推进下去。
+    // 允许非单原子生成的预设直接把目标态放进生成池，此时不存在合成链，因此两种来源都接受。
+    const analysis = analyzeConfiguration(base, assets.library, assets.table);
+    assert.equal(analysis.family.reachable, true, `${key}：目标态家族必须可达`);
+    const poolFormulas = new Set(analysis.pool.entries.map((entry) => entry.formula));
+    assert.ok(
+      analysis.family.witness.length > 0 || poolFormulas.has(analysis.family.closest),
+      `${key}：目标态要么有合成链，要么就在生成池里`,
+    );
+
     for (let seed = 0; seed < 3; seed += 1) {
       const game = createGame({ config: base, assets, seed: `${key}-${seed}` });
       const rng = new Rng(`${key}-walker-${seed}`);
-      let guard = 0;
-      while (game.status === 'playing' && guard < 1500) {
-        guard += 1;
+      for (let index = 0; index < STRESS_MOVES; index += 1) {
         const options = legalMoves(game);
         if (options.length === 0) break;
         const result = move(game, options[rng.nextInt(0, options.length - 1)]);
@@ -350,11 +443,9 @@ test('全部预设随机走子保持规则不变量', () => {
         const summary = gameSummary(game);
         assert.equal(summary.capacity, game.rows * game.cols);
       }
-      assert.ok(game.status !== 'playing' || guard >= 1500, `${key}：长局应当是合法状态`);
-      if (game.status !== 'playing') {
-        assert.ok(game.reason.length > 0, `${key}：结束时必须给出原因`);
-        assert.ok(['win', 'countdownExpired', 'boardFull', 'noLegalMove', 'forfeit', 'targetUnreachable'].includes(game.endKey));
-      }
+      // 走到预算用尽或棋盘满都是合法状态：对局本身没有终点。
+      assert.equal('status' in game, false, `${key}：对局不记录胜负状态`);
+      assert.equal('reason' in game, false, `${key}：对局不记录结束原因`);
     }
   }
 });

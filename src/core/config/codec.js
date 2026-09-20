@@ -22,7 +22,7 @@
 export const CONFIG_ID_PREFIX = 'CHO-';
 
 /** Configuration format version understood by this build. */
-export const CONFIG_FORMAT_VERSION = 1;
+export const CONFIG_FORMAT_VERSION = 2;
 
 /** Sentinel digit prepended before packing, see the module comment. */
 const SENTINEL_DIGIT = 1;

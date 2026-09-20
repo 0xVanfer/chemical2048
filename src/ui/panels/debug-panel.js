@@ -13,7 +13,7 @@ import { describeSpawnPool } from '../../core/spawn-pool.js';
 import { analyzeConfiguration } from '../../core/analysis.js';
 import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-2';
+import { notify, notifyError } from '../notifications.js?v=20260920-6';
 
 /**
  * Build the debug section.
@@ -137,10 +137,6 @@ export function createDebugPanel(app, context) {
           if (ok) notify('success', '棋盘文本已复制', '同时打印到了控制台');
           else notify('info', '棋盘文本已打印', '请查看浏览器控制台');
         }),
-        actionButton('认输结束', () => {
-          app.forfeit();
-          render();
-        }),
       ],
     });
 
@@ -150,7 +146,7 @@ export function createDebugPanel(app, context) {
         children: [
           el('span.label', { text: '位宽最重的段落' }),
           gridTable(
-            [{ label: '配置项' }, { label: '说明' }, { label: '分组' }, { label: '位数' }],
+            [{ label: '配置项' }, { label: '说明' }, { label: '分组' }, { label: '位数', className: 'num' }],
             heaviest.map((section) => ({
               cells: [el('span.mono', { text: section.key }), section.label, section.group, String(section.digits)],
             })),
@@ -179,7 +175,7 @@ export function createDebugPanel(app, context) {
         children: [
           el('span.label', { text: `全部配置项（共 ${rows.length} 项，值均由注册表顺序解码得到）` }),
           gridTable(
-            [{ label: '分组' }, { label: '配置项' }, { label: '键' }, { label: '位宽' }, { label: '当前值' }],
+            [{ label: '分组' }, { label: '配置项' }, { label: '键' }, { label: '位宽', className: 'num' }, { label: '当前值' }],
             entryRows,
           ),
         ],

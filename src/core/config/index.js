@@ -150,11 +150,8 @@ export function summarizeConfig(config) {
     substanceSpawnable: substances.filter((state) => state.canSpawn).length,
     ruleTotal: Object.keys(config.reactionRules ?? {}).length,
     ruleEnabled: enabled.length,
-    target: config.goal?.familyMode === 'specific'
-      ? `合成 ${config.goal?.specificSubstance || '未指定'}`
-      : `x ≥ ${config.goal?.targetX ?? 1}`,
     mergeMode: config.merge?.mode ?? 'chain',
-    countdown: config.countdown?.enabled ? '开启' : '关闭',
+    countdown: `${config.countdown?.decayPerStep ?? 1} 步/次 · 归零即消失`,
     spawnMode: config.spawn?.poolMode ?? 'bag',
   };
 }

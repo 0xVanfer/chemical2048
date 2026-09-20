@@ -1,21 +1,31 @@
 /**
  * Play page.
  *
- * The game surface: the information bar, the board and the four actions that belong to a round.
+ * The game surface: the information bar, the board and the three actions that belong to a round.
  * Nothing that configures the game is mounted here — the settings entry is the only way out, and
  * it navigates to a separate page — so the board can never be covered by an editing surface.
  *
  * Input handling lives here as well: arrow keys and WASD for a keyboard, a pointer drag on the
- * board for touch and mouse. The board element owns the touch gesture (`touch-action: none` in
- * the stylesheet), so a swipe is never mistaken for a page scroll on a phone.
+ * board for touch and mouse, and a double tap (double click with a mouse) on a tile to read its
+ * mini lesson. The board element owns the touch gesture (`touch-action: none` in the stylesheet),
+ * so a swipe is never mistaken for a page scroll on a phone.
  */
 
-import { createBoardView } from '../board-view.js?v=20260920-2';
+import { lessonFor, unknownLesson } from '../../core/lesson.js';
+import { STATUS_TABLE } from '../../core/status.js';
+import { createBoardView } from '../board-view.js?v=20260920-6';
+import { contentDialog } from '../dialog.js';
 import { el } from '../dom.js';
+import { createDoubleTapDetector } from '../double-tap.js';
 import { createHud } from '../hud.js';
+import { lessonBlock } from '../lesson-block.js';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;
+/** How many ways of building a substance a lesson lists before it stops. */
+const MAX_PATHS = 3;
+/** How many follow-up products a lesson lists before it stops. */
+const MAX_USES = 2;
 /** Key to direction map shared by arrows and WASD. */
 const KEY_DIRECTIONS = Object.freeze({
   ArrowLeft: 'left',
@@ -44,27 +54,25 @@ export function createPlayPage(input) {
     stage: document.getElementById('stage'),
     shell: document.getElementById('board-shell'),
     board: document.getElementById('board'),
-    banner: document.getElementById('board-banner'),
     toolbar: document.getElementById('toolbar'),
     dialogRoot: document.getElementById('dialog-root'),
   };
   // Pending drag on the board: the origin, the pointer that started it and whether it already
   // produced a slide.
   let gesture = null;
+  // Two quick taps on the same tile open its lesson.
+  const doubleTap = createDoubleTapDetector();
 
   const hud = createHud({
     element: elements.hud,
     getGame: () => api.game,
     getConfig: () => api.config,
-    getConfigId: () => api.configId,
     getPresetName: () => api.presetName,
-    onCopyHash: () => api.copyHash(),
     onOpenSettings: () => input.onOpenSettings(),
   });
 
   const board = createBoardView({
     boardElement: elements.board,
-    bannerElement: elements.banner,
     stageElement: elements.stage,
     getGame: () => api.game,
     getConfig: () => api.config,
@@ -80,7 +88,6 @@ export function createPlayPage(input) {
     elements.toolbar.replaceChildren(
       el('button', { text: '撤销', attrs: { type: 'button' }, on: { click: () => api.undo() } }),
       el('button', { text: '重开', attrs: { type: 'button' }, on: { click: () => api.restart() } }),
-      el('button', { text: '认输', attrs: { type: 'button' }, on: { click: () => api.forfeit() } }),
       el('button', {
         text: '新的一局',
         class: 'primary',
@@ -111,15 +118,87 @@ export function createPlayPage(input) {
   /**
    * Turn a drag offset into a slide when it is long enough.
    *
+   * A slide consumes the pending tap, so a quick tap right after a swipe is not mistaken for the
+   * second half of a double tap.
+   *
    * @param {number} dx Horizontal offset in pixels.
    * @param {number} dy Vertical offset in pixels.
    * @returns {boolean} True when a slide was issued.
    */
   function slideFromOffset(dx, dy) {
     if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return false;
+    doubleTap.reset();
     if (Math.abs(dx) > Math.abs(dy)) api.slide(dx > 0 ? 'right' : 'left');
     else api.slide(dy > 0 ? 'down' : 'up');
     return true;
+  }
+
+  /**
+   * Describe how a substance is built and what it can be turned into.
+   *
+   * @param {number} substanceIndex Index of the substance in the library.
+   * @returns {{ paths: Array<{text: string}>, uses: Array<{text: string}> }} Reaction lines.
+   */
+  function describeReactions(substanceIndex) {
+    const { table, library } = api.assets;
+    const paths = [];
+    const uses = [];
+    for (const rule of table.rules) {
+      if (!rule.enabled || rule.experimental) continue;
+      const a = library.substances[rule.a];
+      const b = library.substances[rule.b];
+      const product = library.substances[rule.product];
+      if (rule.product === substanceIndex) {
+        if (paths.length < MAX_PATHS) paths.push({ text: `${a.key} + ${b.key} → ${product.key}` });
+        continue;
+      }
+      if ((rule.a === substanceIndex || rule.b === substanceIndex) && uses.length < MAX_USES) {
+        uses.push({ text: `${a.key} + ${b.key} → ${product.key}` });
+      }
+    }
+    return { paths, uses };
+  }
+
+  /**
+   * Open the mini lesson of one tile.
+   *
+   * A stable structure gets its authored lesson; everything else gets the text that explains why
+   * it is a transient instead, so the gesture always answers the question it was asked.
+   *
+   * @param {object} tile Tile record.
+   * @returns {boolean} True when a lesson was shown.
+   */
+  function openLesson(tile) {
+    const substance = api.assets.library.substances[tile.substance];
+    if (!substance) return false;
+    const statusLabel = STATUS_TABLE[tile.status]?.label ?? '';
+    const lesson = lessonFor(substance.key, substance.familyX) ?? unknownLesson(substance, statusLabel);
+    const { paths, uses } = describeReactions(tile.substance);
+    contentDialog({
+      title: lesson.name,
+      subtitle: `${substance.key} · ${substance.atoms} 个原子 · ${statusLabel}`,
+      body: [lessonBlock(lesson, { statusLabel, paths, uses })],
+    });
+    return true;
+  }
+
+  /**
+   * Open the lesson of the tile under a point.
+   *
+   * The point is mapped to a board cell rather than to the element under it, so a tap always
+   * means the cell the player is pointing at; an empty cell does nothing.
+   *
+   * @param {number} x Viewport x coordinate.
+   * @param {number} y Viewport y coordinate.
+   * @returns {boolean} True when a lesson was shown.
+   */
+  function openLessonAt(x, y) {
+    const cell = board.cellAt(x, y);
+    if (!cell) return false;
+    const game = api.game;
+    const tile = game.board.cells[cell.row * game.cols + cell.col];
+    if (!tile) return false;
+    return openLesson(tile);
   }
 
   /**
@@ -130,11 +209,19 @@ export function createPlayPage(input) {
    * unresponsive. Settling on the move also keeps one gesture to one slide, which is what a player
    * expects from a drag.
    *
+   * Two taps in the same place open the lesson of that tile. The detector runs on pointer down, so
+   * the mouse and the finger share one path, and it is reset whenever a gesture turns into a slide.
+   *
    * @returns {void}
    */
   function wirePointer() {
     elements.shell.addEventListener('pointerdown', (event) => {
       if (dialogOpen()) return;
+      if (doubleTap.tap({ x: event.clientX, y: event.clientY })) {
+        gesture = null;
+        openLessonAt(event.clientX, event.clientY);
+        return;
+      }
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, settled: false };
       elements.shell.setPointerCapture?.(event.pointerId);
     });
@@ -153,6 +240,7 @@ export function createPlayPage(input) {
 
     elements.shell.addEventListener('pointercancel', () => {
       gesture = null;
+      doubleTap.reset();
     });
   }
 
@@ -207,6 +295,7 @@ export function createPlayPage(input) {
     },
     deactivate() {
       gesture = null;
+      doubleTap.reset();
     },
   };
 }

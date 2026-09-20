@@ -5,8 +5,8 @@
  * called playable:
  * - reachability: which substances can ever appear, starting from the generation pool and
  *   repeatedly combining two reachable substances;
- * - target reachability: whether the configured victory target is inside that closure, and
- *   one witness chain that shows how to build it;
+ * - family reachability: whether any member of the (CH2O)x target family is inside that
+ *   closure, together with the smallest reachable one and a witness chain that builds it;
  * - cycle detection: whether the reaction graph contains a cycle, which conservation makes
  *   impossible, so a cycle means a rule was written incorrectly;
  * - deadlock detection: whether a board state still contains any legal reaction.
@@ -16,8 +16,6 @@
  * geometry because geometry only makes a reachable substance harder, never impossible.
  */
 
-import { MAX_ELEMENT_COUNT } from './elements.js';
-import { targetFamilyIndex } from './formula.js';
 import { computeSpawnPool } from './spawn-pool.js';
 
 /**
@@ -71,83 +69,51 @@ export function analyzeReachability(library, table, config) {
 }
 
 /**
- * Check whether the configured victory target is reachable.
+ * Describe how far the (CH2O)x target family can be built with the current configuration.
  *
- * @param {object} config Configuration object.
+ * The report never decides an outcome: it states whether at least one family member is
+ * inside the reachability closure, which one is the closest, how large x can grow under the
+ * element limits, and one witness chain that leads to the closest member.
+ *
  * @param {object} library Library object.
  * @param {object} report Reachability report from analyzeReachability.
  * @returns {{
- *   mode: string,
  *   reachable: boolean,
- *   targetX: number,
+ *   closest: string,
+ *   closestX: number,
+ *   definedX: number,
  *   achievableX: number,
  *   witness: string[],
  *   message: string
- * }} Target analysis.
+ * }} Target family analysis.
  */
-export function analyzeGoal(config, library, report) {
-  const goal = config.goal ?? {};
-  const mode = goal.familyMode ?? 'familyX';
-  const limits = library.limits ?? {};
-  const elements = library.elements;
-  // CxH2xOx needs 4x atoms in total, so the atom budget of the library caps x as well.
-  const atomBudgetCap = Math.floor((library.maxAtoms ?? 0) / 4);
-  const achievableByLimit = Math.min(
-    ...['C', 'H', 'O'].map((symbol) => {
-      if (!elements.includes(symbol)) return 0;
-      const limit = limits[symbol] ?? 0;
-      if (symbol === 'H') return Math.floor(limit / 2);
-      return limit;
-    }),
-    atomBudgetCap,
-    MAX_ELEMENT_COUNT,
-  );
-  const budgetNote = achievableByLimit <= 0
-    ? '，物质库原子数上限不足 4 个，任何 (CH2O)x 都无法合成'
-    : `，物质库与原子数上限只能支持 x=${achievableByLimit}`;
-
-  if (mode === 'specific') {
-    const formula = goal.specificSubstance ?? '';
-    const exists = Boolean(formula) && library.index.has(formula);
-    const reachable = exists && report.reachable.has(formula);
-    return {
-      mode,
-      reachable,
-      targetX: targetFamilyIndex(library.byFormula.get(formula)?.counts ?? [], elements),
-      achievableX: achievableByLimit,
-      witness: reachable ? witnessChain(formula, report) : [],
-      message: reachable
-        ? `指定物质 ${formula} 可达`
-        : exists
-          ? `指定物质 ${formula} 在物质库中但不可达，请检查反应表或生成池`
-          : `指定物质 ${formula} 不在物质库中`,
-    };
-  }
-
-  const targetX = goal.targetX ?? 1;
-  const candidates = library.substances
-    .filter((substance) => substance.familyX >= targetX && report.reachable.has(substance.key))
+export function analyzeFamily(library, report) {
+  // The ladder is enumerated up to the configured depth regardless of the element limits, so the
+  // library itself is the only authority on how deep the family goes.
+  const family = library.substances.filter((substance) => substance.familyX > 0);
+  const definedX = family.reduce((best, substance) => Math.max(best, substance.familyX), 0);
+  const candidates = family
+    .filter((substance) => report.reachable.has(substance.key))
     .sort((left, right) => left.familyX - right.familyX);
   const best = candidates[0] ?? null;
-  const reachable = Boolean(best);
   return {
-    mode,
-    reachable,
-    targetX,
-    achievableX: achievableByLimit,
+    reachable: Boolean(best),
+    closest: best?.key ?? '',
+    closestX: best?.familyX ?? 0,
+    definedX,
     witness: best ? witnessChain(best.key, report) : [],
-    message: reachable
-      ? `目标 x=${targetX} 可达，最近的目标态为 ${best.key}`
-      : `目标 x=${targetX} 不可达，物质库上限只能支持 x=${achievableByLimit}`,
+    message: best
+      ? `(CH2O)x 家族可达，最近的目标态为 ${best.key}（x=${best.familyX}，物质库共定义 ${definedX} 级）`
+      : `(CH2O)x 家族不可达：物质库定义了 ${definedX} 级目标态，但生成池与反应表都到不了任何一级`,
   };
 }
 
 /**
  * Reconstruct one combination chain that leads to a substance.
  *
- * @param {string} formula Target formula.
+ * @param {string} formula Requested formula.
  * @param {object} report Reachability report.
- * @returns {string[]} Steps ordered from the simplest substance to the target, each step
+ * @returns {string[]} Steps ordered from the simplest substance to the requested one, each step
  *   written as "A + B → C", for example ["C + H2O → CH2O", "CH2O + CH2O → C2H4O2"].
  */
 export function witnessChain(formula, report) {
@@ -271,20 +237,20 @@ export function boardHasLegalReaction(substanceIndexes, table) {
 /**
  * Run the full analysis suite for a configuration.
  *
- * @param {object} config Configuration object.
+ * @param {object} config Configuration object, used to derive the generation pool.
  * @param {object} library Library object.
  * @param {object} table Reaction table.
  * @returns {object} Aggregate analysis report.
  */
 export function analyzeConfiguration(config, library, table) {
   const reachability = analyzeReachability(library, table, config);
-  const goal = analyzeGoal(config, library, reachability);
+  const family = analyzeFamily(library, reachability);
   const cycles = detectCycles(library, table);
   const pool = computeSpawnPool(config, library);
   const enabledRules = table.rules.filter((rule) => rule.enabled && !rule.experimental);
   return {
     reachability,
-    goal,
+    family,
     cycles,
     pool,
     summary: {

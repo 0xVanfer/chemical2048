@@ -102,6 +102,11 @@ export function decodeConfig(id, options = {}) {
   if (parsed.version > CONFIG_FORMAT_VERSION) {
     return failure(`配置来自更高版本（v${parsed.version}），当前支持到 v${CONFIG_FORMAT_VERSION}`);
   }
+  // A configuration ID is a digit stream whose meaning comes from the registry, so a stream written
+  // under another registry layout cannot be read back: every field would land in the wrong place.
+  if (parsed.version < CONFIG_FORMAT_VERSION) {
+    return failure(`配置来自旧格式（v${parsed.version}），字段布局与当前 v${CONFIG_FORMAT_VERSION} 不同，无法解读，请重新生成`);
+  }
   if (!parsed.checksumOk && !options.ignoreChecksum) {
     return failure('配置校验码不匹配，内容可能已损坏或被截断');
   }

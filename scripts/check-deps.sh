@@ -58,4 +58,14 @@ if [ "$FAIL" -ne 0 ]; then
   echo "依赖检查未通过"
   exit 1
 fi
+
+# 浏览器机械测试需要一个 Chromium 内核。独立 headless shell 由 scripts/install-headless-browser.sh
+# 安装，缺少它不影响代码与测试，只影响浏览器检查，因此只提示不判定失败。
+SHELL_BINARY="$(find "$HOME/.workbuddy/tools/chrome-headless-shell" -maxdepth 2 -name 'chrome-headless-shell' -type f 2>/dev/null | head -1)"
+if [ -n "$SHELL_BINARY" ]; then
+  echo "独立无头浏览器已安装：$SHELL_BINARY"
+else
+  echo "提示：未安装独立无头浏览器，浏览器机械测试不可用；运行 scripts/install-headless-browser.sh 安装"
+fi
+
 echo "依赖检查通过"

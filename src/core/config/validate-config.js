@@ -2,10 +2,10 @@
  * Configuration validation.
  *
  * Validation runs in two stages. The first stage only looks at the stored configuration and
- * reports values that cannot work together, for example a target threshold above what the
- * element limits allow. The second stage needs the assembled library and reaction table and
- * reports playability problems such as an empty generation pool, an unreachable victory
- * target or a rule cycle.
+ * reports values that cannot work together, for example an atom limit outside the allowed
+ * range. The second stage needs the assembled library and reaction table and reports
+ * playability problems such as an empty generation pool, an unreachable (CH2O)x family or a
+ * rule cycle.
  *
  * Errors block a configuration from being played, warnings do not.
  */
@@ -39,16 +39,6 @@ export function validateConfig(config) {
     errors.push('物质最多原子数不能小于最少原子数');
   }
 
-  const goal = config.goal ?? {};
-  if ((goal.targetX ?? 0) < 1) errors.push('目标 x 阈值必须至少为 1');
-  if ((goal.requiredCount ?? 0) < 1) errors.push('需要同时存在的目标数必须至少为 1');
-  if (goal.familyMode === 'specific') {
-    if (!goal.specificSubstance) errors.push('胜利目标指定为具体物质时，必须选择一种物质');
-    else if (!(config.substances ?? {})[goal.specificSubstance]) {
-      errors.push(`指定目标物质 ${goal.specificSubstance} 不在物质库中`);
-    }
-  }
-
   if ((config.reaction?.maxProductAtoms ?? 0) < 2) {
     errors.push('产物原子数上限必须至少为 2');
   }
@@ -65,18 +55,8 @@ export function validateConfig(config) {
     warnings.push('生成池模式为自定义袋序列，但袋序列为空，将退回按权重抽取');
   }
 
-  const enabledLose = Object.entries(config.lose ?? {}).filter(([, value]) => value?.enabled);
-  if (enabledLose.length === 0) {
-    warnings.push('所有失败条件均已关闭，游戏不会失败');
-  }
-  if (config.countdown?.enabled === false) {
-    const hasUnstable = Object.values(config.substances ?? {}).some((state) => {
-      const ticks = [0, 0, 1, 3, 5, 1, 3, 5, 0][state?.status ?? 1] ?? 0;
-      return ticks > 0;
-    });
-    if (hasUnstable) warnings.push('存在不稳定态物质，但全局倒计时已关闭');
-  }
-
+  // 不稳定状态自带倒计时，没有可以关闭它的开关，因此这里不再需要「倒计时被关掉」的告警。
+  // 家族阶梯级数高于元素上限允许的范围时也不告警：阶梯成员就是按设计不受元素上限约束。
   return { errors, warnings };
 }
 
@@ -114,17 +94,17 @@ export function validateConfigAssets(config, assets = null) {
   if (!analysis.cycles.acyclic) {
     errors.push(`反应表存在循环：${analysis.cycles.cycles.map((cycle) => cycle.join(' → ')).join('；')}`);
   }
-  if (config.goal?.winEnabled !== false && !analysis.goal.reachable) {
-    warnings.push(`胜利目标不可达：${analysis.goal.message}`);
+  if (!analysis.family.reachable) {
+    warnings.push(`(CH2O)x 家族不可达：${analysis.family.message}`);
   }
   if (analysis.reachability.wasted.length > 0) {
     warnings.push(`有 ${analysis.reachability.wasted.length} 种物质既不在生成池中也不可被合成，它们只会占用哈希长度`);
   }
   notes.push(`物质 ${analysis.summary.substances} 种，规则 ${analysis.summary.rules} 条（启用 ${analysis.summary.enabledRules} 条）`);
   notes.push(`可达物质 ${analysis.summary.reachable} 种，生成池 ${analysis.summary.seedSize} 项`);
-  notes.push(analysis.goal.message);
-  if (analysis.goal.witness.length > 0) {
-    notes.push(`目标链示例：${analysis.goal.witness.join('；')}`);
+  notes.push(analysis.family.message);
+  if (analysis.family.witness.length > 0) {
+    notes.push(`(CH2O)x 合成链示例：${analysis.family.witness.join('；')}`);
   }
 
   return { errors, warnings, notes, analysis };

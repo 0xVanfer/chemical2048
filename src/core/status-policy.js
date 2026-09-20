@@ -1,23 +1,31 @@
 /**
- * Default status policy.
+ * Substance status policy.
  *
- * Per-substance statuses are free configuration values, but two situations need a
- * deterministic default: initialising a freshly generated substance library and filling
- * the status of a substance that a player adds later. Both cases are handled by this
- * policy, which is itself configuration driven, so no substance list is ever hard coded.
+ * Stability is a property of chemistry, not a setting. The library enumerates every formula the
+ * element limits allow, which is far more than chemistry has names for, so the policy grants a
+ * stable status in exactly three cases:
  *
- * Evaluation order of the policy (first matching rule wins):
- * 1. a substance of the (CH2O)x target family uses `targetFamilyStatus`;
- * 2. a single atom uses `singleAtomStatus`;
- * 3. an off ratio substance with at most `offRatioAtomLimit` atoms uses `offRatioStatus`;
- * 4. a substance with at most `stableAtomLimit` atoms becomes STABLE;
- * 5. everything else uses `largeAtomStatus`.
+ * 1. an element on its own (a single atom) uses `singleAtomStatus`;
+ * 2. a member of the (CH2O)x family uses `targetFamilyStatus`;
+ * 3. a composition listed in `known-structures.js` uses `knownStructureStatus`.
+ *
+ * Everything else is combinatorial spill-over: HO3, H8O4, C2H8O2 and the rest have no structure,
+ * so they can neither stay on the board nor be assembled into anything. They use `otherStatus`,
+ * which is restricted to an unstable or disabled status, and `enforceStructureStatus` makes that
+ * restriction hold for every path a status can arrive through: library generation, a stored
+ * configuration, an imported configuration ID, the substance editor and user generated content.
+ * A configuration therefore cannot silently turn a substance that does not exist into a tile that
+ * never leaves.
+ *
+ * A conditional status ("stable until marked unstable") is deliberately never the default for
+ * spill-over, because a tile born from two quiet reactants would stay stable forever.
  */
 
-import { STATUS } from './status.js';
-import { isTargetFamily, totalAtoms } from './formula.js';
+import { formatFormula, isTargetFamily, totalAtoms } from './formula.js';
+import { isKnownStructure, KNOWN_STRUCTURE_LIMIT_ATOMS } from './known-structures.js';
+import { STATUS, isWhitelisted, normalizeStatus } from './status.js';
 
-/** Off ratio and large molecule policy values. The order is part of the hash format. */
+/** Default status per substance category. Keys are what a config file stores. */
 export const STATUS_POLICIES = Object.freeze([
   { key: 'stable', label: '稳定', status: STATUS.STABLE },
   { key: 'conditional1', label: '稳定加不稳定 1 步', status: STATUS.STABLE_UNSTABLE_1 },
@@ -30,31 +38,32 @@ export const STATUS_POLICIES = Object.freeze([
   { key: 'experimental', label: '实验保留', status: STATUS.EXPERIMENTAL },
 ]);
 
-/** Stable whitelist scale presets. `custom` keeps `stableAtomLimit` as configured. */
-export const WHITELIST_SCALES = Object.freeze([
-  { key: 'small', label: '小', stableAtomLimit: 4 },
-  { key: 'medium', label: '中', stableAtomLimit: 6 },
-  { key: 'large', label: '大', stableAtomLimit: 26 },
-  { key: 'custom', label: '自定义', stableAtomLimit: null },
-]);
+/**
+ * Statuses a substance without a real structure may take.
+ *
+ * Every stable status is filtered out, so selecting one of these can never keep a structure that
+ * does not exist on the board forever.
+ */
+export const UNSTABLE_STATUS_POLICIES = Object.freeze(
+  STATUS_POLICIES.filter((entry) => !isWhitelisted(entry.status)),
+);
+
+/** Status used for spill-over when a configuration asks for a stable one. */
+export const SPILL_OVER_FALLBACK_STATUS = STATUS.UNSTABLE_3;
 
 /** Default policy values, used when a configuration omits the policy block. */
 export const DEFAULT_STATUS_POLICY = Object.freeze({
-  whitelistScale: 'medium',
-  stableAtomLimit: 6,
-  offRatioAtomLimit: 4,
-  offRatioStatus: 'conditional3',
-  largeAtomStatus: 'stable',
-  targetFamilyStatus: 'stable',
   singleAtomStatus: 'stable',
+  targetFamilyStatus: 'stable',
+  knownStructureStatus: 'stable',
+  otherStatus: 'unstable3',
 });
 
 /**
  * Resolve a policy status field into a status code.
  *
- * The field may hold either a policy key such as "conditional3" or a raw status code, so
- * that a configuration file written by hand and a decoded configuration hash behave the
- * same way.
+ * The field may hold either a policy key such as "unstable3" or a raw status code, so that a
+ * configuration file written by hand and a decoded configuration hash behave the same way.
  *
  * @param {unknown} value Policy key or status code.
  * @param {number} fallback Status code used when the value is unknown.
@@ -70,40 +79,45 @@ export function resolvePolicyStatus(value, fallback = STATUS.STABLE) {
 }
 
 /**
- * Resolve a stored policy block into concrete limits and statuses.
+ * Resolve a stored policy block into concrete statuses.
+ *
+ * `otherStatus` is clamped to an unstable status: spill-over must decay, no matter what the
+ * stored configuration asks for.
  *
  * @param {object} [policy] Stored policy block.
- * @param {number|string} [policy.whitelistScale] Whitelist scale index or key.
- * @param {number} [policy.stableAtomLimit] Custom stable atom limit.
- * @param {number} [policy.offRatioAtomLimit] Atom limit for the off ratio rule.
- * @param {number|string} [policy.offRatioStatus] Status of off ratio substances.
- * @param {number|string} [policy.largeAtomStatus] Status of large substances.
- * @param {number|string} [policy.targetFamilyStatus] Status of target family substances.
- * @param {number|string} [policy.singleAtomStatus] Status of single atoms.
- * @returns {{ stableAtomLimit: number, offRatioAtomLimit: number, offRatioStatus: number,
- *   largeAtomStatus: number, targetFamilyStatus: number, singleAtomStatus: number,
- *   whitelistScale: number }} Resolved policy.
+ * @param {number|string} [policy.singleAtomStatus] Status of a single atom.
+ * @param {number|string} [policy.targetFamilyStatus] Status of a (CH2O)x substance.
+ * @param {number|string} [policy.knownStructureStatus] Status of a known stable structure.
+ * @param {number|string} [policy.otherStatus] Status of a substance with no real structure.
+ * @returns {{ singleAtomStatus: number, targetFamilyStatus: number, knownStructureStatus: number,
+ *   otherStatus: number }} Resolved policy.
  */
 export function resolveStatusPolicy(policy = {}) {
   const merged = { ...DEFAULT_STATUS_POLICY, ...policy };
-  let scaleIndex = 1;
-  if (typeof merged.whitelistScale === 'string') {
-    const found = WHITELIST_SCALES.findIndex((entry) => entry.key === merged.whitelistScale);
-    scaleIndex = found >= 0 ? found : 1;
-  } else if (Number.isInteger(merged.whitelistScale)) {
-    scaleIndex = Math.min(Math.max(merged.whitelistScale, 0), WHITELIST_SCALES.length - 1);
-  }
-  const scale = WHITELIST_SCALES[scaleIndex];
-  const stableAtomLimit = scale.stableAtomLimit ?? merged.stableAtomLimit;
+  const other = resolvePolicyStatus(merged.otherStatus, SPILL_OVER_FALLBACK_STATUS);
   return {
-    whitelistScale: scaleIndex,
-    stableAtomLimit,
-    offRatioAtomLimit: merged.offRatioAtomLimit,
-    offRatioStatus: resolvePolicyStatus(merged.offRatioStatus, STATUS.STABLE_UNSTABLE_3),
-    largeAtomStatus: resolvePolicyStatus(merged.largeAtomStatus, STATUS.STABLE),
-    targetFamilyStatus: resolvePolicyStatus(merged.targetFamilyStatus, STATUS.STABLE),
     singleAtomStatus: resolvePolicyStatus(merged.singleAtomStatus, STATUS.STABLE),
+    targetFamilyStatus: resolvePolicyStatus(merged.targetFamilyStatus, STATUS.STABLE),
+    knownStructureStatus: resolvePolicyStatus(merged.knownStructureStatus, STATUS.STABLE),
+    otherStatus: isWhitelisted(other) ? SPILL_OVER_FALLBACK_STATUS : other,
   };
+}
+
+/**
+ * Check whether a composition has a structure that really exists.
+ *
+ * @param {number[]} counts Atom count per element.
+ * @param {string[]} elements Active element set in canonical order.
+ * @returns {boolean} True for an element, a (CH2O)x member or a listed known structure.
+ */
+export function hasRealStructure(counts, elements) {
+  const total = totalAtoms(counts);
+  if (total <= 1) return true;
+  if (isTargetFamily(counts, elements)) return true;
+  if (total <= KNOWN_STRUCTURE_LIMIT_ATOMS && isKnownStructure(formatFormula(counts, elements))) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -117,31 +131,30 @@ export function resolveStatusPolicy(policy = {}) {
 export function defaultStatusFor(counts, elements, policy) {
   const resolved = resolveStatusPolicy(policy);
   const total = totalAtoms(counts);
-  if (isTargetFamily(counts, elements)) return resolved.targetFamilyStatus;
   if (total <= 1) return resolved.singleAtomStatus;
-  if (total <= resolved.offRatioAtomLimit) return resolved.offRatioStatus;
-  if (total <= resolved.stableAtomLimit) return STATUS.STABLE;
-  return resolved.largeAtomStatus;
+  if (isTargetFamily(counts, elements)) return resolved.targetFamilyStatus;
+  if (total <= KNOWN_STRUCTURE_LIMIT_ATOMS && isKnownStructure(formatFormula(counts, elements))) {
+    return resolved.knownStructureStatus;
+  }
+  return resolved.otherStatus;
 }
 
 /**
- * Turn an index inside STATUS_POLICIES into a status code.
+ * Clamp a requested status so that a substance without a real structure never becomes stable.
  *
- * @param {number} index Policy index.
- * @returns {number} Status code, STABLE when the index is out of range.
- */
-export function policyStatusByIndex(index) {
-  const entry = STATUS_POLICIES[index];
-  return entry ? entry.status : STATUS.STABLE;
-}
-
-/**
- * Turn a status code into the closest policy index.
+ * This is the single guard behind the "no structure, no stable tile" rule. It is applied wherever
+ * a status is written onto a substance record, so a generated substance, a configured one, an
+ * imported one, a user generated one and one edited by hand all end up with the same answer.
  *
- * @param {number} status Status code.
- * @returns {number} Index inside STATUS_POLICIES.
+ * @param {unknown} status Requested status code or policy key.
+ * @param {number[]} counts Atom count per element.
+ * @param {string[]} elements Active element set in canonical order.
+ * @param {object} [policy] Stored or resolved policy block.
+ * @returns {number} Status code that respects the structure rule.
  */
-export function policyIndexByStatus(status) {
-  const found = STATUS_POLICIES.findIndex((entry) => entry.status === status);
-  return found >= 0 ? found : 0;
+export function enforceStructureStatus(status, counts, elements, policy = {}) {
+  const normalized = normalizeStatus(resolvePolicyStatus(status, STATUS.STABLE), STATUS.STABLE);
+  if (hasRealStructure(counts, elements)) return normalized;
+  if (!isWhitelisted(normalized)) return normalized;
+  return resolveStatusPolicy(policy).otherStatus;
 }

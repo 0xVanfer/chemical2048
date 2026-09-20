@@ -10,9 +10,17 @@
  * The default table is derived from the library with a generation mode, so no reaction
  * list is hard coded. Player generated reactions are appended after the derived ones and
  * share the same validation.
+ *
+ * The target family ladder is never capped: (CH2O)x + (CH2O)y -> (CH2O)(x+y) is always generated,
+ * whatever the product cap says and however large the members are. From `familyOnlyAtoms` atoms
+ * upwards a ladder member must additionally be built from two ladder members, and a non family
+ * product must be a known stable structure built from two anchors. Below the limit nothing is
+ * restricted, because that is where the small intermediates live: C + H2O -> CH2O has to stay
+ * possible.
  */
 
 import { addCounts, totalAtoms } from './formula.js';
+import { isKnownStructure } from './known-structures.js';
 import { STATUS } from './status.js';
 import { isOffRatio, substanceKey, sumFormula } from './substance.js';
 import { REACTION_MODE_TABLE } from './config/options.js';
@@ -24,11 +32,28 @@ export const REACTION_MODES = REACTION_MODE_TABLE;
 export const DEFAULT_REACTION_CONFIG = Object.freeze({
   mode: 0,
   maxProductAtoms: 6,
+  familyOnlyAtoms: 12,
   allowSelfReaction: true,
   chainOnlyDefault: false,
   experimentalDefault: false,
   maxRules: 20000,
 });
+
+/**
+ * Check whether a substance may act as the building block of a large product.
+ *
+ * An anchor is a structure the model knows by construction: an element on its own, a known
+ * stable structure, or a member of the target family. Everything else is combinatorial
+ * spill-over and may not be assembled into a large molecule.
+ *
+ * @param {object} substance Substance record.
+ * @returns {boolean} True when the substance is an anchor.
+ */
+export function isAnchorStructure(substance) {
+  if (substance.atoms <= 1) return true;
+  if (substance.familyX > 0) return true;
+  return isKnownStructure(substance.key);
+}
 
 /**
  * Generate the derived reaction table for a library.
@@ -53,7 +78,9 @@ export function generateRules(library, config = {}) {
   const substances = library.substances;
   const rules = [];
   const maxProductAtoms = options.maxProductAtoms > 0 ? options.maxProductAtoms : 26;
+  const familyOnlyAtoms = options.familyOnlyAtoms > 0 ? options.familyOnlyAtoms : 12;
   let skipped = 0;
+  let blockedLarge = 0;
   let truncated = false;
 
   if (modeKey !== 'custom') {
@@ -65,10 +92,7 @@ export function generateRules(library, config = {}) {
         const b = substances[right];
         if (!isReactantUsable(b)) continue;
         const sumCounts = addCounts(a.counts, b.counts);
-        if (totalAtoms(sumCounts) > maxProductAtoms) {
-          skipped += 1;
-          continue;
-        }
+        const productTotal = totalAtoms(sumCounts);
         const productKey = substanceKey(sumCounts, library.elements);
         const productIndex = library.index.get(productKey);
         if (productIndex === undefined) {
@@ -79,6 +103,26 @@ export function generateRules(library, config = {}) {
         if (product.status === STATUS.DISABLED || product.canBeProduct === false) {
           skipped += 1;
           continue;
+        }
+        // 目标态阶梯是游戏的主线：(CH2O)x + (CH2O)y → (CH2O)(x+y)。阶梯产物不受产物原子数上限约束，
+        // 否则两个同级的家族方块永远合并不出更高一级；作为交换，达到阈值后它只能由两个家族成员相加得到。
+        // 阈值以下仍然保留任意一条守恒合成路径，CH2O 才可能由 C + H2O 得到。
+        if (product.familyX > 0) {
+          if (productTotal >= familyOnlyAtoms && !(a.familyX > 0 && b.familyX > 0)) {
+            blockedLarge += 1;
+            continue;
+          }
+        } else {
+          if (productTotal > maxProductAtoms) {
+            skipped += 1;
+            continue;
+          }
+          // 阈值以上的非家族产物只有已知结构一种来路，且必须由两个锚点结构拼成。
+          if (productTotal >= familyOnlyAtoms
+            && !(isKnownStructure(product.key) && isAnchorStructure(a) && isAnchorStructure(b))) {
+            blockedLarge += 1;
+            continue;
+          }
         }
         if (modeKey === 'blockedInterference') {
           const productOffRatio = isOffRatio(sumCounts, library.elements);
@@ -107,7 +151,14 @@ export function generateRules(library, config = {}) {
     }
   }
 
-  return finalizeRules(library, rules, { skipped, truncated, mode: modeKey });
+  return finalizeRules(library, rules, {
+    skipped,
+    blockedLarge,
+    truncated,
+    mode: modeKey,
+    familyOnlyAtoms,
+    maxProductAtoms,
+  });
 }
 
 /**
@@ -148,11 +199,13 @@ export function finalizeRules(library, rules, stats = {}) {
     stats: {
       derived: stats.derived ?? 0,
       skipped: stats.skipped ?? 0,
+      blockedLarge: stats.blockedLarge ?? 0,
       truncated: Boolean(stats.truncated),
       mode: stats.mode ?? 'all',
       total: rules.length,
       enabled: enabledRules.length,
       maxProductAtoms: stats.maxProductAtoms ?? null,
+      familyOnlyAtoms: stats.familyOnlyAtoms ?? null,
     },
   };
 }
