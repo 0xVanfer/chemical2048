@@ -9,6 +9,11 @@
 /**
  * Create an element.
  *
+ * Class values may be written either in the tag (`div.card.wide`) or in `options.class`, and both
+ * accept several space separated names. `DOMTokenList.add` rejects a token that contains a space,
+ * so the names are split here: passing "formula small" straight through would throw in a real
+ * browser and abort the whole render.
+ *
  * @param {string} tag Tag name, optionally with classes such as "div.card.wide".
  * @param {object} [options] Element options.
  * @param {string} [options.text] Text content.
@@ -25,7 +30,11 @@ export function el(tag, options = {}) {
   const node = document.createElement(name || 'div');
   const allClasses = [...classes];
   if (options.class) allClasses.push(...(Array.isArray(options.class) ? options.class : [options.class]));
-  if (allClasses.length > 0) node.classList.add(...allClasses.filter(Boolean));
+  const tokens = allClasses
+    .filter(Boolean)
+    .flatMap((value) => String(value).split(/\s+/))
+    .filter(Boolean);
+  if (tokens.length > 0) node.classList.add(...tokens);
   if (options.text !== undefined) node.textContent = String(options.text);
   if (options.html !== undefined) node.innerHTML = options.html;
   for (const [key, value] of Object.entries(options.attrs ?? {})) {

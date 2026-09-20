@@ -34,6 +34,7 @@ bash scripts/start-frontend.sh   # 开发者端口启动前端
 bash scripts/start-frontend-ai.sh# AI 专用端口启动前端
 bash scripts/stop-frontend.sh    # 按端口停止前端
 bash scripts/browser-check.sh    # 真实浏览器机械测试（需要可启动的本机 Chrome）
+bash scripts/check-published.sh <站点根地址>  # 校验已发布站点：文件一致性与模块图
 ```
 
 端口来自 `.env`，默认开发者端口 37702，AI 专用端口 37712。

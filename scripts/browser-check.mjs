@@ -1,10 +1,18 @@
 /**
  * Browser level mechanical test.
  *
- * Drives a real Chromium through the DevTools protocol without any third party dependency:
- * the global WebSocket of Node is enough to talk to the browser. The test loads the game from
- * the configured AI port, plays a handful of moves, opens every panel, records console errors
- * and writes screenshots to a temporary directory.
+ * Drives a real Chromium through the DevTools protocol without any third party dependency: the
+ * global WebSocket of Node is enough to talk to the browser. The test loads the game from the
+ * configured AI port and checks the two things this interface is required to guarantee, at every
+ * viewport from a small phone to a wide desktop:
+ *
+ * 1. the board is fully visible — inside the viewport, nothing drawn on top of it, cells large
+ *    enough to read, and no translucent layer covering it;
+ * 2. settings are a separate page — the board is not displayed at all while settings are open,
+ *    and the game controls never open a configuration surface.
+ *
+ * It then plays the round with a real touch swipe, because a phone player cannot be expected to
+ * find a keyboard.
  *
  * Screenshots are deliberately written outside the repository: the frontend guidelines require
  * that visual inspection artefacts are not kept after the check.
@@ -27,6 +35,32 @@ const CHROME_CANDIDATES = [
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
 ];
+
+/** Viewports every build has to survive, narrowest first. */
+const VIEWPORTS = Object.freeze([
+  { name: 'phone-small', width: 320, height: 568, mobile: true },
+  { name: 'phone-portrait', width: 390, height: 844, mobile: true },
+  { name: 'phone-landscape-small', width: 568, height: 320, mobile: true },
+  { name: 'phone-landscape', width: 844, height: 390, mobile: true },
+  { name: 'tablet', width: 768, height: 1024, mobile: true },
+  { name: 'desktop', width: 1680, height: 1050, mobile: false },
+]);
+
+/** Minimum cell size demanded per viewport class, in pixels. */
+const MIN_CELL = Object.freeze({ mobile: 44, desktop: 40 });
+
+/** Minimum touch target demanded on a phone, in pixels. */
+const MIN_TAP = 44;
+
+/** Settings sections and a phrase each is expected to show. */
+const SECTIONS = Object.freeze([
+  ['默认配置与预设', '内置预设'],
+  ['导入与导出', '导入配置'],
+  ['物质库', '物质'],
+  ['反应表', '规则总数'],
+  ['UGC 内容', '新物质'],
+  ['调试面板', '三进制位数'],
+]);
 
 /**
  * Parse the command line.
@@ -68,7 +102,7 @@ async function waitFor(predicate, timeoutMs, label) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     if (await predicate()) return;
-    await new Promise((done) => setTimeout(done, 250));
+    await new Promise((done) => setTimeout(done, 200));
   }
   throw new Error(`等待超时：${label}`);
 }
@@ -184,14 +218,65 @@ async function pressKey(client, key, code) {
 async function clickButton(client, text) {
   const clicked = await evaluate(client, `
     (() => {
-      const button = [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === ${JSON.stringify(text)});
+      const button = [...document.querySelectorAll('button')]
+        .find((node) => node.textContent.trim() === ${JSON.stringify(text)});
       if (!button) return false;
       button.click();
       return true;
     })()
   `);
-  await new Promise((done) => setTimeout(done, 420));
+  await new Promise((done) => setTimeout(done, 320));
   return Boolean(clicked);
+}
+
+/**
+ * Click a settings card by its title.
+ *
+ * A card contains a title and a summary, so its text content is never equal to the title; the
+ * click has to look at the title element inside the card.
+ *
+ * @param {CdpClient} client Protocol client.
+ * @param {string} name Card title.
+ * @returns {Promise<boolean>} True when a card was clicked.
+ */
+async function clickSettingsCard(client, name) {
+  const clicked = await evaluate(client, `
+    (() => {
+      const card = [...document.querySelectorAll('.settings-card')]
+        .find((node) => node.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)});
+      if (!card) return false;
+      card.click();
+      return true;
+    })()
+  `);
+  await new Promise((done) => setTimeout(done, 320));
+  return Boolean(clicked);
+}
+
+/**
+ * Drag from one point to another with real touch events.
+ *
+ * @param {CdpClient} client Protocol client.
+ * @param {{x: number, y: number}} from Start point.
+ * @param {{x: number, y: number}} to End point.
+ * @returns {Promise<void>} Resolves after the gesture.
+ */
+async function touchSwipe(client, from, to) {
+  const point = (x, y) => [{ x, y, radiusX: 12, radiusY: 12, force: 1 }];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(from.x, from.y) });
+  for (let step = 1; step <= 5; step += 1) {
+    const ratio = step / 5;
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: point(
+        Math.round(from.x + (to.x - from.x) * ratio),
+        Math.round(from.y + (to.y - from.y) * ratio),
+      ),
+    });
+    await new Promise((done) => setTimeout(done, 16));
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await new Promise((done) => setTimeout(done, 240));
 }
 
 /**
@@ -206,6 +291,101 @@ async function screenshot(client, name) {
   const file = join(outputDir, `${name}.png`);
   await writeFile(file, Buffer.from(result.data, 'base64'));
   return file;
+}
+
+/**
+ * Read the step counter from the page.
+ *
+ * @param {CdpClient} client Protocol client.
+ * @returns {Promise<number>} Step count, or -1 when unavailable.
+ */
+async function readStep(client) {
+  return evaluate(client, `
+    (() => {
+      const stat = [...document.querySelectorAll('#hud .stat')]
+        .find((node) => node.querySelector('.label')?.textContent === '步数');
+      return stat ? Number.parseInt(stat.querySelector('.value').textContent.replace(/[^0-9]/g, ''), 10) : -1;
+    })()
+  `);
+}
+
+/**
+ * Probe the rendered layout: visibility of the board, what is on top of it, sizes and overflow.
+ *
+ * @param {CdpClient} client Protocol client.
+ * @returns {Promise<object>} Layout probe.
+ */
+async function probeLayout(client) {
+  return evaluate(client, `
+    (() => {
+      const box = (node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          x: Math.round(rect.x), y: Math.round(rect.y),
+          w: Math.round(rect.width), h: Math.round(rect.height),
+          right: Math.round(rect.right), bottom: Math.round(rect.bottom),
+          display: getComputedStyle(node).display,
+        };
+      };
+      const board = document.querySelector('.board');
+      const shell = document.querySelector('.board-shell');
+      const tiles = [...document.querySelectorAll('.tile')];
+      const boardBox = box(board);
+      const centre = { x: Math.round(boardBox.x + boardBox.w / 2), y: Math.round(boardBox.y + boardBox.h / 2) };
+      const atCentre = document.elementFromPoint(centre.x, centre.y);
+      // 棋盘中心命中的元素如果是棋盘自身或它的子元素，说明棋盘没有被任何浮层压住。
+      const covered = !(atCentre && (atCentre === board || atCentre.closest?.('.board')));
+      // 方块是否真的可见：拿第一个方块的中心点做命中测试，命中的必须是这个方块本身。
+      const firstTile = tiles[0] ?? null;
+      let tileHit = null;
+      let tileVisible = false;
+      if (firstTile) {
+        const tileBox = firstTile.getBoundingClientRect();
+        tileHit = document.elementFromPoint(
+          Math.round(tileBox.x + tileBox.width / 2),
+          Math.round(tileBox.y + tileBox.height / 2),
+        );
+        tileVisible = Boolean(tileHit && tileHit.closest('.tile') === firstTile);
+      }
+      const banner = document.querySelector('.banner');
+      const bannerBox = banner && !banner.hidden ? box(banner) : null;
+      const overlapsBanner = bannerBox
+        ? !(bannerBox.right <= boardBox.x || bannerBox.x >= boardBox.right
+          || bannerBox.bottom <= boardBox.y || bannerBox.y >= boardBox.bottom)
+        : false;
+      const buttons = [...document.querySelectorAll('button')]
+        .filter((node) => node.offsetParent !== null)
+        .map((node) => ({ text: node.textContent.trim().slice(0, 6), ...box(node) }));
+      return {
+        viewport: { w: innerWidth, h: innerHeight },
+        document: {
+          scrollWidth: document.documentElement.scrollWidth,
+          scrollHeight: document.documentElement.scrollHeight,
+        },
+        playHidden: document.getElementById('view-play').hidden,
+        settingsHidden: document.getElementById('settings-root').hidden,
+        board: boardBox,
+        shell: box(shell),
+        cell: Number.parseFloat(getComputedStyle(board).getPropertyValue('--cell')) || 0,
+        gap: Number.parseFloat(getComputedStyle(board).getPropertyValue('--gap')) || 0,
+        cells: document.querySelectorAll('.cell').length,
+        tiles: tiles.length,
+        tileOpacity: tiles[0] ? getComputedStyle(tiles[0]).opacity : null,
+        tileFontSize: tiles[0] ? getComputedStyle(tiles[0].querySelector('.formula')).fontSize : null,
+        covered,
+        topAtCentre: atCentre ? (atCentre.className || atCentre.tagName) : null,
+        tileVisible,
+        tileHit: tileHit ? (tileHit.className || tileHit.tagName) : null,
+        pointerCoarse: matchMedia('(pointer: coarse)').matches,
+        overlays: document.querySelectorAll('.board-overlay').length,
+        bannerBox,
+        overlapsBanner,
+        smallButtons: buttons.filter((node) => node.w < ${MIN_TAP} || node.h < ${MIN_TAP})
+          .map((node) => \`\${node.text} \${node.w}×\${node.h}\`),
+        buttons: buttons.length,
+      };
+    })()
+  `);
 }
 
 /**
@@ -225,6 +405,10 @@ async function main() {
   await mkdir(outputDir, { recursive: true });
 
   const profileDir = join(outputDir, 'profile');
+  const homeDir = join(outputDir, 'home');
+  const tmpDir = join(outputDir, 'tmp');
+  await mkdir(homeDir, { recursive: true });
+  await mkdir(tmpDir, { recursive: true });
   const browser = spawn(chrome, [
     '--headless=new',
     '--no-sandbox',
@@ -234,11 +418,20 @@ async function main() {
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-client-side-phishing-detection',
+    '--disable-sync',
+    '--metrics-recording-only',
     `--remote-debugging-port=${args.debugPort}`,
     `--user-data-dir=${profileDir}`,
     '--window-size=1680,1050',
     'about:blank',
-  ], { stdio: 'ignore' });
+  ], {
+    stdio: 'ignore',
+    // 浏览器只在临时目录下使用自己的 HOME 与 TMPDIR，检查过程不会读写开发者本机的浏览器数据，
+    // 也不需要访问系统级的偏好、缓存与签名校验路径。
+    env: { ...process.env, HOME: homeDir, TMPDIR: tmpDir },
+  });
 
   const problems = [];
   const steps = [];
@@ -271,106 +464,198 @@ async function main() {
     await client.send('Runtime.enable');
     await client.send('Page.enable');
     await client.send('Log.enable');
+    await client.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await client.send('Page.navigate', { url: baseUrl });
 
     await waitFor(async () => (await evaluate(client, 'document.querySelectorAll(".tile").length')) > 0, 15000, '棋盘渲染');
     steps.push(`页面已加载并渲染棋盘：${baseUrl}`);
-    await screenshot(client, '01-initial');
 
-    const initial = await evaluate(client, `
-      (() => {
-        const stats = [...document.querySelectorAll('.stat')].map((node) => ({
-          label: node.querySelector('.label').textContent,
-          value: node.querySelector('.value').textContent,
-        }));
-        return {
-          tiles: document.querySelectorAll('.tile').length,
-          cells: document.querySelectorAll('.cell').length,
-          stats,
-          hash: document.querySelector('.hash-row .hash')?.textContent?.length ?? 0,
-          buttons: [...document.querySelectorAll('.toolbar button')].map((node) => node.textContent.trim()),
-        };
-      })()
-    `);
-    if (initial.cells === 0) problems.push('棋盘格子没有渲染');
-    if (initial.hash < 20) problems.push(`顶部配置 ID 显示异常：${initial.hash}`);
-    steps.push(`初始：方块 ${initial.tiles} 个，格子 ${initial.cells} 个，配置 ID 缩略显示 ${initial.hash} 字符`);
-    steps.push(`工具栏按钮：${initial.buttons.join('、')}`);
+    // ---------- 每个视口都必须满足的硬性要求 ----------
+    for (const viewport of VIEWPORTS) {
+      await client.send('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 3 : 1,
+        mobile: viewport.mobile,
+      });
+      await new Promise((done) => setTimeout(done, 420));
+      const layout = await probeLayout(client);
+      const label = `${viewport.name} ${viewport.width}×${viewport.height}`;
 
-    // 键盘滑动：连续四次方向键必须让步数增加
-    const readStep = async () => {
-      const value = await evaluate(client, `
-        (() => {
-          const stat = [...document.querySelectorAll('.stat')].find((node) => node.querySelector('.label').textContent === '步数');
-          return stat ? Number.parseInt(stat.querySelector('.value').textContent.replace(/[^0-9]/g, ''), 10) : -1;
-        })()
-      `);
-      return value;
-    };
-    const stepBefore = await readStep();
+      if (layout.playHidden) problems.push(`${label}：游戏视图没有显示`);
+      if (layout.cells < 16) problems.push(`${label}：棋盘格子只有 ${layout.cells} 个`);
+      if (layout.overlays !== 0) problems.push(`${label}：棋盘点上存在 ${layout.overlays} 个覆盖层`);
+      if (layout.covered) problems.push(`${label}：棋盘中心被「${layout.topAtCentre}」遮住`);
+      if (layout.tiles < 1) problems.push(`${label}：棋盘上没有方块`);
+      if (!layout.tileVisible) problems.push(`${label}：方块被遮挡或没有渲染（命中 ${layout.tileHit ?? '无'}）`);
+      if (layout.tileOpacity === '0') problems.push(`${label}：方块完全透明`);
+
+      const minCell = viewport.mobile ? MIN_CELL.mobile : MIN_CELL.desktop;
+      if (layout.cell < minCell) problems.push(`${label}：格子仅 ${layout.cell}px，小于要求的 ${minCell}px`);
+
+      if (layout.board.w > layout.shell.w || layout.board.h > layout.shell.h) {
+        problems.push(`${label}：棋盘溢出容器，棋盘 ${layout.board.w}×${layout.board.h}，容器 ${layout.shell.w}×${layout.shell.h}`);
+      }
+      if (layout.board.x < 0 || layout.board.y < 0
+        || layout.board.right > viewport.width || layout.board.bottom > viewport.height) {
+        problems.push(`${label}：棋盘超出可视区域 ${JSON.stringify(layout.board)}`);
+      }
+      if (layout.document.scrollHeight > viewport.height + 1) {
+        problems.push(`${label}：页面自身出现纵向滚动 ${layout.document.scrollHeight} > ${viewport.height}`);
+      }
+      if (layout.document.scrollWidth > viewport.width + 1) {
+        problems.push(`${label}：页面出现横向滚动 ${layout.document.scrollWidth} > ${viewport.width}`);
+      }
+      if (layout.overlapsBanner) problems.push(`${label}：对局结果提示与棋盘重叠`);
+      if (viewport.mobile && layout.smallButtons.length > 0) {
+        problems.push(`${label}：触控目标小于 ${MIN_TAP}px → ${layout.smallButtons.join('、')}`);
+      }
+
+      steps.push(`${label}：格子 ${layout.cell}px，棋盘 ${layout.board.w}×${layout.board.h}，方块 ${layout.tiles} 个，页内滚动 ${layout.document.scrollHeight}/${viewport.height}${layout.pointerCoarse ? '（触摸指针）' : ''}`);
+      await screenshot(client, `viewport-${viewport.name}`);
+    }
+
+    // ---------- 手机视口下的实际操作 ----------
+    await client.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+    await new Promise((done) => setTimeout(done, 360));
+
+    const stepBefore = await readStep(client);
     for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowUp', 38]]) {
       await pressKey(client, key, code);
     }
-    const stepAfter = await readStep();
-    if (stepAfter <= stepBefore) problems.push(`方向键滑动没有推进步数：${stepBefore} → ${stepAfter}`);
-    steps.push(`方向键滑动：步数 ${stepBefore} → ${stepAfter}`);
-    await screenshot(client, '02-after-moves');
+    const stepAfterKeys = await readStep(client);
+    if (stepAfterKeys <= stepBefore) problems.push(`方向键没有推进步数：${stepBefore} → ${stepAfterKeys}`);
+    steps.push(`方向键：步数 ${stepBefore} → ${stepAfterKeys}`);
 
-    // 撤销按钮
     await clickButton(client, '撤销');
-    const stepUndo = await readStep();
-    if (stepUndo >= stepAfter) problems.push(`撤销按钮没有回退步数：${stepAfter} → ${stepUndo}`);
-    steps.push(`撤销：步数 ${stepAfter} → ${stepUndo}`);
+    const stepUndo = await readStep(client);
+    if (stepUndo >= stepAfterKeys) problems.push(`撤销没有回退步数：${stepAfterKeys} → ${stepUndo}`);
+    steps.push(`撤销：步数 ${stepAfterKeys} → ${stepUndo}`);
 
-    // 依次打开各面板
-    const panels = [
-      ['调试面板', '03-debug', '配置 ID'],
-      ['物质库', '04-substances', '物质库编辑器'],
-      ['反应表', '05-reactions', '反应表编辑器'],
-      ['UGC', '06-ugc', 'UGC 编辑器'],
-      ['导入导出', '07-io', '导入与导出配置'],
-      ['默认配置', '08-presets', '默认配置与本地预设'],
-    ];
-    for (const [button, fileName, expected] of panels) {
-      const clicked = await clickButton(client, button);
-      if (!clicked) {
-        problems.push(`找不到工具栏按钮：${button}`);
-        continue;
+    // 触摸滑动：手机玩家没有键盘，四个方向里至少有一个必须生效。
+    const boardBox = (await probeLayout(client)).board;
+    let swiped = false;
+    let stepAfterSwipe = stepUndo;
+    for (const [dx, dy] of [[-1, 0], [0, -1], [1, 0], [0, 1]]) {
+      const origin = { x: Math.round(boardBox.x + boardBox.w / 2), y: Math.round(boardBox.y + boardBox.h / 2) };
+      await touchSwipe(client, origin, {
+        x: origin.x + dx * Math.round(boardBox.w * 0.3),
+        y: origin.y + dy * Math.round(boardBox.h * 0.3),
+      });
+      stepAfterSwipe = await readStep(client);
+      if (stepAfterSwipe > stepUndo) {
+        swiped = true;
+        break;
       }
-      await waitFor(async () => (await evaluate(client, '!!document.querySelector(".modal")')), 8000, `${button} 面板打开`);
-      const content = await evaluate(client, 'document.querySelector(".modal")?.innerText?.slice(0, 400) ?? ""');
-      if (!content.includes(expected)) problems.push(`${button} 面板内容异常，未包含「${expected}」`);
-      const rows = await evaluate(client, 'document.querySelectorAll(".modal table.grid tbody tr").length');
-      steps.push(`${button} 面板：表格 ${rows} 行`);
-      await screenshot(client, fileName);
-      await evaluate(client, 'document.querySelector(".modal .close")?.click(); true');
-      await new Promise((done) => setTimeout(done, 260));
+    }
+    if (!swiped) problems.push(`触摸滑动没有推进步数，停在 ${stepUndo}`);
+    steps.push(`触摸滑动：步数 ${stepUndo} → ${stepAfterSwipe}`);
+    await screenshot(client, 'phone-after-swipe');
+
+    // ---------- 设置必须与游戏分开 ----------
+    if (!await clickButton(client, '设置')) {
+      problems.push('找不到「设置」入口');
+    } else {
+      const settingsOpen = await evaluate(client, `
+        (() => {
+          const play = document.getElementById('view-play');
+          const settings = document.getElementById('settings-root');
+          return {
+            playHidden: play.hidden,
+            settingsHidden: settings.hidden,
+            boardHeight: Math.round(document.querySelector('.board-shell').getBoundingClientRect().height),
+            cards: [...settings.querySelectorAll('.settings-card')].map((node) => node.querySelector('.name').textContent),
+            bodyScroll: document.documentElement.scrollHeight,
+            viewportHeight: innerHeight,
+          };
+        })()
+      `);
+      if (!settingsOpen.playHidden) problems.push('进入设置后游戏视图仍然参与显示');
+      if (settingsOpen.settingsHidden) problems.push('设置视图没有显示');
+      if (settingsOpen.boardHeight !== 0) problems.push(`进入设置后棋盘仍然占据 ${settingsOpen.boardHeight}px`);
+      if (settingsOpen.cards.length !== 6) problems.push(`设置分区应当是 6 项，实际 ${settingsOpen.cards.length}`);
+      if (settingsOpen.bodyScroll > settingsOpen.viewportHeight + 1) {
+        problems.push(`设置页把整页撑出滚动 ${settingsOpen.bodyScroll} > ${settingsOpen.viewportHeight}`);
+      }
+      steps.push(`设置页：分区 ${settingsOpen.cards.join('、')}`);
+      await screenshot(client, 'settings-index');
+
+      for (const [name, expected] of SECTIONS) {
+        const opened = await clickSettingsCard(client, name);
+        if (!opened) {
+          problems.push(`设置索引里找不到「${name}」`);
+          continue;
+        }
+        await new Promise((done) => setTimeout(done, 260));
+        const section = await evaluate(client, `
+          (() => {
+            const settings = document.getElementById('settings-root');
+            const board = document.querySelector('.board-shell').getBoundingClientRect().height;
+            return {
+              text: settings.innerText.slice(0, 600),
+              rows: settings.querySelectorAll('table.grid tbody tr').length,
+              boardHeight: Math.round(board),
+              playHidden: document.getElementById('view-play').hidden,
+            };
+          })()
+        `);
+        if (!section.text.includes(expected)) problems.push(`「${name}」分区内容异常，未包含「${expected}」`);
+        if (section.boardHeight !== 0) problems.push(`「${name}」分区下棋盘仍然占据 ${section.boardHeight}px`);
+        if (!section.playHidden) problems.push(`「${name}」分区下游戏视图仍然显示`);
+        steps.push(`${name}：表格 ${section.rows} 行`);
+        await screenshot(client, `settings-${name.replace(/[^\w]/g, '')}`);
+        // 返回索引，准备打开下一项。
+        await clickButton(client, '返回设置');
+      }
+
+      await clickButton(client, '回到对局');
+      const backToList = await evaluate(client, `
+        (() => ({
+          playHidden: document.getElementById('view-play').hidden,
+          settingsHidden: document.getElementById('settings-root').hidden,
+          tiles: document.querySelectorAll('.tile').length,
+          cell: Number.parseFloat(getComputedStyle(document.querySelector('.board')).getPropertyValue('--cell')) || 0,
+        }))()
+      `);
+      if (backToList.playHidden || !backToList.settingsHidden) problems.push('返回对局后视图切换不正确');
+      if (backToList.tiles < 1) problems.push('返回对局后棋盘上没有方块');
+      if (backToList.cell < MIN_CELL.mobile) problems.push(`返回对局后格子缩水到 ${backToList.cell}px`);
+      steps.push(`返回对局：棋盘重新渲染 ${backToList.tiles} 个方块，格子 ${backToList.cell}px`);
+      await screenshot(client, 'phone-back-to-game');
+
+      // 通知必须排在底部操作栏之上，并且不能拦截指针事件，否则它会挡住棋盘滑动。
+      await clickButton(client, '新的一局');
+      const toast = await evaluate(client, `
+        (() => {
+          const node = document.querySelector('.toast');
+          if (!node) return { present: false };
+          const box = node.getBoundingClientRect();
+          const toolbar = document.querySelector('.toolbar').getBoundingClientRect();
+          const overlaps = !(box.right <= toolbar.left || box.left >= toolbar.right
+            || box.bottom <= toolbar.top || box.top >= toolbar.bottom);
+          return {
+            present: true,
+            overlaps,
+            pointerEvents: getComputedStyle(node).pointerEvents,
+            bottom: Math.round(box.bottom),
+            toolbarTop: Math.round(toolbar.top),
+          };
+        })()
+      `);
+      if (!toast.present) {
+        problems.push('操作后没有出现通知，无法校验通知位置');
+      } else {
+        if (toast.overlaps) problems.push(`通知压住了底部操作栏：通知底边 ${toast.bottom}，操作栏顶边 ${toast.toolbarTop}`);
+        if (toast.pointerEvents !== 'none') problems.push(`通知会拦截指针事件（pointer-events: ${toast.pointerEvents}）`);
+        steps.push(`通知位置：底边 ${toast.bottom}，操作栏顶边 ${toast.toolbarTop}，指针事件 ${toast.pointerEvents}`);
+      }
     }
 
-    // 移动端/宽屏适配抽查：窄窗口下棋盘不应溢出
-    await client.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 820,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    await new Promise((done) => setTimeout(done, 320));
-    const layout = await evaluate(client, `
-      (() => {
-        const board = document.querySelector('.board').getBoundingClientRect();
-        const shell = document.querySelector('.board-shell').getBoundingClientRect();
-        return { board: { w: Math.round(board.width), h: Math.round(board.height) }, shell: { w: Math.round(shell.width), h: Math.round(shell.height) } };
-      })()
-    `);
-    if (layout.board.h > layout.shell.h + 2 || layout.board.w > layout.shell.w + 2) {
-      problems.push(`棋盘溢出容器：棋盘 ${JSON.stringify(layout.board)} 容器 ${JSON.stringify(layout.shell)}`);
-    }
-    steps.push(`宽屏适配：棋盘 ${layout.board.w}×${layout.board.h}，容器 ${layout.shell.w}×${layout.shell.h}`);
-    await screenshot(client, '09-responsive');
     await client.send('Emulation.clearDeviceMetricsOverride');
 
     const report = {
       url: baseUrl,
+      viewports: VIEWPORTS.map((viewport) => `${viewport.width}×${viewport.height}${viewport.mobile ? ' mobile' : ''}`),
       steps,
       problems,
       screenshots: outputDir,
@@ -389,7 +674,11 @@ async function main() {
   } finally {
     client?.close();
     browser.kill('SIGKILL');
-    if (!args.keep) await rm(profileDir, { recursive: true, force: true });
+    if (!args.keep) {
+      await rm(profileDir, { recursive: true, force: true });
+      await rm(homeDir, { recursive: true, force: true });
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   }
 }
 

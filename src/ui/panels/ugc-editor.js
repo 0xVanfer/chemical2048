@@ -15,16 +15,16 @@ import { validateReaction } from '../../core/reactions.js';
 import { validateSubstanceDraft } from '../../core/substance.js';
 import { actionButton, analysisBlock, summaryBlock, textInput } from './shared.js';
 import { checkbox, chip, el, select } from '../dom.js';
-import { openModal } from '../modal.js';
-import { notify, notifyError } from '../notifications.js';
+import { notify, notifyError } from '../notifications.js?v=20260920-2';
 
 /**
- * Open the UGC editor.
+ * Build the UGC section.
  *
  * @param {object} app Application controller.
- * @returns {{ handle: object, render: () => void }} Panel handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[], render: () => void }} Section.
  */
-export function openUgcEditor(app) {
+export function createUgcEditor(app, context) {
   const draft = { substance: '', reactionA: '', reactionB: '', spawnFormula: '', goalFormula: '' };
   const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '14px' } });
 
@@ -383,12 +383,11 @@ export function openUgcEditor(app) {
   };
 
   render();
-  const handle = openModal({
-    title: 'UGC 编辑器',
+  return {
+    title: 'UGC 内容',
     subtitle: '定义新物质、新反应、特殊生成规则与自定义目标，全部内容参与配置哈希',
-    width: 900,
     body: [container],
-    actions: [actionButton('关闭', () => handle.close())],
-  });
-  return { handle, render };
+    actions: [actionButton('返回设置', () => context.close())],
+    render,
+  };
 }

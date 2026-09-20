@@ -12,8 +12,7 @@ import { assetsOf } from '../../core/config/index.js';
 import { ARCHIVE_MODES, IMPORT_CONFLICTS } from '../../core/config/options.js';
 import { actionButton, analysisBlock, summaryBlock, validationBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { openModal } from '../modal.js';
-import { notify, notifyError } from '../notifications.js';
+import { notify, notifyError } from '../notifications.js?v=20260920-2';
 import { saveNamed } from '../storage.js';
 
 /**
@@ -34,12 +33,13 @@ export function buildExportPayload(config, archiveMode) {
 }
 
 /**
- * Open the import and export panel.
+ * Build the import and export section.
  *
  * @param {object} app Application controller.
- * @returns {object} Modal handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[] }} Section.
  */
-export function openImportExport(app) {
+export function createImportExportPanel(app, context) {
   const exportArea = el('textarea.code', { attrs: { readonly: 'readonly' } });
   const exportHint = el('p.hint');
   const importArea = el('textarea.code', { attrs: { placeholder: '粘贴 CHO- 开头的配置 ID' } });
@@ -164,7 +164,7 @@ export function openImportExport(app) {
                 return;
               }
               const ok = app.importConfigText(text, conflictStrategy);
-              if (ok) handle.close();
+              if (ok) context.close();
             }),
           ],
         }),
@@ -173,10 +173,9 @@ export function openImportExport(app) {
     }),
   ];
 
-  const handle = openModal({
-    title: '导入与导出配置',
+  return {
+    title: '导入与导出',
     subtitle: `当前哈希 ${shortHash(app.configId, 34, 12)}`,
-    width: 820,
     body,
     actions: [
       actionButton('复制配置 ID', async () => {
@@ -189,8 +188,7 @@ export function openImportExport(app) {
         saveNamed({ name, id: app.configId });
         notify('success', '已保存到本地预设', name);
       }),
-      actionButton('关闭', () => handle.close()),
+      actionButton('返回设置', () => context.close()),
     ],
-  });
-  return handle;
+  };
 }

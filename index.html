@@ -2,24 +2,36 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>CHO-2048 · (CH2O)x 合成游戏</title>
     <meta name="description" content="2048 变体合成游戏：全部玩法由可编码为超长哈希的配置与 UGC 决定。" />
-    <link rel="stylesheet" href="./src/ui/styles.css" />
+    <link rel="stylesheet" href="./src/ui/styles.css?v=20260920-2" />
   </head>
   <body>
     <div class="app">
-      <header class="hud" id="hud"></header>
-      <main class="stage">
-        <div class="board-shell" id="board-shell">
-          <div class="board" id="board" role="grid" aria-label="合成棋盘"></div>
-          <div class="board-overlay" id="board-overlay" hidden></div>
-        </div>
-      </main>
-      <footer class="toolbar" id="toolbar"></footer>
+      <!-- 游戏视图：与设置视图通过 hidden 属性互斥，任何时刻只有一个参与布局。 -->
+      <section class="view view-play" id="view-play">
+        <header class="hud" id="hud"></header>
+        <main class="stage" id="stage">
+          <!-- 载入提示：脚本正常启动后由应用移除。脚本没有加载成功时它会留在页面上，
+               把「空白页」变成一句可读的说明。 -->
+          <p class="boot-note" id="boot-note">正在载入界面……</p>
+          <div class="board-shell" id="board-shell">
+            <div class="board" id="board" role="grid" aria-label="合成棋盘"></div>
+          </div>
+          <p class="banner" id="board-banner" hidden></p>
+        </main>
+        <footer class="toolbar" id="toolbar"></footer>
+      </section>
+      <!-- 设置视图：由路由挂载，内容与棋盘不同屏。 -->
+      <section class="view view-settings" id="settings-root" hidden></section>
     </div>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-    <div class="modal-root" id="modal-root"></div>
-    <script type="module" src="./src/ui/app.js"></script>
+    <div class="dialog-root" id="dialog-root"></div>
+    <!-- 入口与样式表带版本查询串。发布是异步的，线上副本可能在一段时间内继续提供这两个路径的
+         旧文件；查询串会改变缓存键，迫使每个副本取当前文件。改动这两个文件后必须同步递增版本号，
+         否则旧副本会继续命中。 -->
+    <script type="module" src="./src/ui/app.js?v=20260920-2"></script>
   </body>
 </html>

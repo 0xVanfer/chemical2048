@@ -11,9 +11,26 @@
  * interface actually touches.
  */
 
+/**
+ * Reject class tokens the real DOMTokenList would reject.
+ *
+ * A real browser throws on `classList.add('formula small')` because a token may not contain a
+ * space. Accepting it here would hide a bug that only appears in the browser: the whole render
+ * aborts and tiles silently stop updating. The shim therefore throws as well.
+ *
+ * @param {unknown[]} tokens Class tokens.
+ * @returns {void}
+ */
+function assertValidTokens(tokens) {
+  for (const token of tokens) {
+    if (/\s/.test(String(token))) {
+      throw new Error(`Failed to execute 'add' on 'DOMTokenList': 类名不得包含空格：${token}`);
+    }
+  }
+}
+
 /** Element node stub. */
-class StubElement {
-  /**
+class StubElement {  /**
    * @param {string} tag Tag name.
    */
   constructor(tag) {
@@ -57,11 +74,13 @@ class StubElement {
     this.styleValues = {};
     this.classList = {
       add: (...names) => {
+        assertValidTokens(names);
         const set = new Set(String(this.className ?? '').split(/\s+/).filter(Boolean));
         names.forEach((name) => set.add(name));
         this.className = [...set].join(' ');
       },
       remove: (...names) => {
+        assertValidTokens(names);
         const set = new Set(String(this.className ?? '').split(/\s+/).filter(Boolean));
         names.forEach((name) => set.delete(name));
         this.className = [...set].join(' ');

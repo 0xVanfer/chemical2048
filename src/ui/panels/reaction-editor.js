@@ -20,8 +20,8 @@ import {
   textInput,
 } from './shared.js';
 import { checkbox, chip, el, select, shortHash } from '../dom.js';
-import { confirmDialog, openModal } from '../modal.js';
-import { notify, notifyError } from '../notifications.js';
+import { confirmDialog } from '../dialog.js';
+import { notify, notifyError } from '../notifications.js?v=20260920-2';
 
 /** Filters offered by the panel. */
 const FILTERS = Object.freeze([
@@ -39,12 +39,13 @@ const FILTERS = Object.freeze([
 const PAGE_SIZES = Object.freeze([50, 100, 200, 400]);
 
 /**
- * Open the reaction table editor.
+ * Build the reaction table section.
  *
  * @param {object} app Application controller.
- * @returns {{ handle: object, render: () => void }} Panel handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[], render: () => void }} Section.
  */
-export function openReactionEditor(app) {
+export function createReactionEditor(app, context) {
   const state = { query: '', filter: 'all', page: 0, pageSize: 100, draftA: '', draftB: '' };
   const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '12px' } });
 
@@ -259,7 +260,7 @@ export function openReactionEditor(app) {
       buildUgcForm(),
       buildUgcList(),
       el('p.hint', {
-        text: '规则产物由原子守恒唯一确定：产物必须等于两种反应物的原子数之和，因此二变二、多产物和还原反应都无法通过校验。仅限连续相邻的规则只会作用于原始棋盘上本来就相邻的两个方块。',
+        text: '规则产物由原子守恒唯一确定：产物必须等于两种反应物的原子数之和，因此二变二、多产物和还原反应都无法通过校验。仅限连续相邻的规则只会作用于原始棋盘上本来就相邻的两个方块。表格列较多，窄屏下可以左右滑动查看全部列。',
       }),
     );
   };
@@ -379,10 +380,9 @@ export function openReactionEditor(app) {
   };
 
   render();
-  const handle = openModal({
-    title: '反应表编辑器',
+  return {
+    title: '反应表',
     subtitle: '逐条配置规则的启用状态、优先级、连续相邻限制与实验性，改动立即重算哈希',
-    width: 1060,
     body: [container],
     actions: [
       actionButton('重载派生规则表', () => {
@@ -392,8 +392,8 @@ export function openReactionEditor(app) {
         notify('info', '已恢复派生默认', '全部规则回到由生成模式推导出的默认状态');
         render();
       }),
-      actionButton('关闭', () => handle.close()),
+      actionButton('返回设置', () => context.close()),
     ],
-  });
-  return { handle, render };
+    render,
+  };
 }

@@ -1,13 +1,14 @@
 /**
  * Application controller.
  *
- * Owns the current configuration, the assembled library and reaction table, the running game
- * and the views. Every editable action goes through `commit`, which clones the configuration,
- * applies a mutation, rebuilds the assets, validates the result, re-encodes the hash and
- * finally refreshes the board. Configuration editing never restarts the round: tiles are
- * remapped by their element-count formula so a player can tune the configuration while playing.
+ * Owns the current configuration, the assembled library and reaction table, the running game and
+ * the two pages. Every editable action goes through `commit`, which clones the configuration,
+ * applies a mutation, rebuilds the assets, validates the result, re-encodes the hash and finally
+ * refreshes the board. Configuration editing never restarts the round: tiles are remapped by
+ * their element-count formula so a player can tune the configuration while playing.
  *
- * Keyboard arrows or WASD slide the board, U undoes a move and R restarts the round.
+ * The controller also owns the route: the game page and the settings page are mutually exclusive
+ * views of the same document, so no configuration surface can ever be drawn over the board.
  */
 
 import { analyzeConfiguration } from '../core/analysis.js';
@@ -38,27 +39,14 @@ import {
   snapshotState,
   undo as undoMove,
 } from '../game/engine.js';
-import { createBoardView } from './board-view.js';
-import { copyText, el } from './dom.js';
-import { createHud } from './hud.js';
-import { confirmDialog } from './modal.js';
-import { clearNotifications, notify, notifyError } from './notifications.js';
-import { openDebugPanel } from './panels/debug-panel.js';
-import { buildExportPayload, openImportExport } from './panels/import-export.js';
-import { openPresetPanel } from './panels/presets.js';
-import { openReactionEditor } from './panels/reaction-editor.js';
-import { openSubstanceEditor } from './panels/substance-editor.js';
-import { openUgcEditor } from './panels/ugc-editor.js';
+import { closeDialogs, confirmDialog } from './dialog.js';
+import { copyText } from './dom.js';
+import { clearNotifications, notify, notifyError } from './notifications.js?v=20260920-2';
+import { buildExportPayload } from './panels/import-export.js';
+import { createPlayPage } from './pages/play.js';
+import { createSettingsPage } from './pages/settings.js';
+import { createRouter } from './router.js';
 import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot } from './storage.js';
-
-const elements = {
-  hud: document.getElementById('hud'),
-  board: document.getElementById('board'),
-  overlay: document.getElementById('board-overlay'),
-  toolbar: document.getElementById('toolbar'),
-  shell: document.getElementById('board-shell'),
-  modalRoot: document.getElementById('modal-root'),
-};
 
 /** Mutable application state. */
 const app = {
@@ -67,11 +55,9 @@ const app = {
   game: null,
   configId: '',
   presetKey: 'custom',
-  views: {},
+  pages: {},
+  router: null,
 };
-
-/** Pending swipe gesture origin. */
-let swipe = null;
 
 /**
  * Create a seed that varies per round but stays printable.
@@ -97,14 +83,15 @@ function persist() {
 }
 
 /**
- * Refresh every view.
+ * Refresh the play page.
+ *
+ * The settings page renders itself; it only needs to be refreshed when the configuration that it
+ * is editing changes, which the panels do on their own.
  *
  * @returns {void}
  */
 function render() {
-  app.views.hud?.render();
-  app.views.board?.layout();
-  app.views.board?.render();
+  app.pages.play?.render();
 }
 
 /**
@@ -237,7 +224,7 @@ function applyConfigObject(nextConfig, options = {}) {
 function loadPreset(key) {
   const info = presetByKey(key);
   // The preset name is set before the configuration is applied so that the header already shows
-  // the preset that is being loaded when the board re-renders.
+  // the preset that is being loaded when the page re-renders.
   app.presetKey = key;
   try {
     applyConfigObject(presetConfig(key));
@@ -330,7 +317,7 @@ function recomputeHash() {
  */
 function slide(direction) {
   if (app.game.status !== 'playing') {
-    notify('info', '本局已经结束', '可以撤销、重开，或者换一个配置');
+    notify('info', '本局已经结束', '可以撤销、重开，或者去设置里换一个配置');
     return;
   }
   const result = applyMove(app.game, direction);
@@ -387,6 +374,16 @@ function forfeit() {
 }
 
 /**
+ * Start a brand new round and tell the player which seed it uses.
+ *
+ * @returns {void}
+ */
+function newRound() {
+  newGame();
+  notify('info', '已开始新的一局', `种子 ${app.game.seed}`);
+}
+
+/**
  * Place a substance on the board for debugging.
  *
  * @param {string} formula Substance formula.
@@ -407,38 +404,7 @@ function boardText() {
   return renderBoardText(app.game);
 }
 
-/**
- * Open one of the editor panels.
- *
- * @param {'presets'|'io'|'substances'|'reactions'|'ugc'|'debug'} name Panel name.
- * @returns {void}
- */
-function openPanel(name) {
-  switch (name) {
-    case 'presets':
-      openPresetPanel(api);
-      break;
-    case 'io':
-      openImportExport(api);
-      break;
-    case 'substances':
-      openSubstanceEditor(api);
-      break;
-    case 'reactions':
-      openReactionEditor(api);
-      break;
-    case 'ugc':
-      openUgcEditor(api);
-      break;
-    case 'debug':
-      openDebugPanel(api);
-      break;
-    default:
-      notify('warn', '未知面板', name);
-  }
-}
-
-/** Application API handed to the panels. */
+/** Application API handed to the pages and the panels. */
 const api = {
   get config() {
     return app.config;
@@ -455,6 +421,9 @@ const api = {
   get presetKey() {
     return app.presetKey;
   },
+  get presetName() {
+    return presetByKey(app.presetKey)?.name ?? '自定义配置';
+  },
   commit,
   newGame,
   loadPreset,
@@ -462,111 +431,53 @@ const api = {
   importConfigText,
   exportConfigId,
   recomputeHash,
+  slide,
   undo,
+  restart,
   forfeit,
+  newRound,
   debugSpawn,
   boardText,
-  openPanel,
   render,
   applyConfigObject,
+  /** Copy the full configuration ID to the clipboard. */
+  async copyHash() {
+    const ok = await copyText(app.configId);
+    if (ok) notify('success', '已复制配置 ID', `${app.configId.length} 字符`);
+    else notifyError('复制失败', '浏览器拒绝了剪贴板操作');
+  },
 };
 
 /**
- * Build the toolbar.
+ * Show one of the two pages and hide the other.
  *
+ * @param {{ name: string, section: string|null }} route Route to display.
  * @returns {void}
  */
-function buildToolbar() {
-  const groups = [
-    [
-      ['撤销', () => undo()],
-      ['重开', () => restart()],
-      ['认输', () => forfeit()],
-    ],
-    [
-      ['默认配置', () => openPanel('presets')],
-      ['导入导出', () => openPanel('io')],
-      ['复制哈希', async () => {
-        const ok = await copyText(app.configId);
-        if (ok) notify('success', '已复制配置 ID', `${app.configId.length} 字符`);
-        else notifyError('复制失败', '浏览器拒绝了剪贴板操作');
-      }],
-    ],
-    [
-      ['物质库', () => openPanel('substances')],
-      ['反应表', () => openPanel('reactions')],
-      ['UGC', () => openPanel('ugc')],
-      ['调试面板', () => openPanel('debug')],
-    ],
-  ];
-  elements.toolbar.replaceChildren(
-    ...groups.map((group) => el('div.group', {
-      children: group.map(([label, handler]) => el('button', {
-        text: label,
-        attrs: { type: 'button' },
-        on: { click: handler },
-      })),
-    })),
-    el('div.spacer'),
-    el('button', {
-      text: '新的一局',
-      class: 'primary',
-      attrs: { type: 'button' },
-      on: { click: () => {
-        newGame();
-        notify('info', '已开始新的一局', `种子 ${app.game.seed}`);
-      } },
-    }),
-  );
+function showRoute(route) {
+  const settingsRoot = document.getElementById('settings-root');
+  const playView = document.getElementById('view-play');
+  const showSettings = route.name === 'settings';
+  closeDialogs();
+  if (showSettings) {
+    playView.hidden = true;
+    settingsRoot.hidden = false;
+    app.pages.settings.render(route);
+    return;
+  }
+  app.pages.settings.clear();
+  settingsRoot.hidden = true;
+  playView.hidden = false;
+  app.pages.play.activate();
 }
 
 /**
- * Wire keyboard and pointer input.
+ * Wire the router and the global error reporting.
  *
  * @returns {void}
  */
-function wireInput() {
-  window.addEventListener('keydown', (event) => {
-    const target = event.target;
-    const typing = target instanceof HTMLElement
-      && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-    const modalOpen = elements.modalRoot.children.length > 0;
-    if (typing || modalOpen) return;
-    const map = {
-      ArrowLeft: 'left',
-      ArrowRight: 'right',
-      ArrowUp: 'up',
-      ArrowDown: 'down',
-      a: 'left',
-      d: 'right',
-      w: 'up',
-      s: 'down',
-    };
-    const direction = map[event.key] ?? map[event.key.toLowerCase?.()];
-    if (direction) {
-      event.preventDefault();
-      slide(direction);
-      return;
-    }
-    if (event.key === 'u' || event.key === 'U') undo();
-    if (event.key === 'r' || event.key === 'R') restart();
-  });
-
-  elements.shell.addEventListener('pointerdown', (event) => {
-    swipe = { x: event.clientX, y: event.clientY };
-  });
-  elements.shell.addEventListener('pointerup', (event) => {
-    if (!swipe) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe = null;
-    const threshold = 26;
-    if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
-    if (Math.abs(dx) > Math.abs(dy)) slide(dx > 0 ? 'right' : 'left');
-    else slide(dy > 0 ? 'down' : 'up');
-  });
-
-  window.addEventListener('resize', () => render());
+function wire() {
+  app.router = createRouter({ onRoute: (route) => showRoute(route) });
   window.addEventListener('error', (event) => {
     notifyError('运行时错误', event.error ?? event.message ?? '未知错误');
   });
@@ -576,67 +487,83 @@ function wireInput() {
 }
 
 /**
+ * Report a failed start on the page itself.
+ *
+ * When the module graph is broken, the only thing left on screen is the empty board shell, which
+ * reads as a broken page without any explanation. The boot notice is therefore kept — or put back —
+ * and filled with the reason, so the failure is visible instead of silent.
+ *
+ * @param {HTMLElement|null} note Boot notice element.
+ * @param {unknown} error Failure.
+ * @returns {void}
+ */
+function reportBootFailure(note, error) {
+  if (note) {
+    note.classList.add('failed');
+    note.textContent = `界面启动失败：${error instanceof Error ? error.message : String(error)}。`
+      + '刷新页面重试；若一直失败请把这句话反馈回来。';
+    if (!note.isConnected) document.getElementById('stage')?.append(note);
+  }
+  notifyError('界面启动失败', error);
+}
+
+/**
  * Boot the application.
  *
  * @returns {void}
  */
 function boot() {
-  const stored = loadConfig();
-  if (stored?.config) {
-    try {
-      app.config = stored.config;
-      app.presetKey = 'custom';
-    } catch (error) {
-      notifyError('本地存档不可用，已载入默认配置', error);
+  const note = document.getElementById('boot-note');
+  try {
+    const stored = loadConfig();
+    if (stored?.config) {
+      try {
+        app.config = stored.config;
+        app.presetKey = 'custom';
+      } catch (error) {
+        notifyError('本地存档不可用，已载入默认配置', error);
+      }
     }
-  }
-  if (!app.config) {
-    app.config = createConfig('standard');
-    app.presetKey = 'standard';
-  }
-  app.assets = assetsOf(app.config);
-  app.configId = encodeConfig(app.config).id;
-  app.game = createGame({ config: app.config, assets: app.assets, seed: makeSeed() });
-
-  app.views.board = createBoardView({
-    boardElement: elements.board,
-    overlayElement: elements.overlay,
-    getGame: () => app.game,
-    getConfig: () => app.config,
-    getLibrary: () => app.assets.library,
-  });
-  app.views.hud = createHud({
-    element: elements.hud,
-    getGame: () => app.game,
-    getConfig: () => app.config,
-    getConfigId: () => app.configId,
-    getPresetName: () => presetByKey(app.presetKey)?.name ?? '自定义配置',
-    getPresetInfo: () => presetByKey(app.presetKey),
-    onCopyHash: async () => {
-      const ok = await copyText(app.configId);
-      if (ok) notify('success', '已复制配置 ID', `${app.configId.length} 字符`);
-      else notifyError('复制失败', '浏览器拒绝了剪贴板操作');
-    },
-    onOpenDebug: () => openPanel('debug'),
-  });
-
-  buildToolbar();
-  wireInput();
-
-  const snapshot = loadSnapshot();
-  if (snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
-    try {
-      restoreState(app.game, snapshot.state);
-      notify('info', '已继续上一局', `从第 ${app.game.step} 步继续`);
-    } catch (error) {
-      notifyError('本地对局无法继续', error);
-      clearSnapshot();
+    if (!app.config) {
+      app.config = createConfig('standard');
+      app.presetKey = 'standard';
     }
-  }
+    app.assets = assetsOf(app.config);
+    app.configId = encodeConfig(app.config).id;
+    app.game = createGame({ config: app.config, assets: app.assets, seed: makeSeed() });
 
-  clearNotifications();
-  render();
-  if (app.config.system?.debugPanel) openPanel('debug');
+    app.pages.play = createPlayPage({
+      api,
+      onOpenSettings: () => app.router.go({ name: 'settings', section: null }),
+    });
+    app.pages.settings = createSettingsPage({
+      api,
+      element: document.getElementById('settings-root'),
+      navigate: (route) => app.router.go(route),
+    });
+
+    wire();
+
+    const snapshot = loadSnapshot();
+    if (snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
+      try {
+        restoreState(app.game, snapshot.state);
+        notify('info', '已继续上一局', `从第 ${app.game.step} 步继续`);
+      } catch (error) {
+        notifyError('本地对局无法继续', error);
+        clearSnapshot();
+      }
+    }
+
+    // The notice is dropped before the first paint so it never takes vertical space away from the
+    // board; a failure later in this block puts it back.
+    note?.remove();
+    clearNotifications();
+    app.router.start();
+    if (app.config.system?.debugPanel) app.router.go({ name: 'settings', section: 'debug' });
+  } catch (error) {
+    reportBootFailure(note, error);
+  }
 }
 
 boot();

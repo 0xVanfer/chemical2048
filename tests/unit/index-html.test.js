@@ -6,6 +6,11 @@
  * real page skeleton: every id the interface asks for must exist in index.html, the module entry
  * point and the stylesheet must be present on disk, and the entry point must be declared as an ES
  * module.
+ *
+ * The stylesheet assertions are regression guards for the two defects this interface was rewritten
+ * for: a translucent blurred layer used to cover the board permanently, and settings used to be
+ * modal dialogs drawn on top of the game. Both are asserted against the source so they cannot come
+ * back unnoticed.
  */
 
 import assert from 'node:assert/strict';
@@ -26,26 +31,41 @@ async function readHtml() {
 }
 
 /**
- * List the interface source files.
+ * Read the stylesheet.
+ *
+ * @returns {Promise<string>} CSS text.
+ */
+async function readCss() {
+  return readFile(join(PROJECT_ROOT, 'src/ui/styles.css'), 'utf8');
+}
+
+/**
+ * List every interface source file, including the ones in nested directories.
+ *
+ * The interface is split into `src/ui`, `src/ui/pages` and `src/ui/panels`, so the walk has to be
+ * recursive: a non recursive listing silently skipped the page modules.
  *
  * @returns {Promise<string[]>} File paths.
  */
 async function listUiFiles() {
-  const directories = [join(PROJECT_ROOT, 'src/ui'), join(PROJECT_ROOT, 'src/ui/panels')];
-  const files = [];
-  for (const directory of directories) {
+  const walk = async (directory) => {
+    const files = [];
     for (const entry of await readdir(directory, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.js')) files.push(join(directory, entry.name));
+      const full = join(directory, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(full));
+      else if (entry.name.endsWith('.js')) files.push(full);
     }
-  }
-  return files;
+    return files;
+  };
+  return walk(join(PROJECT_ROOT, 'src/ui'));
 }
 
 test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
   const html = await readHtml();
   const declared = new Set([...html.matchAll(/id="([^"]+)"/g)].map((match) => match[1]));
-  assert.ok(declared.has('board'), '页面必须提供棋盘容器');
-  assert.ok(declared.has('toolbar'), '页面必须提供工具栏容器');
+  for (const required of ['board', 'board-shell', 'stage', 'board-banner', 'boot-note', 'hud', 'toolbar', 'view-play', 'settings-root', 'toast-stack', 'dialog-root']) {
+    assert.ok(declared.has(required), `页面必须提供 #${required}`);
+  }
 
   const used = new Map();
   for (const file of await listUiFiles()) {
@@ -54,7 +74,12 @@ test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
       used.set(match[1], file);
     }
   }
-  assert.ok(used.size >= 5, `界面应当查询若干元素 id，实际 ${used.size}`);
+  assert.ok(used.size >= 8, `界面应当查询若干元素 id，实际 ${used.size}`);
+  // 页面模块必须被扫描到，否则 id 检查会退化成只覆盖 app.js 一层。
+  assert.ok(
+    [...used.values()].some((file) => file.includes('/pages/')),
+    '元素 id 检查必须覆盖 src/ui/pages 下的页面模块',
+  );
   const missing = [...used.entries()].filter(([id]) => !declared.has(id));
   assert.deepEqual(
     missing.map(([id, file]) => `${id}（在 ${file.replace(`${PROJECT_ROOT}/`, '')} 中被查询）`),
@@ -65,21 +90,80 @@ test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
 
 test('页面骨架引用的入口与样式文件真实存在', async () => {
   const html = await readHtml();
+  // 地址上的版本查询串不属于文件名，检查文件是否存在时要先去掉。
+  const toPath = (reference) => join(PROJECT_ROOT, reference.split('?')[0].replace(/^\.\//, ''));
+
   const scriptMatch = html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/);
   assert.ok(scriptMatch, '页面必须引用入口脚本');
   assert.match(scriptMatch[0], /type="module"/, '入口脚本必须以 ES Module 方式加载');
-  const scriptPath = join(PROJECT_ROOT, scriptMatch[1].replace(/^\.\//, ''));
+  const scriptPath = toPath(scriptMatch[1]);
   assert.equal(existsSync(scriptPath), true, `入口脚本不存在：${scriptMatch[1]}`);
 
   const styleMatch = html.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/);
   assert.ok(styleMatch, '页面必须引用样式表');
-  const stylePath = join(PROJECT_ROOT, styleMatch[1].replace(/^\.\//, ''));
+  const stylePath = toPath(styleMatch[1]);
   assert.equal(existsSync(stylePath), true, `样式表不存在：${styleMatch[1]}`);
 });
 
-test('样式表包含棋盘、棋子、通知与弹层的主要类名', async () => {
-  const css = await readFile(join(PROJECT_ROOT, 'src/ui/styles.css'), 'utf8');
-  for (const className of ['.board', '.cell', '.tile', '.hud', '.toolbar', '.toast-stack', '.modal-root', '.modal', 'table.grid', '.preset-card']) {
+test('页面骨架声明了移动端视口', async () => {
+  const html = await readHtml();
+  const viewport = html.match(/<meta[^>]*name="viewport"[^>]*content="([^"]+)"/);
+  assert.ok(viewport, '页面必须声明 viewport');
+  assert.match(viewport[1], /width=device-width/, 'viewport 必须跟随设备宽度');
+  assert.match(viewport[1], /viewport-fit=cover/, 'viewport 必须允许安全区适配');
+});
+
+test('棋盘容器里只有棋盘本身，不存在覆盖棋盘的浮层', async () => {
+  const html = await readHtml();
+  assert.equal(/board-overlay/.test(html), false, '页面不得存在任何棋盘遮罩元素');
+  const shellStart = html.indexOf('class="board-shell"');
+  const bannerStart = html.indexOf('<p class="banner"');
+  assert.ok(shellStart > 0, '页面必须提供棋盘容器');
+  assert.ok(bannerStart > shellStart, '结果提示必须排在棋盘容器之后');
+  const shellHtml = html.slice(shellStart, bannerStart);
+  const ids = [...shellHtml.matchAll(/id="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(ids, ['board-shell', 'board'], '棋盘容器只能包含棋盘，不允许任何覆盖层');
+});
+
+test('样式表覆盖界面用到的主要类名', async () => {
+  const css = await readCss();
+  const classes = [
+    '.board', '.cell', '.tile', '.hud', '.toolbar', '.banner', '.stage',
+    '.view-play', '.view-settings', '.settings-card', '.settings-list', '.section-body',
+    '.toast-stack', '.dialog-root', '.dialog', 'table.grid', '.preset-card',
+  ];
+  for (const className of classes) {
     assert.ok(css.includes(className), `样式表缺少 ${className}`);
   }
+});
+
+test('样式表不允许隐藏元素被 display 规则盖掉', async () => {
+  const css = await readCss();
+  const rule = css.match(/\[hidden\]\s*\{[^}]*\}/);
+  assert.ok(rule, '样式表必须显式声明 [hidden] 规则');
+  assert.match(rule[0], /display:\s*none\s*!important/, '[hidden] 必须以 !important 强制生效');
+});
+
+test('样式表不允许在棋盘之上使用模糊与半透明遮罩', async () => {
+  const css = await readCss();
+  assert.equal(/backdrop-filter/.test(css), false, '界面不得使用 backdrop-filter 遮盖棋盘');
+  const shellRule = css.match(/\.board-shell\s*\{[^}]*\}/);
+  assert.ok(shellRule, '样式表必须定义 .board-shell');
+  assert.match(shellRule[0], /touch-action:\s*none/, '棋盘必须独占触摸手势，避免滑动被当成页面滚动');
+});
+
+test('样式表保证触控目标不小于 44 像素', async () => {
+  const css = await readCss();
+  assert.match(css, /--tap:\s*44px/, '移动端默认的触控尺寸必须不小于 44px');
+  const buttonRule = css.match(/\nbutton\s*\{[^}]*\}/);
+  assert.ok(buttonRule, '样式表必须定义 button 基础样式');
+  assert.match(buttonRule[0], /min-height:\s*var\(--tap\)/, '按钮必须使用统一的触控高度');
+});
+
+test('样式表让页面自身不滚动', async () => {
+  const css = await readCss();
+  const bodyRule = css.match(/\nhtml,\s*\nbody\s*\{[^}]*\}/);
+  assert.ok(bodyRule, '样式表必须定义 html 与 body 的基础样式');
+  assert.match(bodyRule[0], /overflow:\s*hidden/, '游戏页面自身不滚动，滚动只发生在设置页内部');
+  assert.match(bodyRule[0], /overscroll-behavior:\s*none/, '必须关闭滚动链，避免手机上出现回弹');
 });

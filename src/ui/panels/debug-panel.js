@@ -13,16 +13,16 @@ import { describeSpawnPool } from '../../core/spawn-pool.js';
 import { analyzeConfiguration } from '../../core/analysis.js';
 import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { openModal } from '../modal.js';
-import { notify, notifyError } from '../notifications.js';
+import { notify, notifyError } from '../notifications.js?v=20260920-2';
 
 /**
- * Open the debug panel.
+ * Build the debug section.
  *
  * @param {object} app Application controller.
- * @returns {{ handle: object, render: () => void }} Panel handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[], render: () => void }} Section.
  */
-export function openDebugPanel(app) {
+export function createDebugPanel(app, context) {
   const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '14px' } });
   let baselineId = app.configId;
 
@@ -191,12 +191,11 @@ export function openDebugPanel(app) {
   };
 
   render();
-  const handle = openModal({
+  return {
     title: '调试面板',
     subtitle: '注册表、位宽、可达性与运行状态',
-    width: 1080,
     body: [container],
-    actions: [actionButton('关闭', () => handle.close())],
-  });
-  return { handle, render };
+    actions: [actionButton('返回设置', () => context.close())],
+    render,
+  };
 }

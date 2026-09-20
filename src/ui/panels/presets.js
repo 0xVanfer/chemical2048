@@ -1,26 +1,30 @@
 /**
- * Preset panel.
+ * Preset section.
  *
  * Presents the built in configurations, the configurations saved in this browser, and the
  * actions to store or remove one. A preset is nothing but a name and a configuration hash, so
  * choosing one simply loads that hash.
+ *
+ * The section only describes its content; the settings page owns the chrome and the navigation,
+ * which is why nothing here opens a window of its own.
  */
 
 import { listPresets } from '../../core/config/presets.js';
 import { summarizeConfig } from '../../core/config/index.js';
 import { actionButton, summaryBlock } from './shared.js';
+import { confirmDialog, promptDialog } from '../dialog.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { confirmDialog, openModal, promptDialog } from '../modal.js';
-import { notify, notifyError } from '../notifications.js';
+import { notify, notifyError } from '../notifications.js?v=20260920-2';
 import { listSaved, removeSaved, saveNamed } from '../storage.js';
 
 /**
- * Open the preset panel.
+ * Build the preset section.
  *
  * @param {object} app Application controller.
- * @returns {object} Modal handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[] }} Section.
  */
-export function openPresetPanel(app) {
+export function createPresetPanel(app, context) {
   const body = [];
   const summary = summarizeConfig(app.config);
 
@@ -48,7 +52,7 @@ export function openPresetPanel(app) {
       on: {
         click: () => {
           app.loadPreset(preset.key);
-          handle.close();
+          context.close();
         },
       },
     }));
@@ -56,6 +60,7 @@ export function openPresetPanel(app) {
   body.push(el('div.field', { children: [el('span.label', { text: '内置预设' }), presetGrid] }));
 
   const savedList = el('div.list');
+  /** Re-render the list of configurations saved in this browser. */
   const renderSaved = () => {
     const saved = listSaved();
     savedList.replaceChildren();
@@ -72,7 +77,7 @@ export function openPresetPanel(app) {
           }),
           actionButton('载入', () => {
             app.importConfigText(entry.id);
-            handle.close();
+            context.close();
           }),
           actionButton('复制', async () => {
             const ok = await copyText(entry.id);
@@ -98,10 +103,9 @@ export function openPresetPanel(app) {
   body.push(el('div.field', { children: [el('span.label', { text: '本浏览器保存的配置' }), savedList] }));
   renderSaved();
 
-  const handle = openModal({
-    title: '默认配置与本地预设',
+  return {
+    title: '默认配置与预设',
     subtitle: `当前配置 ID ${shortHash(app.configId, 30, 10)}`,
-    width: 820,
     body,
     actions: [
       actionButton('保存当前配置到本地', async () => {
@@ -116,8 +120,7 @@ export function openPresetPanel(app) {
         renderSaved();
         notify('success', '已保存到本地', name);
       }),
-      actionButton('关闭', () => handle.close()),
+      actionButton('返回设置', () => context.close()),
     ],
-  });
-  return handle;
+  };
 }

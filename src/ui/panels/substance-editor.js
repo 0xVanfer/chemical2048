@@ -23,8 +23,7 @@ import {
   textInput,
 } from './shared.js';
 import { checkbox, el, select, shortHash } from '../dom.js';
-import { openModal } from '../modal.js';
-import { notify } from '../notifications.js';
+import { notify } from '../notifications.js?v=20260920-2';
 
 /** Filter predicates offered by the panel. */
 const FILTERS = Object.freeze([
@@ -41,12 +40,13 @@ const FILTERS = Object.freeze([
 const PAGE_SIZES = Object.freeze([40, 60, 120, 240]);
 
 /**
- * Open the substance library editor.
+ * Build the substance library section.
  *
  * @param {object} app Application controller.
- * @returns {{ handle: object, render: () => void }} Panel handle.
+ * @param {{ close: () => void }} context Section context.
+ * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[], render: () => void }} Section.
  */
-export function openSubstanceEditor(app) {
+export function createSubstanceEditor(app, context) {
   const state = { query: '', filter: 'all', page: 0, pageSize: 60 };
   const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '12px' } });
 
@@ -249,18 +249,17 @@ export function openSubstanceEditor(app) {
         render();
       }),
       el('p.hint', {
-        text: '生成物质由参数枚举得到，无法删除，需要移除时把状态设为「禁用」。UGC 物质在 UGC 编辑器里添加与删除；棋盘上的方块会按元素计数式自动跟随新的物质库。',
+        text: '生成物质由参数枚举得到，无法删除，需要移除时把状态设为「禁用」。UGC 物质在 UGC 分区里添加与删除；棋盘上的方块会按元素计数式自动跟随新的物质库。表格列较多，窄屏下可以左右滑动查看全部列。',
       }),
     );
   };
 
   render();
-  const handle = openModal({
-    title: '物质库编辑器',
+  return {
+    title: '物质库',
     subtitle: '每个物质独立配置状态、生成与反应权限、优先级、颜色与备注，改动立即重算哈希',
-    width: 1040,
     body: [container],
-    actions: [actionButton('关闭', () => handle.close())],
-  });
-  return { handle, render };
+    actions: [actionButton('返回设置', () => context.close())],
+    render,
+  };
 }

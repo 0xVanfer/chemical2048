@@ -1,42 +1,43 @@
 /**
- * Modal dialogs.
+ * Confirmation and input dialogs.
  *
- * Every editor and every confirmation uses the same modal shell so that the interface stays
- * consistent. A modal returns a handle with a close method, and the helper dialogs return
- * promises so callers can await a decision.
+ * These are the only two interruptions left in the interface, and they exist purely for decisions
+ * that must be answered before anything else happens (deleting a saved preset, choosing how an
+ * imported configuration merges). Everything that merely configures the game is a settings page
+ * instead, so no configuration surface is ever drawn on top of the running board.
+ *
+ * The scrim is a flat translucent layer without any blur, and on narrow screens the dialog docks
+ * to the bottom of the viewport with full width buttons, which keeps it usable on a phone.
  */
 
 import { clear, el } from './dom.js';
 
-const root = () => document.getElementById('modal-root');
+const root = () => document.getElementById('dialog-root');
 
 /**
- * Open a modal dialog.
+ * Open a dialog.
  *
  * @param {object} input Dialog input.
  * @param {string} input.title Dialog title.
  * @param {string} [input.subtitle] One line description.
- * @param {HTMLElement|HTMLElement[]} [input.body] Body content.
+ * @param {HTMLElement[]} [input.body] Body content.
  * @param {HTMLElement[]} [input.actions] Footer buttons.
- * @param {number} [input.width] Maximum width in pixels.
+ * @param {number} [input.width] Maximum width in pixels on wide screens.
  * @param {() => void} [input.onClose] Called after the dialog closed.
  * @returns {{ close: () => void, element: HTMLElement }} Dialog handle.
  */
-export function openModal(input) {
+function openDialog(input) {
   const host = root();
-  const body = el('div.body', {
-    children: Array.isArray(input.body) ? input.body : [input.body ?? el('div')],
-  });
   const handle = {
     close: () => {
-      backdrop.remove();
+      scrim.remove();
       input.onClose?.();
     },
     element: null,
   };
 
-  const modal = el('div.modal', {
-    style: { '--modal-width': `${input.width ?? 720}px` },
+  const dialog = el('div.dialog', {
+    style: { '--dialog-width': `${input.width ?? 460}px` },
     children: [
       el('header', {
         children: [
@@ -53,18 +54,18 @@ export function openModal(input) {
           }),
         ],
       }),
-      body,
+      el('div.body', { children: input.body ?? [] }),
       input.actions?.length
         ? el('footer', { children: [el('div.spacer'), ...input.actions] })
         : null,
     ],
   });
 
-  const backdrop = el('div.modal-backdrop', {
-    children: [modal],
+  const scrim = el('div.dialog-scrim', {
+    children: [dialog],
     on: {
       click: (event) => {
-        if (event.target === backdrop) handle.close();
+        if (event.target === scrim) handle.close();
       },
       keydown: (event) => {
         if (event.key === 'Escape') handle.close();
@@ -72,8 +73,8 @@ export function openModal(input) {
     },
   });
 
-  host.append(backdrop);
-  handle.element = modal;
+  host.append(scrim);
+  handle.element = dialog;
   return handle;
 }
 
@@ -91,13 +92,14 @@ export function openModal(input) {
 export function confirmDialog(input) {
   return new Promise((resolve) => {
     let settled = false;
+    /** Resolve once, then close the dialog. */
     const finish = (value) => {
       if (settled) return;
       settled = true;
       resolve(value);
       handle.close();
     };
-    const handle = openModal({
+    const handle = openDialog({
       title: input.title,
       width: 460,
       body: [el('p.hint', { text: input.message })],
@@ -135,19 +137,20 @@ export function promptDialog(input) {
       : el('input', { class: input.mono ? 'mono' : '', attrs: { type: 'text', placeholder: input.placeholder ?? '' } });
     control.value = input.value ?? '';
 
+    /** Resolve once, then close the dialog. */
     const finish = (value) => {
       if (settled) return;
       settled = true;
       resolve(value);
       handle.close();
     };
-    const handle = openModal({
+    const handle = openDialog({
       title: input.title,
       width: 560,
       body: [
         input.label ? el('div.field', { children: [el('span.label', { text: input.label }), control] }) : control,
         input.hint ? el('p.hint', { text: input.hint }) : null,
-      ],
+      ].filter(Boolean),
       actions: [
         el('button', { text: '取消', on: { click: () => finish(null) } }),
         el('button', { text: '确定', class: 'primary', on: { click: () => finish(control.value) } }),
@@ -159,10 +162,10 @@ export function promptDialog(input) {
 }
 
 /**
- * Close every open dialog, used by tests.
+ * Close every open dialog, used when the view changes.
  *
  * @returns {void}
  */
-export function closeAllModals() {
+export function closeDialogs() {
   clear(root());
 }

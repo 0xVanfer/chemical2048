@@ -84,11 +84,13 @@ test('所有源码文件的 import 都能解析到真实存在的导出', async 
   for (const file of files) {
     const source = await readFile(file, 'utf8');
     for (const statement of parseImports(source)) {
+      // 版本查询串属于地址的一部分，解析文件时要把它去掉，否则会被当成文件名的一部分。
+      const specifier = statement.specifier.split('?')[0];
       let target;
       try {
-        target = await import(statement.specifier.startsWith('.')
-          ? pathToFileURL(resolve(file, '..', statement.specifier)).href
-          : statement.specifier);
+        target = await import(specifier.startsWith('.')
+          ? pathToFileURL(resolve(file, '..', specifier)).href
+          : specifier);
       } catch (error) {
         problems.push(`${relative(PROJECT_ROOT, file)} → 无法加载 ${statement.specifier}：${error.message}`);
         continue;

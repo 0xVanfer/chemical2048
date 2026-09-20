@@ -1,27 +1,34 @@
-/* CHO-2048 界面样式。整体参考 Apple 设计语言：大圆角、克制阴影、清晰层级、宽屏自适应。 */
+/* CHO-2048 界面样式。
+ *
+ * 移动优先：默认样式面向手机竖屏，宽屏只做增量放宽。两条硬性要求写在这里而不是靠人记住：
+ * 1) 棋盘区域永远不被任何浮层遮挡，因此界面里不存在覆盖棋盘的遮罩与模糊效果；
+ * 2) 设置是独立页面，与游戏视图互斥显示，不可能叠在棋盘之上。
+ * 页面自身不滚动，滚动只发生在设置页与对话框内部，避免手机上的地址栏抖动。
+ */
 
 :root {
   --bg: #f5f5f7;
   --bg-elevated: #ffffff;
-  --bg-inset: #ececf0;
+  --bg-inset: #e6e6eb;
   --text: #1d1d1f;
   --text-dim: #6e6e73;
-  --line: rgba(0, 0, 0, 0.08);
+  --line: rgba(0, 0, 0, 0.1);
   --accent: #0a84ff;
   --accent-soft: rgba(10, 132, 255, 0.12);
-  --success: #30d158;
-  --warn: #ff9f0a;
-  --danger: #ff453a;
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.06);
-  --radius-lg: 20px;
-  --radius-md: 14px;
+  --success: #248a3d;
+  --warn: #b25000;
+  --danger: #d70015;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.07);
+  --radius-lg: 18px;
+  --radius-md: 13px;
   --radius-sm: 9px;
-  --tile-radius: 12px;
+  --tile-radius: 11px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --tile-transition: 110ms;
+  --tap: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,8 +38,7 @@
     --bg-inset: #2c2c2e;
     --text: #f5f5f7;
     --text-dim: #98989d;
-    --line: rgba(255, 255, 255, 0.12);
-    --accent: #0a84ff;
+    --line: rgba(255, 255, 255, 0.14);
     --accent-soft: rgba(10, 132, 255, 0.22);
     --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.36);
@@ -43,27 +49,39 @@
   box-sizing: border-box;
 }
 
+/* 视图之间靠 hidden 属性互斥。任何后续写下的 display 规则都不允许把它盖掉，
+   否则隐藏的视图会继续参与布局，正是棋盘被浮层挡住那一类问题的根源。 */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
 
 button {
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 7px 12px;
+  padding: 0 12px;
+  min-height: var(--tap);
+  min-width: var(--tap);
   cursor: pointer;
+  touch-action: manipulation;
   transition: background 120ms ease, transform 120ms ease;
 }
 
@@ -76,7 +94,7 @@ button:active:not(:disabled) {
 }
 
 button:disabled {
-  opacity: 0.42;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -92,19 +110,20 @@ button.primary:hover:not(:disabled) {
 
 button.danger {
   color: var(--danger);
-  border-color: rgba(255, 69, 58, 0.4);
+  border-color: rgba(215, 0, 21, 0.4);
 }
 
 input,
 select,
 textarea {
   font-family: inherit;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 6px 9px;
+  padding: 8px 10px;
+  min-height: var(--tap);
   width: 100%;
 }
 
@@ -113,30 +132,94 @@ textarea.mono {
   font-family: var(--mono);
 }
 
+/* ---------- 外壳与视图 ---------- */
+
 .app {
-  height: 100%;
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px clamp(16px, 4vw, 48px) 14px;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+
+.view {
+  flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-play {
+  /* 网格而不是单列流式布局：横屏手机可以把棋盘放到左侧、信息与操作放到右侧，
+     这样棋盘能拿到完整的高度，而不是被上下两块界面挤扁。
+     轨道写成 minmax(0, 1fr)：默认的 auto 最小值会被信息区里不换行的长文本顶开，
+     整个网格随之超过容器宽度，棋盘右侧就会被裁掉。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hud"
+    "stage"
+    "toolbar";
+  gap: 8px;
+  /* 游戏视图：不让页面滚动，滑动只在棋盘上被解释为方向操作。 */
+  overflow: hidden;
+}
+
+/* 约束到轨道内：任何一项的固有宽度都不允许把轨道撑开。 */
+.view-play > * {
+  min-width: 0;
+}
+
+.view-play .hud {
+  grid-area: hud;
+}
+
+.view-play .stage {
+  grid-area: stage;
+}
+
+.view-play .toolbar {
+  grid-area: toolbar;
+}
+
+.view-settings {
+  /* 设置视图：独立页面，自己滚动，任何情况下都不与棋盘同屏。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  gap: 12px;
+  padding-bottom: 12px;
 }
 
 /* ---------- 顶部信息区 ---------- */
 
 .hud {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hud-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .hud-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: 0.2px;
-  white-space: nowrap;
+  line-height: 1.25;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .hud-title small {
@@ -144,19 +227,27 @@ textarea.mono {
   font-size: 11px;
   font-weight: 400;
   color: var(--text-dim);
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-head .settings-entry {
+  flex: 0 0 auto;
 }
 
 .hud-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-left: auto;
+  gap: 6px;
+  min-width: 0;
 }
 
 .stat {
-  min-width: 86px;
-  padding: 6px 11px;
+  flex: 1 1 auto;
+  min-width: 76px;
+  padding: 5px 9px;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -167,7 +258,7 @@ textarea.mono {
   display: block;
   font-size: 10px;
   color: var(--text-dim);
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
 }
 
 .stat .value {
@@ -180,17 +271,12 @@ textarea.mono {
   white-space: nowrap;
 }
 
-.stat.wide {
-  min-width: 210px;
-  max-width: 42vw;
-}
-
 .hash-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 7px 11px;
+  min-width: 0;
+  padding: 6px 10px;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -213,29 +299,45 @@ textarea.mono {
   white-space: nowrap;
 }
 
+.hash-row button {
+  min-height: var(--tap);
+  font-size: 12px;
+  padding: 0 10px;
+}
+
 /* ---------- 棋盘 ---------- */
 
 .stage {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
 }
 
 .board-shell {
+  /* 触摸手势由棋盘独占：浏览器不再把纵向滑动解释成页面滚动，
+     也不允许长按选中文本或触发原生拖拽，否则快速轻扫会被系统接管。 */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   position: relative;
-  padding: 14px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
   background: var(--bg-inset);
   border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .board {
   position: relative;
   display: grid;
   gap: var(--gap, 10px);
-  --cell: 84px;
+  --cell: 64px;
   --gap: 10px;
 }
 
@@ -243,11 +345,13 @@ textarea.mono {
   width: var(--cell);
   height: var(--cell);
   border-radius: var(--tile-radius);
-  background: rgba(120, 120, 128, 0.12);
+  background: rgba(120, 120, 128, 0.14);
 }
 
 .tile {
   position: absolute;
+  top: 0;
+  left: 0;
   width: var(--cell);
   height: var(--cell);
   border-radius: var(--tile-radius);
@@ -260,7 +364,7 @@ textarea.mono {
   letter-spacing: -0.2px;
   color: #fff;
   background: #8e8e93;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   transition: transform var(--tile-transition) cubic-bezier(0.22, 0.61, 0.36, 1),
     background-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
   will-change: transform;
@@ -296,14 +400,14 @@ textarea.mono {
 
 .tile .meta {
   font-size: calc(var(--cell) * 0.15);
-  opacity: 0.8;
+  opacity: 0.86;
   font-weight: 500;
 }
 
 .tile .ticks {
   position: absolute;
-  top: 5px;
-  right: 7px;
+  top: 4px;
+  right: 6px;
   font-size: calc(var(--cell) * 0.19);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -311,50 +415,85 @@ textarea.mono {
 }
 
 .tile.target {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.72) inset, 0 3px 14px rgba(48, 209, 88, 0.45);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75), 0 2px 12px rgba(36, 138, 61, 0.45);
 }
 
 .tile.target.glow {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8) inset, 0 0 18px rgba(48, 209, 88, 0.65);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 3px 18px rgba(36, 138, 61, 0.65);
 }
 
 .tile.offratio {
   background-image: repeating-linear-gradient(
     135deg,
-    rgba(0, 0, 0, 0.14) 0 6px,
+    rgba(0, 0, 0, 0.16) 0 6px,
     rgba(0, 0, 0, 0) 6px 12px
   );
 }
 
 .tile.experimental {
-  outline: 1px dashed rgba(255, 255, 255, 0.6);
+  outline: 1px dashed rgba(255, 255, 255, 0.65);
   outline-offset: -4px;
 }
 
-.board-overlay {
-  position: absolute;
-  inset: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(6px);
+/* 载入与启动失败提示。它参与正常布局，不覆盖棋盘；应用启动成功后会被移除。 */
+.boot-note {
+  flex: 0 0 auto;
+  margin: 0;
+  max-width: 30em;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-dim);
   text-align: center;
-  padding: 20px;
+  word-break: break-word;
 }
 
-.board-overlay .headline {
-  font-size: 22px;
+.boot-note.failed {
+  padding: 10px 13px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  color: var(--text);
+}
+
+/* 对局结果提示。它排在棋盘下方、参与正常布局，绝不覆盖棋盘。 */
+.banner {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 520px;
+  margin: 0;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.banner[data-kind="won"] {
+  border-left-color: var(--success);
+}
+
+.banner[data-kind="lost"] {
+  border-left-color: var(--warn);
+}
+
+.banner .headline {
+  font-size: 15px;
   font-weight: 700;
 }
 
-.board-overlay .detail {
+.banner .detail {
   font-size: 13px;
   color: var(--text-dim);
-  max-width: 420px;
+}
+
+.banner .hint {
+  font-size: 12px;
 }
 
 @keyframes tile-enter {
@@ -376,7 +515,7 @@ textarea.mono {
   }
 }
 
-/* ---------- 工具栏 ---------- */
+/* ---------- 工具栏（仅游戏操作） ---------- */
 
 .toolbar {
   flex: 0 0 auto;
@@ -384,20 +523,103 @@ textarea.mono {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding-top: 4px;
+  min-width: 0;
+  padding-top: 2px;
 }
 
-.toolbar .group {
+.toolbar .spacer {
+  flex: 1 1 auto;
+}
+
+.toolbar button {
+  flex: 1 1 0;
+}
+
+.toolbar button.primary {
+  flex: 1.4 1 0;
+}
+
+/* ---------- 设置页 ---------- */
+
+.settings-head {
+  flex: 0 0 auto;
   display: flex;
-  gap: 6px;
-  padding: 5px;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 4px 0 8px;
+  background: var(--bg);
+}
+
+.settings-head button {
+  flex: 0 0 auto;
+}
+
+.settings-head .title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.settings-head .title h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.settings-head .title p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.settings-list {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  padding: 13px 14px;
+  min-height: var(--tap);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
 }
 
-.toolbar .spacer {
+.settings-card .name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.settings-card .summary {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.section-actions button {
   flex: 1 1 auto;
 }
 
@@ -405,9 +627,10 @@ textarea.mono {
 
 .toast-stack {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
-  width: min(360px, 40vw);
+  right: max(10px, env(safe-area-inset-right));
+  /* 抬到底部操作栏之上：通知压住「新的一局」这类按钮时，玩家会以为界面坏了。 */
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 56px);
+  left: max(10px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -416,15 +639,19 @@ textarea.mono {
 }
 
 .toast {
-  pointer-events: auto;
   position: relative;
-  padding: 10px 30px 12px 12px;
+  margin-left: auto;
+  width: min(360px, 100%);
+  padding: 10px calc(var(--tap) + 8px) 12px 12px;
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   overflow: hidden;
   animation: toast-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* 通知本身不接受指针事件：它可能悬在棋盘上方，滑动必须照常穿透到棋盘。
+     只有关闭按钮是可点的。 */
+  pointer-events: none;
 }
 
 .toast .title {
@@ -451,16 +678,19 @@ textarea.mono {
 
 .toast .close {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 20px;
-  height: 20px;
+  top: 0;
+  right: 0;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
   padding: 0;
   line-height: 1;
   border: none;
   background: transparent;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: 15px;
+  pointer-events: auto;
 }
 
 .toast.success {
@@ -511,58 +741,59 @@ textarea.mono {
   }
 }
 
-/* ---------- 弹层 ---------- */
+/* ---------- 确认与输入对话框 ----------
+   只用于删除确认之类必须打断的瞬时决策；设置本身不再使用对话框。 */
 
-.modal-root:empty {
+.dialog-root:empty {
   display: none;
 }
 
-.modal-backdrop {
+.dialog-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.44);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 24px;
-  z-index: 80;
+  padding: 0;
+  z-index: 90;
 }
 
-.modal {
-  width: min(var(--modal-width, 720px), 92vw);
-  max-height: 86vh;
+.dialog {
+  width: 100%;
+  max-height: 86dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow);
   overflow: hidden;
 }
 
-.modal header {
+.dialog header {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px 18px 12px;
+  padding: 14px 14px 10px;
   border-bottom: 1px solid var(--line);
 }
 
-.modal header h2 {
+.dialog header h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 650;
 }
 
-.modal header p {
+.dialog header p {
   margin: 3px 0 0;
   font-size: 12px;
   color: var(--text-dim);
 }
 
-.modal header .close {
+.dialog header .close {
   margin-left: auto;
+  min-height: 34px;
   border: none;
   background: transparent;
   font-size: 18px;
@@ -570,32 +801,36 @@ textarea.mono {
   color: var(--text-dim);
 }
 
-.modal .body {
-  padding: 14px 18px 18px;
+.dialog .body {
+  padding: 14px;
   overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.modal footer {
+.dialog footer {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 12px 18px;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
 
-.modal footer .spacer {
+.dialog footer .spacer {
+  display: none;
+}
+
+.dialog footer button {
   flex: 1 1 auto;
 }
 
 /* ---------- 表格与表单 ---------- */
 
 .table-wrap {
-  max-height: 46vh;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
@@ -608,7 +843,7 @@ table.grid {
 
 table.grid th,
 table.grid td {
-  padding: 6px 8px;
+  padding: 7px 9px;
   text-align: left;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -639,7 +874,8 @@ table.grid td .mono {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
 }
 
 .field .label {
@@ -654,13 +890,14 @@ table.grid td .mono {
 }
 
 .row > * {
-  flex: 1 1 160px;
+  flex: 1 1 150px;
 }
 
 .hint {
   font-size: 12px;
   color: var(--text-dim);
-  line-height: 1.5;
+  line-height: 1.55;
+  margin: 0;
 }
 
 .chip {
@@ -675,17 +912,17 @@ table.grid td .mono {
 }
 
 .chip.ok {
-  background: rgba(48, 209, 88, 0.16);
+  background: rgba(36, 138, 61, 0.16);
   color: var(--success);
 }
 
 .chip.warn {
-  background: rgba(255, 159, 10, 0.16);
-  color: #b26a00;
+  background: rgba(178, 80, 0, 0.16);
+  color: var(--warn);
 }
 
 .chip.error {
-  background: rgba(255, 69, 58, 0.16);
+  background: rgba(215, 0, 21, 0.16);
   color: var(--danger);
 }
 
@@ -698,15 +935,16 @@ table.grid td .mono {
 .list .item {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
 .list .item .grow {
-  flex: 1 1 auto;
+  flex: 1 1 140px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -720,13 +958,13 @@ table.grid td .mono {
 }
 
 .filters .field {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
 }
 
 textarea.code {
-  min-height: 96px;
+  min-height: 110px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   resize: vertical;
 }
 
@@ -734,26 +972,30 @@ textarea.code {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 16px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .checks label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .checks input[type="checkbox"] {
-  width: auto;
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  flex: 0 0 auto;
 }
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
 .preset-card {
+  min-height: var(--tap);
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -763,6 +1005,7 @@ textarea.code {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  align-items: flex-start;
 }
 
 .preset-card:hover {
@@ -777,14 +1020,194 @@ textarea.code {
 .preset-card .summary {
   font-size: 12px;
   color: var(--text-dim);
-  line-height: 1.45;
+  line-height: 1.5;
+  white-space: normal;
 }
 
 .preset-card .hash {
+  max-width: 100%;
   font-family: var(--mono);
   font-size: 10px;
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- 窄屏细节 ----------
+   手机上输入框小于 16px 时 iOS 会自动放大页面，因此这里统一抬到 16px。 */
+
+@media (max-width: 600px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .stat.optional {
+    display: none;
+  }
+
+  .stage {
+    gap: 8px;
+  }
+
+  .board-shell {
+    padding: 10px;
+  }
+
+  /* 手机上把字与按钮都放大一档：窄屏按错按钮、看不清方块文字是最直接的抱怨来源。 */
+  .hud-title small {
+    font-size: 12px;
+  }
+
+  .stat .label {
+    font-size: 11px;
+  }
+
+  .stat .value {
+    font-size: 16px;
+  }
+
+  .hash-row .hash {
+    font-size: 12px;
+  }
+
+  .toolbar {
+    gap: 10px;
+  }
+
+  .toolbar button {
+    font-size: 15px;
+  }
+}
+
+/* ---------- 宽屏增量 ----------
+   只对「屏幕够大且用鼠标」的设备收紧控件尺寸。触摸设备无论多宽都保留 44px 的触控高度，
+   否则平板或横屏手机上的按钮会变得按不准。 */
+
+@media (min-width: 820px) and (min-height: 601px) and (pointer: fine) {
+  :root {
+    --tap: 36px;
+  }
+
+  html,
+  body {
+    font-size: 14px;
+  }
+
+  .app {
+    padding: 18px clamp(18px, 3vw, 48px) 14px;
+  }
+
+  .view-play {
+    gap: 14px;
+  }
+
+  .stage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+  }
+
+  .stage .banner {
+    width: min(320px, 30vw);
+    max-width: none;
+    align-self: center;
+  }
+
+  .settings-list {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .settings-head {
+    position: static;
+  }
+
+  .dialog-scrim {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .dialog {
+    width: min(var(--dialog-width, 560px), 100%);
+    max-height: 86vh;
+    border-radius: var(--radius-lg);
+  }
+
+  .dialog footer {
+    justify-content: flex-end;
+  }
+
+  .dialog footer button {
+    flex: 0 0 auto;
+    min-width: 96px;
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+
+  .section-actions button {
+    flex: 0 0 auto;
+  }
+
+  button {
+    padding: 0 13px;
+  }
+
+  .toolbar button {
+    flex: 0 0 auto;
+  }
+}
+
+/* ---------- 横屏手机 ----------
+   高度只有 400 像素上下时，上下排布会把棋盘压到 30 像素一格，基本没法玩。
+   这里改成左右分栏：棋盘拿走全部高度，信息区与操作区收成一列放在右侧。 */
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .view-play {
+    /* 右栏同时受像素上限与比例约束：只有像素上限时，568px 宽的横屏手机留给棋盘的宽度
+       不足以让格子达到 44px。 */
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(300px, 42%));
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "stage hud"
+      "stage toolbar";
+    gap: 10px;
+  }
+
+  .view-play .hud {
+    align-self: start;
+  }
+
+  .view-play .toolbar {
+    align-self: start;
+  }
+
+  .stat.optional {
+    display: none;
+  }
+
+  .hud-stats {
+    gap: 5px;
+  }
+
+  .stat {
+    min-width: 68px;
+    padding: 4px 8px;
+  }
+
+  .toolbar {
+    gap: 6px;
+  }
+
+  .hash-row {
+    padding: 4px 8px;
+  }
+
+  .hash-row .hash {
+    font-size: 10px;
+  }
 }

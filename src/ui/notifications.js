@@ -5,6 +5,11 @@
  * vertically without overlapping. Each carries a countdown bar and can be closed by hand.
  * Durations follow the frontend guidelines: success 3s, info 4s, warning 5s, error 6s.
  *
+ * The stack sits above the game controls rather than over them, and a notification itself never
+ * accepts pointer input: it can hang over the board, and a swipe that starts there still has to
+ * reach the board. Only the close button is clickable, so dismissal is always deliberate and the
+ * auto dismiss timer never needs to be paused.
+ *
  * The full technical detail of a failure is always printed to the console; the bubble only
  * shows a short title and a single line of explanation.
  */
@@ -68,11 +73,7 @@ export function notify(kind, title, detail = '') {
   });
 
   host.append(toast);
-  const timer = window.setTimeout(() => dismiss(toast), duration);
-  toast.addEventListener('mouseenter', () => {
-    window.clearTimeout(timer);
-    progress.style.animationPlayState = 'paused';
-  });
+  window.setTimeout(() => dismiss(toast), duration);
   return toast;
 }
 
