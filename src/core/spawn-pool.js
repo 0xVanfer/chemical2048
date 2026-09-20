@@ -18,7 +18,6 @@
  * long run ratio in every mode.
  */
 
-import { DEFAULT_ELEMENTS } from './elements.js';
 import { RATE_LEVELS } from './config/options.js';
 
 /** Substance whose frequency is controlled by the CH2 class setting. */
@@ -163,16 +162,6 @@ function primarySymbol(substance, elements) {
 }
 
 /**
- * Build the weights array of a pool in a stable order.
- *
- * @param {Array<{formula: string, weight: number}>} entries Pool entries.
- * @returns {number[]} Weight vector aligned with the entry order.
- */
-export function poolWeights(entries) {
-  return entries.map((entry) => Math.max(0, entry.weight));
-}
-
-/**
  * Describe a pool for the debug panel.
  *
  * @param {object} pool Pool description from computeSpawnPool.
@@ -184,16 +173,4 @@ export function describeSpawnPool(pool) {
   return pool.entries
     .map((entry) => `${entry.formula} ${(entry.weight / total * 100).toFixed(1)}%`)
     .join('，');
-}
-
-/**
- * Sum of all element ratio weights, used by the reachability seed check.
- *
- * @param {object} config Configuration object.
- * @param {string[]} [elements] Active element set.
- * @returns {number} Total configured ratio weight.
- */
-export function totalRatioWeight(config, elements = DEFAULT_ELEMENTS) {
-  const ratio = config.spawn?.ratio ?? {};
-  return elements.reduce((sum, symbol) => sum + (Number.isFinite(ratio[symbol]) ? ratio[symbol] : 0), 0);
 }

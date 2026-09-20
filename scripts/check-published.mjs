@@ -14,17 +14,12 @@
  * Usage: node scripts/check-published.mjs <base-url>
  */
 
-import { readdir, readFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listPublishedFiles } from './published-content.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
-
-/** Directories and files that are part of what a publish has to serve. */
-const PUBLISHED_SOURCES = ['index.html', 'src'];
-
-/** Extensions that are compared file by file. */
-const TRACKED_EXTENSIONS = ['.html', '.js', '.css'];
 
 /** Maximum number of module graph problems reported before the rest is summarised. */
 const MAX_PROBLEMS = 40;
@@ -228,7 +223,7 @@ async function main() {
   console.log(`== 已发布站点检查 ==`);
   console.log(`站点：${base}`);
 
-  const files = await listPublishedFiles();
+  const files = await listPublishedFiles(projectRoot);
   const comparison = await compareFiles(base, files);
   console.log(`文件一致性：一致 ${comparison.ok} 个，缺失 ${comparison.missing.length} 个，内容不同 ${comparison.different.length} 个`);
   for (const item of comparison.missing) console.log(`× 线上缺少：${item}`);

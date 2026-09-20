@@ -55,8 +55,9 @@ export function validateConfig(config) {
     warnings.push('生成池模式为自定义袋序列，但袋序列为空，将退回按权重抽取');
   }
 
-  // 不稳定状态自带倒计时，没有可以关闭它的开关，因此这里不再需要「倒计时被关掉」的告警。
-  // 家族阶梯级数高于元素上限允许的范围时也不告警：阶梯成员就是按设计不受元素上限约束。
+  // An unstable status always carries a countdown and there is no switch that turns it off, so the
+  // "countdown was disabled" warning is no longer needed here. A family ladder reaching past the
+  // element limit is not a warning either: ladder members are exempt from that limit by design.
   return { errors, warnings };
 }
 

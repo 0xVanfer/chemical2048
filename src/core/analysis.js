@@ -211,30 +211,6 @@ export function detectCycles(library, table) {
 }
 
 /**
- * Check whether a set of substances on the board contains any legal reaction.
- *
- * @param {number[]} substanceIndexes Substance indexes currently on the board.
- * @param {object} table Reaction table.
- * @returns {boolean} True when at least one enabled rule can consume a pair.
- */
-export function boardHasLegalReaction(substanceIndexes, table) {
-  const counts = new Map();
-  for (const index of substanceIndexes) counts.set(index, (counts.get(index) ?? 0) + 1);
-  for (const rule of table.rules) {
-    if (!rule.enabled || rule.experimental) continue;
-    const needA = counts.get(rule.a) ?? 0;
-    if (needA < 1) continue;
-    if (rule.a === rule.b) {
-      if (needA < 2) continue;
-    } else if ((counts.get(rule.b) ?? 0) < 1) {
-      continue;
-    }
-    return true;
-  }
-  return false;
-}
-
-/**
  * Run the full analysis suite for a configuration.
  *
  * @param {object} config Configuration object, used to derive the generation pool.

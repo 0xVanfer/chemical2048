@@ -1,0 +1,39 @@
+# Cloudflare 静态资源上传的排除清单。
+#
+# Wrangler 上传 assets.directory（本项目的仓库根）时会跳过本文件列出的条目，语法与
+# .gitignore 相同。这是一份黑名单，漏写一条就意味着该内容会出现在公开链接上，因此
+# tests/unit/cloudflare.test.js 会机械校验：仓库根的每个顶层条目要么属于发布内容
+# （index.html、404.html、src/），要么出现在下面。新增顶层文件而忘了在这里表态会让测试失败。
+
+# ---- 版本控制与本机记录 ----
+.git
+.gitignore
+.workbuddy
+.wbapp_*.genie
+
+# ---- 部署凭据与本地状态：绝不能进入发布内容 ----
+.env
+.env.example
+.wrangler
+dev.vars
+
+# ---- 部署配置本身不参与发布 ----
+.assetsignore
+wrangler.jsonc
+
+# ---- 项目文档与规范 ----
+AGENTS.md
+README.md
+docs
+specs
+raw-prompts
+
+# ---- 开发期脚本、测试与包清单 ----
+scripts
+tests
+run.sh
+package.json
+
+# ---- 编辑器、系统与依赖目录杂项 ----
+.DS_Store
+node_modules

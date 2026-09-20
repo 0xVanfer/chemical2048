@@ -13,7 +13,7 @@
 import { buildAssets, exportSubstanceStates } from '../../core/config/assets.js';
 import { knownStructureName } from '../../core/known-structures.js';
 import { DEFAULT_ELEMENTS } from '../../core/elements.js';
-import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry.js';
+import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry/index.js';
 import { STATUS, statusTicks } from '../../core/status.js';
 import { hasRealStructure, UNSTABLE_STATUS_POLICIES } from '../../core/status-policy.js';
 import {
@@ -158,7 +158,8 @@ export function createSubstanceEditor(app, context) {
       className: substance.familyX > 0 ? 'target' : substance.offRatio ? 'offratio' : '',
       cells: [
         substance.key,
-        // 结构名称是稳定性的依据：只有真实存在且有命名的结构才允许稳定，其余一律按倒计时处理。
+        // A structure name is what justifies stability: only a real, named structure may be stable,
+        // everything else carries a countdown.
         substance.familyX > 0
           ? `目标态 x=${substance.familyX}`
           : knownStructureName(substance.key) || '—',

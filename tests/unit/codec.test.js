@@ -27,7 +27,7 @@ import {
 } from '../../src/core/config/codec.js';
 
 test('CRC-32 使用标准实现', () => {
-  // 标准测试向量：空串为 0，"123456789" 为 0xCBF43926。
+  // Standard test vectors: the empty string is 0 and "123456789" is 0xCBF43926.
   assert.equal(crc32Hex(''), '00000000');
   assert.equal(crc32Hex('123456789'), 'cbf43926');
 });

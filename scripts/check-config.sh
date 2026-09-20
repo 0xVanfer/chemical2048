@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ========== 配置检查 ==========
-# 只检查 .env 与 .env.example 的内容是否完整一致，以及端口取值是否合法。
-# 不检查环境、不检查依赖、不启动任何服务。
+# ========== Configuration check ==========
+# Checks only that .env and .env.example agree with each other and that the port values are valid.
+# Does not check the environment or dependencies, and starts no service.
 
 set -uo pipefail
 
@@ -22,7 +22,7 @@ if [ ! -f "$ROOT/.env.example" ]; then
   exit 1
 fi
 
-# 注释与格式必须完全一致，因此直接比较两份文件中除取值以外的结构。
+# Comments and formatting must match exactly, so the two files are compared with values stripped.
 strip_values() {
   sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/' "$1" | sed -E 's/[[:space:]]+$//' | sed -E '/^$/d'
 }
@@ -42,7 +42,7 @@ else
   FAIL=1
 fi
 
-# 端口取值合法性
+# Port value validation
 while IFS= read -r line; do
   case "$line" in
     \#*|"") continue ;;
@@ -64,7 +64,7 @@ while IFS= read -r line; do
   esac
 done < "$ROOT/.env"
 
-# 开发端口与 AI 端口不得相同
+# The developer port and the AI port must differ
 if [ -f "$ROOT/.env" ]; then
   # shellcheck disable=SC1091
   . "$ROOT/.env"

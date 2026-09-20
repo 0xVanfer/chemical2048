@@ -271,12 +271,3 @@ export function createPresetConfig(key) {
   merged.reactionRules = exportRuleStates(assets.table, assets.library);
   return merged;
 }
-
-/**
- * List the available preset keys that carry a parameter patch.
- *
- * @returns {string[]} Preset keys.
- */
-export function presetPatchKeys() {
-  return Object.keys(PRESET_PATCHES);
-}

@@ -75,7 +75,7 @@ test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
     }
   }
   assert.ok(used.size >= 8, `界面应当查询若干元素 id，实际 ${used.size}`);
-  // 页面模块必须被扫描到，否则 id 检查会退化成只覆盖 app.js 一层。
+  // The page modules must be scanned too, otherwise the id check degrades to covering only the app.js layer.
   assert.ok(
     [...used.values()].some((file) => file.includes('/pages/')),
     '元素 id 检查必须覆盖 src/ui/pages 下的页面模块',
@@ -90,7 +90,7 @@ test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
 
 test('页面骨架引用的入口与样式文件真实存在', async () => {
   const html = await readHtml();
-  // 地址上的版本查询串不属于文件名，检查文件是否存在时要先去掉。
+  // The version query string on the URL is not part of the file name, so strip it before checking that the file exists.
   const toPath = (reference) => join(PROJECT_ROOT, reference.split('?')[0].replace(/^\.\//, ''));
 
   const scriptMatch = html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/);
@@ -103,6 +103,19 @@ test('页面骨架引用的入口与样式文件真实存在', async () => {
   assert.ok(styleMatch, '页面必须引用样式表');
   const stylePath = toPath(styleMatch[1]);
   assert.equal(existsSync(stylePath), true, `样式表不存在：${styleMatch[1]}`);
+});
+
+test('页面骨架里的版本查询串保持一致', async () => {
+  const html = await readHtml();
+  const versions = [...html.matchAll(/\?v=([0-9A-Za-z._-]+)/g)].map((match) => match[1]);
+  assert.ok(versions.length >= 2, `入口脚本与样式表都必须带版本查询串，实际 ${versions.length} 处`);
+
+  // The version query string only matters on the publish channel, where a replica can keep serving
+  // an old file for a while; the query string changes the cache key and forces every replica to take
+  // the current file. Two files carrying different version numbers would pair a new entry point with
+  // an old stylesheet, so they have to be bumped together — and this makes "together" checkable.
+  const unique = [...new Set(versions)];
+  assert.deepEqual(unique, [versions[0]], `入口脚本与样式表的版本号必须一致，实际 ${unique.join('、')}`);
 });
 
 test('页面骨架声明了移动端视口', async () => {
@@ -127,7 +140,7 @@ test('棋盘容器里只有棋盘本身，不存在覆盖棋盘的浮层', async
 
 test('页面骨架不含对局结果提示位', async () => {
   const html = await readHtml();
-  // 对局没有终点，因此页面不再需要任何承载胜负结果的位置。
+  // A match has no end, so the page no longer needs any slot carrying a win or loss result.
   assert.equal(/board-banner/.test(html), false, '页面不得再提供对局结果提示位');
   assert.equal(/class="banner"/.test(html), false, '页面不得再提供结果提示元素');
 });

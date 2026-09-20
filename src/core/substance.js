@@ -12,7 +12,6 @@
  */
 
 import {
-  addCounts,
   formatFormula,
   isTargetFamily,
   targetFamilyIndex,
@@ -45,20 +44,6 @@ export const COLOR_PALETTE = Object.freeze([
   { key: 'cool', label: '冷色', css: '#5e5ce6' },
   { key: 'warm', label: '暖色', css: '#bf5af2' },
 ]);
-
-/** Colour code range size (two ternary digits). */
-export const COLOR_COUNT = COLOR_PALETTE.length;
-
-/**
- * Resolve a colour entry by code.
- *
- * @param {number} code Colour code inside 0 to 8.
- * @returns {typeof COLOR_PALETTE[number]} Palette entry.
- */
-export function colorMeta(code) {
-  const index = Number.isInteger(code) && code >= 0 && code < COLOR_PALETTE.length ? code : 0;
-  return COLOR_PALETTE[index];
-}
 
 /**
  * Canonical identity key of a substance, which is its element-count formula.
@@ -144,8 +129,7 @@ export function validateSubstanceDraft(draft, elements = DEFAULT_ELEMENTS, exist
   const counts = parsed.counts;
   const formula = substanceKey(counts, elements);
   if (existingKeys) {
-    const exists = existingKeys instanceof Map ? existingKeys.has(formula) : existingKeys.has(formula);
-    if (exists) errors.push(`物质 ${formula} 已存在`);
+    if (existingKeys.has(formula)) errors.push(`物质 ${formula} 已存在`);
   }
   const status = normalizeStatus(draft.status ?? STATUS.STABLE);
   const spawnable = canSpawnWithStatus(status);
@@ -154,43 +138,4 @@ export function validateSubstanceDraft(draft, elements = DEFAULT_ELEMENTS, exist
     errors.push(`物质 ${formula} 的状态为「${status}」，既不能生成也不能作为产物，请选择其他状态`);
   }
   return { ok: errors.length === 0, errors, counts, formula };
-}
-
-/**
- * Resolve the index of a substance inside a library.
- *
- * @param {object} library Library produced by generateLibrary or a decoded configuration.
- * @param {string} formula Substance formula.
- * @returns {number} Index, or -1 when the substance is absent.
- */
-export function substanceIndexOf(library, formula) {
-  return library.index instanceof Map ? library.index.get(formula) ?? -1 : -1;
-}
-
-/**
- * Human readable description of a substance, used by the editors.
- *
- * @param {object} substance Substance record.
- * @param {string[]} [elements] Active element set.
- * @returns {string} Description text.
- */
-export function describeSubstance(substance, elements = DEFAULT_ELEMENTS) {
-  const parts = [`${substance.key}`];
-  parts.push(`原子数 ${substance.atoms}`);
-  parts.push(substance.familyX > 0 ? `目标态 x=${substance.familyX}` : '非目标态');
-  if (substance.ticks > 0) parts.push(`倒计时 ${substance.ticks} 步`);
-  parts.push(substance.canSpawn ? '可生成' : '不生成');
-  return parts.join(' · ');
-}
-
-/**
- * Build the summed formula of two substances, used by the reaction editors.
- *
- * @param {object} left Left substance record.
- * @param {object} right Right substance record.
- * @param {string[]} [elements] Active element set.
- * @returns {string} Formula of the summed substance.
- */
-export function sumFormula(left, right, elements = DEFAULT_ELEMENTS) {
-  return substanceKey(addCounts(left.counts, right.counts), elements);
 }

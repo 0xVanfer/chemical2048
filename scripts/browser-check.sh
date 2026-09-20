@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# ========== 真实浏览器机械测试 ==========
-# 通过 DevTools 协议驱动本机 Chromium 内核浏览器，检查页面渲染、滑动、面板与控制台错误。
-# 截图与报告输出到系统临时目录，不进入仓库。
-# 需要能够启动本机浏览器；受限沙箱中浏览器无法启动时脚本会明确报错。
-# 用法：scripts/browser-check.sh [--port <端口>] [--keep]
+# ========== Real browser mechanical test ==========
+# Drives the local Chromium browser over the DevTools protocol and checks rendering, sliding,
+# the panels and console errors. Screenshots and the report go to the system temporary directory,
+# never into the repository. Needs to be able to start a local browser; when a restricted sandbox
+# prevents that, the script fails with an explicit message.
+# Usage: scripts/browser-check.sh [--port <port>] [--keep]
 
 set -uo pipefail
 

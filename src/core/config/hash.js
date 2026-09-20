@@ -9,7 +9,7 @@
  */
 
 import { CONFIG_FORMAT_VERSION, buildConfigId, hexToDigits, parseConfigId } from './codec.js';
-import { runDecode, runEncode } from './registry.js';
+import { runDecode, runEncode } from './registry/index.js';
 import { validateConfig } from './validate-config.js';
 
 /**

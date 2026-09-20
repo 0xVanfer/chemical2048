@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ========== 停止前端服务 ==========
-# 默认停止 AI 专用端口上的服务，可用参数指定端口配置文件里的键名。
-# 用法：scripts/stop-frontend.sh [FRONTEND_PORT|FRONTEND_PORT_AI]
+# ========== Stop the frontend ==========
+# Stops the service on the AI port by default; an argument names another key in the port config file.
+# Usage: scripts/stop-frontend.sh [FRONTEND_PORT|FRONTEND_PORT_AI]
 
 set -uo pipefail
 

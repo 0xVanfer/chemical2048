@@ -5,6 +5,8 @@
  * failure is caught here instead: every import statement in every source file is parsed, the
  * referenced module is loaded, and each imported name is verified to exist as an export. This
  * catches missing files, renamed exports and default/named mismatches without needing a browser.
+ * It also asserts the other direction: a source file that nothing imports is dead weight, and
+ * nothing else in the toolchain would ever notice it.
  */
 
 import assert from 'node:assert/strict';
@@ -33,14 +35,19 @@ async function listJavaScriptFiles(directory) {
 }
 
 /**
- * Extract every static import of a source file.
+ * Extract every static import and re-export of a source file.
+ *
+ * Re-exports are included because a module that is only reachable through a barrel file is still
+ * part of the graph: its names have to exist, and it is not an orphan.
  *
  * @param {string} source File content.
  * @returns {Array<{specifier: string, names: string[], defaultName: string|null, namespace: boolean}>} Imports.
  */
 function parseImports(source) {
   const imports = [];
-  const pattern = /import\s+([^'"]+?)\s+from\s+['"]([^'"]+)['"]/g;
+  // Anchored at the start of a line so that prose in a comment (a sentence beginning with
+  // "Export ...") is never mistaken for a statement.
+  const pattern = /^[ \t]*(?:import|export)\s+([^'"]+?)\s+from\s+['"]([^'"]+)['"]/gm;
   let match = pattern.exec(source);
   while (match !== null) {
     const clause = match[1].trim();
@@ -84,7 +91,7 @@ test('所有源码文件的 import 都能解析到真实存在的导出', async 
   for (const file of files) {
     const source = await readFile(file, 'utf8');
     for (const statement of parseImports(source)) {
-      // 版本查询串属于地址的一部分，解析文件时要把它去掉，否则会被当成文件名的一部分。
+      // The version query string belongs to the URL, so strip it when resolving the file, otherwise it is treated as part of the file name.
       const specifier = statement.specifier.split('?')[0];
       let target;
       try {
@@ -120,4 +127,35 @@ test('界面层只引用相对路径的模块', async () => {
     }
   }
   assert.deepEqual(problems, [], problems.join('\n'));
+});
+
+test('源码里没有被遗弃的孤儿模块', async () => {
+  const files = await listJavaScriptFiles(join(PROJECT_ROOT, 'src'));
+  const referenced = new Set();
+
+  // The entry module is not imported from inside src at all: the page skeleton loads it directly,
+  // so the references are seeded from index.html before walking the imports.
+  const html = await readFile(join(PROJECT_ROOT, 'index.html'), 'utf8');
+  for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const target = match[1].split('?')[0];
+    if (target.startsWith('.')) referenced.add(resolve(PROJECT_ROOT, target));
+  }
+
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    for (const statement of parseImports(source)) {
+      if (!statement.specifier.startsWith('.')) continue;
+      // The version query string is part of the address, not of the file name.
+      referenced.add(resolve(file, '..', statement.specifier.split('?')[0]));
+    }
+  }
+
+  // A file nobody imports still compiles, still passes its own tests and still ships, so it can sit
+  // there for a long time after the code that used it is gone. This is what catches that.
+  const orphans = files.filter((file) => !referenced.has(file));
+  assert.deepEqual(
+    orphans.map((file) => relative(PROJECT_ROOT, file)),
+    [],
+    'src 下的每个文件都必须被页面骨架或别的模块引用',
+  );
 });

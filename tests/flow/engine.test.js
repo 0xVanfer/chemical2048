@@ -183,7 +183,7 @@ test('棋盘满且反应表关闭时对局继续', () => {
   assert.equal(isFull(game.board), true);
   assert.equal(hasReactionPair(game), false);
   assert.equal(legalMoves(game).length, 0);
-  // 没有方向能改变棋盘，因此不消耗步数；但棋盘本身仍然完全可用。
+  // No direction can change the board, so no step is consumed; but the board itself is still fully usable.
   assert.equal(move(game, 'left').moved, false);
   assert.equal(game.step, 0);
   const freed = game.board.cells.findIndex(Boolean);
@@ -193,26 +193,26 @@ test('棋盘满且反应表关闭时对局继续', () => {
 });
 
 test('两个 x=2 的目标态可以合成 x=4，阶梯逐级向上', () => {
-  // 玩家的原话：「(CH2O)x 之间必须能够合成，现在两个 2 不能合成 4」。
+  // The player's own words: "(CH2O)x members must be able to merge with each other, right now two 2s cannot make a 4".
   const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'ladder');
   setBoard(game, [['C2H4O2', 'C2H4O2', null, null]]);
   assert.equal(move(game, 'left').moved, true);
   const cells = game.board.cells.filter(Boolean).map((tile) => tile.key);
   assert.ok(cells.includes('C4H8O4'), `两个 C2H4O2 必须合成 C4H8O4，实际棋盘 ${cells.join(' ')}`);
 
-  // 一级一级向上：x=4 再和 x=2 相加得到 x=6（C6H12O6，阶梯顶端）。
+  // One level at a time: x=4 plus x=2 gives x=6 (C6H12O6, the top of the ladder).
   setBoard(game, [['C4H8O4', 'C2H4O2', null, null]]);
   assert.equal(move(game, 'left').moved, true);
   const higher = game.board.cells.filter(Boolean).map((tile) => tile.key);
   assert.ok(higher.includes('C6H12O6'), `C4H8O4 + C2H4O2 必须合成 C6H12O6，实际 ${higher.join(' ')}`);
 
-  // 阶梯产物是稳定态，不会自己消失。
+  // Ladder products are stable states and do not disappear on their own.
   const product = game.board.cells.find((tile) => tile?.key === 'C6H12O6');
   assert.equal(product.ticksLeft, null, '阶梯成员必须稳定留在棋盘上');
 });
 
 test('不稳定态倒计时归零只移除方块本身，不改变对局状态', () => {
-  // 每个物质的状态是独立配置项，因此这里直接给出 H2O 的状态（不稳定 1 步）。
+  // The status of each substance is a separate configuration entry, so the status of H2O is given directly here (unstable for 1 step).
   const { game } = gameWith('atom', {
     substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
     countdown: { decayPerStep: 1, newTileImmune: true },
@@ -232,8 +232,8 @@ test('不稳定态倒计时归零只移除方块本身，不改变对局状态',
 });
 
 test('把方块指向不稳定物质时会补上完整倒计时', () => {
-  // 配置改动是就地重映射棋盘，不重开对局；方块从稳定物质改为不稳定物质时必须立刻进入倒计时，
-  // 否则它会既没有剩余步数、也永远不会到期。
+  // A configuration change remaps the board in place instead of restarting the match; when a tile changes from a stable substance to an unstable one it must start counting down immediately,
+  // otherwise it would have neither remaining steps nor ever expire.
   const { game } = gameWith('atom', {
     substances: { H2O: { status: 2, canSpawn: true, canReact: true, canBeProduct: true } },
     spawn: { timing: 'manual' },
@@ -277,7 +277,7 @@ test('撤销恢复棋盘与随机数状态', () => {
   const snapshot = snapshotState(game);
   assert.equal(undo(game), true);
   assert.equal(game.step, snapshot.step - 1);
-  // 继续走相同的方向序列，结果必须与撤销前一致
+  // Keep walking the same direction sequence, the result must match what it was before the undo.
   const direction = movesTaken.at(-1);
   if (legalMoves(game).includes(direction)) {
     move(game, direction);
@@ -331,7 +331,7 @@ test('棋盘满且没有可反应邻对时仍然可以继续操作', () => {
     reaction: { tableEnabled: false },
     initial: { tileCount: 15 },
   }, 'stall');
-  // 填满最后一个空格后，棋盘上不再存在任何合法滑动
+  // Once the last empty cell is filled, no legal slide exists anywhere on the board.
   const free = game.board.cells.findIndex((cell) => cell === null);
   game.board.cells[free] = makeTile(game, game.library.index.get('C'));
   assert.equal(isFull(game.board), true);
@@ -339,7 +339,7 @@ test('棋盘满且没有可反应邻对时仍然可以继续操作', () => {
   assert.equal(legalMoves(game).length, 0);
   assert.equal(move(game, 'left').moved, false, '没有合法走子时不应消耗步数');
   assert.equal(game.step, 0);
-  // 打开反应表后同一块棋盘立刻重新可动，说明对局从未被判定结束。
+  // With the reaction table on, the very same board becomes movable again, which shows the match was never judged finished.
   const revived = gameWith('atom', { initial: { tileCount: 15 } }, 'stall-revived');
   revived.game.board.cells.fill(null);
   for (let index = 0; index < revived.game.board.cells.length; index += 1) {
@@ -396,7 +396,7 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
     const assets = assetsOf(base);
     const familyOnlyAtoms = base.reaction?.familyOnlyAtoms ?? 12;
 
-    // 派生规则表不得产出任何陌生大分子：≥ 阈值原子的产物只能是目标态或已知稳定结构。
+    // The derived rule table must not produce any unfamiliar large molecule: a product with >= threshold atoms can only be a target state or a known stable structure.
     for (const rule of assets.table.rules) {
       const product = assets.library.substances[rule.product];
       if (product.atoms < familyOnlyAtoms) continue;
@@ -414,8 +414,8 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
       }
     }
 
-    // 目标态家族在每一份预设里都必须可达，否则玩家永远无法把合成推进下去。
-    // 允许非单原子生成的预设直接把目标态放进生成池，此时不存在合成链，因此两种来源都接受。
+    // The target family must be reachable in every preset, otherwise the player can never push the synthesis forward.
+    // Presets that do not spawn single atoms may put the target state straight into the spawn pool; there is no synthesis chain in that case, so both sources are accepted.
     const analysis = analyzeConfiguration(base, assets.library, assets.table);
     assert.equal(analysis.family.reachable, true, `${key}：目标态家族必须可达`);
     const poolFormulas = new Set(analysis.pool.entries.map((entry) => entry.formula));
@@ -443,7 +443,7 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
         const summary = gameSummary(game);
         assert.equal(summary.capacity, game.rows * game.cols);
       }
-      // 走到预算用尽或棋盘满都是合法状态：对局本身没有终点。
+      // Running out of budget or filling the board are both legal states: the match itself has no end.
       assert.equal('status' in game, false, `${key}：对局不记录胜负状态`);
       assert.equal('reason' in game, false, `${key}：对局不记录结束原因`);
     }

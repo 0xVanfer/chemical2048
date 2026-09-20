@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# ========== 依赖检查 ==========
-# 本项目刻意不引入任何第三方运行时依赖：核心层、引擎层与界面层都是原生 ES Module，
-# 测试使用 Node.js 内置的测试运行器。这个脚本负责验证这一点，避免有人悄悄加回依赖。
-# 不检查环境、不检查配置、不启动任何服务。
+# ========== Dependency check ==========
+# The project deliberately pulls in no third-party runtime dependency: the core, engine and
+# interface layers are plain ES modules, and the tests use the Node.js built-in test runner.
+# This script verifies that, so a dependency cannot quietly come back.
+# Does not check the environment or configuration, and starts no service.
 
 set -uo pipefail
 
@@ -34,7 +35,7 @@ if [ -d "$ROOT/node_modules" ]; then
   echo "提示：存在 node_modules 目录，本项目并不需要它"
 fi
 
-# 核心层必须保持在浏览器与 Node 中都能运行：不允许引入 Node 专用模块。
+# The core layer must keep running in both a browser and Node: no Node-only module may be imported.
 node_only_usage="$(grep -rlE "from '(node:|fs|path|url|os|child_process)'" "$ROOT/src/core" "$ROOT/src/game" 2>/dev/null || true)"
 if [ -n "$node_only_usage" ]; then
   echo "核心层或引擎层引用了 Node 专用模块："
@@ -44,7 +45,7 @@ else
   echo "核心层与引擎层只使用标准 ECMAScript 能力"
 fi
 
-# 界面层与测试以外的文件不应出现 CommonJS 写法
+# No file under src may use CommonJS syntax
 cjs_usage="$(grep -rlE "require\(|module\.exports" "$ROOT/src" 2>/dev/null || true)"
 if [ -n "$cjs_usage" ]; then
   echo "源码中出现了 CommonJS 写法："
@@ -59,8 +60,9 @@ if [ "$FAIL" -ne 0 ]; then
   exit 1
 fi
 
-# 浏览器机械测试需要一个 Chromium 内核。独立 headless shell 由 scripts/install-headless-browser.sh
-# 安装，缺少它不影响代码与测试，只影响浏览器检查，因此只提示不判定失败。
+# The browser mechanical test needs a Chromium core. The standalone headless shell is installed by
+# scripts/install-headless-browser.sh; without it the code and the tests still work and only the
+# browser check is unavailable, so it is reported as a notice rather than a failure.
 SHELL_BINARY="$(find "$HOME/.workbuddy/tools/chrome-headless-shell" -maxdepth 2 -name 'chrome-headless-shell' -type f 2>/dev/null | head -1)"
 if [ -n "$SHELL_BINARY" ]; then
   echo "独立无头浏览器已安装：$SHELL_BINARY"

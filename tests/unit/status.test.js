@@ -136,9 +136,9 @@ test('已知稳定结构清单本身是自洽的', () => {
       `${entry.formula} 的原子数计算必须自洽`,
     );
     assert.ok(entry.name.length > 0, `${entry.formula} 必须有名称`);
-    // 清单只描述非家族结构：家族由目标态策略单独负责，两处不能同时定义。
+    // The list only describes non-family structures: the family is handled separately by the target state policy, so the two must not define the same thing.
     assert.equal(targetFamilyIndex(counts, DEFAULT_ELEMENTS), 0, `${entry.formula} 不应是目标态家族成员`);
-    // 上限之内的结构才允许稳定，超过上限的只剩目标态。
+    // Only structures within the limit may be stable; beyond the limit only target states remain.
     assert.ok(
       totalAtoms(counts) <= KNOWN_STRUCTURE_LIMIT_ATOMS,
       `${entry.formula} 超出了已知结构上限`,
@@ -176,7 +176,7 @@ test('无结构物质的稳定态请求会被压回不稳定态', () => {
   assert.equal(spill(STATUS.UNSTABLE_5), STATUS.UNSTABLE_5, '不稳定档位可以自由选择');
   assert.equal(spill(STATUS.DISABLED), STATUS.DISABLED, '禁用是允许的');
   assert.equal(spill(STATUS.EXPERIMENTAL), STATUS.EXPERIMENTAL, '实验保留不是稳定态');
-  // 真实结构不受这条规则影响。
+  // Real structures are not affected by this rule.
   assert.equal(spill(STATUS.STABLE, 'H2O'), STATUS.STABLE);
   assert.equal(spill(STATUS.STABLE_UNSTABLE_5, 'CH2O'), STATUS.STABLE_UNSTABLE_5);
 });
@@ -190,7 +190,7 @@ test('无结构物质的默认状态只能取不稳定或禁用', () => {
   assert.ok(keys.includes('disabled'));
   assert.equal(keys.includes('stable'), false);
   assert.equal(keys.includes('conditional3'), false);
-  // 存储的配置里写了稳定态时，解析结果也必须是不稳定态。
+  // When the stored configuration says stable, the resolved result must be unstable as well.
   assert.equal(resolveStatusPolicy({ otherStatus: 'stable' }).otherStatus, STATUS.UNSTABLE_3);
   assert.equal(resolveStatusPolicy({ otherStatus: 'conditional5' }).otherStatus, STATUS.UNSTABLE_3);
   assert.equal(resolveStatusPolicy({ otherStatus: STATUS.STABLE }).otherStatus, STATUS.UNSTABLE_3);

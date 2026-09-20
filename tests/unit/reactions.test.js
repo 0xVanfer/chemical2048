@@ -66,7 +66,7 @@ test('非目标态产物受原子数上限约束，目标态阶梯不受约束',
     if (product.familyX > 0) continue;
     assert.ok(product.atoms <= 4, `${product.key} 不是目标态，不得超过产物原子数上限`);
   }
-  // 阶梯必须完整：两个 x=2 相加得到 x=4，两个 x=2 相加得到 x=4 是本条测试的核心。
+  // The ladder must be complete: two x=2 add up to x=4, and that two x=2 add up to x=4 is the core of this test.
   const fourth = library.byFormula.get('C4H8O4');
   assert.ok(fourth, '物质库必须包含 x=4 的阶梯成员');
   const ladderRules = table.rules.filter((rule) => rule.product === library.index.get('C4H8O4'));
@@ -106,7 +106,7 @@ test('大分子只允许由已知结构拼成', () => {
     assert.ok(isAnchorStructure(a) && isAnchorStructure(b), `${a.key} 或 ${b.key} 不是已知结构，不能拼出 ${product.key}`);
   }
 
-  // C3H6O3 只能由 CH2O + C2H4O2 合成，也就是 (CH2O)1 + (CH2O)2。
+  // C3H6O3 can only be synthesized from CH2O + C2H4O2, that is (CH2O)1 + (CH2O)2.
   const target = library.index.get('C3H6O3');
   const producers = table.rules.filter((rule) => rule.product === target);
   assert.deepEqual(
@@ -127,7 +127,7 @@ test('小分子中间体不受大分子限制', () => {
     '小分子允许由单原子与小中间体拼成',
   );
 
-  // 限制提高到 4 原子以后，连水都不允许由两个锚点之外的东西拼成。
+  // Once the limit is raised to 4 atoms, even water may no longer be assembled from anything other than two anchors.
   const strict = generateRules(library, { mode: 0, maxProductAtoms: 12, familyOnlyAtoms: 4 });
   for (const rule of strict.rules) {
     const product = library.substances[rule.product];

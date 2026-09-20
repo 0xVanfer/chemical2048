@@ -10,7 +10,7 @@ import { buildAssets, exportRuleStates, exportSubstanceStates } from './assets.j
 import { createBaseConfig, createPresetConfig, mergeDeep, PRESET_KEYS } from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
 import { PRESET_INFO, listPresets, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
-import { describeConfig, measureConfig, REGISTRY } from './registry.js';
+import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
 import { validateConfig, validateConfigAssets } from './validate-config.js';
 
 export {
@@ -56,16 +56,6 @@ export function createConfig(presetKey = 'standard') {
  */
 export function assetsOf(config) {
   return buildAssets(config);
-}
-
-/**
- * Validate a configuration, including its assembled assets.
- *
- * @param {object} config Configuration object.
- * @returns {{ errors: string[], warnings: string[], notes: string[], analysis: object|null }} Result.
- */
-export function validateAll(config) {
-  return validateConfigAssets(config);
 }
 
 /**

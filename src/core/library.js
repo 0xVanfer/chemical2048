@@ -16,12 +16,10 @@
 import { MAX_ELEMENT_COUNT, DEFAULT_ELEMENTS } from './elements.js';
 import {
   compareCounts,
-  formatFormula,
-  isTargetFamily,
   targetFamilyIndex,
   totalAtoms,
 } from './formula.js';
-import { makeSubstance, substanceKey } from './substance.js';
+import { makeSubstance } from './substance.js';
 import {
   DEFAULT_STATUS_POLICY,
   defaultStatusFor,
@@ -343,19 +341,6 @@ export function addSubstance(library, counts, options = {}) {
 }
 
 /**
- * Format a library entry for logs and the debug panel.
- *
- * @param {object} library Library object.
- * @param {number} index Substance index.
- * @returns {string} Text such as "CH2O (原子 4 · 状态 稳定)".
- */
-export function libraryEntryText(library, index) {
-  const substance = library.substances[index];
-  if (!substance) return `#${index} 越界`;
-  return `${substance.key} (原子 ${substance.atoms} · 状态 ${substance.status})`;
-}
-
-/**
  * List the formulas of a library in canonical order.
  *
  * @param {object} library Library object.
@@ -365,35 +350,3 @@ export function libraryFormulas(library) {
   return library.substances.map((substance) => substance.key);
 }
 
-/**
- * Render a count vector as text, used by tests and diagnostics.
- *
- * @param {number[]} counts Count vector.
- * @param {string[]} elements Active element set.
- * @returns {string} Formula text.
- */
-export function countsToFormula(counts, elements) {
-  return formatFormula(counts, elements);
-}
-
-/**
- * Resolve the library key of a count vector.
- *
- * @param {number[]} counts Count vector.
- * @param {string[]} elements Active element set.
- * @returns {string} Formula text.
- */
-export function keyOf(counts, elements) {
-  return substanceKey(counts, elements);
-}
-
-/**
- * Check whether a substance belongs to the target family, exposed for the editors.
- *
- * @param {object} substance Substance record.
- * @param {string[]} elements Active element set.
- * @returns {boolean} True when the substance is CxH2xOx.
- */
-export function isTarget(substance, elements) {
-  return isTargetFamily(substance.counts, elements);
-}

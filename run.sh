@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ========== 一键运行 ==========
-# 依次执行：环境检查 -> 依赖检查 -> 配置检查 -> 启动前端服务。
-# 传入 --with-tests 会先跑完整测试；传入 --ai 会使用 AI 专用端口启动。
+# ========== One-command run ==========
+# Runs, in order: environment check -> dependency check -> configuration check -> frontend.
+# Pass --with-tests to run the full test suite first; pass --ai to use the AI port.
 
 set -uo pipefail
 

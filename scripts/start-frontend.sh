@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ========== 启动前端服务（开发者端口） ==========
-# 使用 .env 中的 FRONTEND_PORT 启动静态服务，并在前台运行。
-# 不检查环境、不检查依赖、不检查配置，也不启动其他服务。
+# ========== Start the frontend (developer port) ==========
+# Serves the static files on .env's FRONTEND_PORT, in the foreground.
+# Does not check the environment, dependencies or configuration, and starts nothing else.
 
 set -uo pipefail
 

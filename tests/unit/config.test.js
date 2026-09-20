@@ -26,7 +26,7 @@ import {
   validateConfigAssets,
   verifyAllPresets,
 } from '../../src/core/config/index.js';
-import { REGISTRY } from '../../src/core/config/registry.js';
+import { REGISTRY } from '../../src/core/config/registry/index.js';
 import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
 
@@ -220,7 +220,7 @@ test('UGC 物质与反应参与哈希并可还原', () => {
 
 test('校验器报告目标态家族不可达与规则缺失', () => {
   const config = presetConfig('atom');
-  // 目标态阶梯本身不受元素上限约束，因此只能通过禁用全部目标态物质让家族真正不可达。
+  // The target ladder itself is not bound by the element limits, so the only way to make the family truly unreachable is to disable every target substance.
   const impossible = structuredClone(config);
   impossible.substances.CH2O.status = 0;
   const validation = validateConfigAssets(impossible);
@@ -278,7 +278,7 @@ test('每份内置预设的目标态阶梯都完整可合成', () => {
     for (const substance of family) {
       assert.equal(substance.status, 1, `${preset.key}：阶梯成员 ${substance.key} 必须是稳定态`);
     }
-    // 任意两个阶梯成员相加得到的更高级成员，只要物质库里有，就必须存在对应的合成规则。
+    // Any higher level member obtained by adding two ladder members must have a matching synthesis rule, as long as it exists in the library.
     const selfReaction = config.reaction?.allowSelfReaction !== false;
     for (const left of family) {
       for (const right of family) {

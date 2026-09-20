@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# ========== 已发布站点检查 ==========
-# 校验线上站点是否与当前工作区一致，并逐层核对模块图能否被浏览器正常加载。
-# 需要传入已发布站点的根地址，例如 https://example.app.workbuddy.host/
-# 不检查环境、不检查依赖、不启动任何服务。
-# 用法：scripts/check-published.sh <站点根地址>
+# ========== Published site check ==========
+# Verifies that the live site matches the working tree and that the browser can load the whole
+# module graph. Takes the base URL of the published site, for example
+# https://example.app.workbuddy.host/
+# Does not check the environment or dependencies, and starts no service.
+# Usage: scripts/check-published.sh <site base url>
 
 set -uo pipefail
 

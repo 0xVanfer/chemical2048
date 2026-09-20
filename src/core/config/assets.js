@@ -12,11 +12,10 @@
  * digit stream, and that is only guaranteed while this assembly is deterministic.
  */
 
-import { DEFAULT_ELEMENTS, MAX_ELEMENT_COUNT } from '../elements.js';
+import { DEFAULT_ELEMENTS } from '../elements.js';
 import { formatFormula, tryParseFormula } from '../formula.js';
 import { addSubstance, generateLibrary, refreshSubstance } from '../library.js';
 import { addUgcRules, finalizeRules, generateRules } from '../reactions.js';
-import { STATUS } from '../status.js';
 import { normalizeStatus } from '../status.js';
 
 /** Separator used inside canonical rule keys. */
@@ -212,44 +211,3 @@ export function exportRuleStates(table, library) {
   return output;
 }
 
-/**
- * Create a substance state record with the documented defaults.
- *
- * @param {object} [input] Partial state.
- * @returns {object} Complete state record.
- */
-export function makeSubstanceState(input = {}) {
-  return {
-    status: normalizeStatus(input.status ?? STATUS.STABLE),
-    canSpawn: typeof input.canSpawn === 'boolean' ? input.canSpawn : true,
-    canReact: typeof input.canReact === 'boolean' ? input.canReact : true,
-    canBeProduct: typeof input.canBeProduct === 'boolean' ? input.canBeProduct : true,
-  };
-}
-
-/**
- * Create a rule state record with the documented defaults.
- *
- * @param {object} [input] Partial state.
- * @returns {object} Complete state record.
- */
-export function makeRuleState(input = {}) {
-  return {
-    enabled: input.enabled !== false,
-    priority: Number.isInteger(input.priority) ? Math.min(Math.max(input.priority, 0), 8) : 0,
-    chainOnly: Boolean(input.chainOnly),
-    experimental: Boolean(input.experimental),
-  };
-}
-
-/**
- * Clamp an element atom limit into the encodable range.
- *
- * @param {unknown} value Candidate limit.
- * @param {number} [fallback] Value used when the candidate is not a number.
- * @returns {number} Integer inside 0 to MAX_ELEMENT_COUNT.
- */
-export function clampElementLimit(value, fallback = 4) {
-  const numeric = Number.isFinite(value) ? Math.trunc(value) : fallback;
-  return Math.min(Math.max(numeric, 0), MAX_ELEMENT_COUNT);
-}

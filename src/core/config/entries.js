@@ -5,7 +5,7 @@
  * ternary digits it occupies, how to read its value out of a configuration object, how to
  * fold that value into ternary digits and how to write it back during decoding. The
  * entries created here are purely mechanical; the ordered list of entries lives in
- * registry.js, and that order is what makes a configuration hash reproducible.
+ * registry/entries.js, and that order is what makes a configuration hash reproducible.
  *
  * Digit conventions:
  * - a value with width w occupies exactly w ternary digits, most significant digit first;

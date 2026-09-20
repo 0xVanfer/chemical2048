@@ -43,7 +43,7 @@ test('枚举结果确定且不超出限制', () => {
       assert.ok(counts[index] <= ATOM_LIMITS[DEFAULT_ELEMENTS[index]]);
     }
   }
-  // 复合顺序按原子数递增，同原子数按元素顺序排列
+  // Compounds are ordered by increasing atom count, and within the same count by element order.
   for (let index = 1; index < first.length; index += 1) {
     const previous = totalAtoms(first[index - 1]);
     const current = totalAtoms(first[index]);
@@ -52,7 +52,7 @@ test('枚举结果确定且不超出限制', () => {
 });
 
 test('目标态阶梯不受元素上限与原子数上限约束', () => {
-  // 上限只允许 x=1，但阶梯必须一直枚举到配置的级数，否则两个同级目标态就永远合并不出更高级。
+  // The limits only allow x=1, but the ladder must still be enumerated up to the configured level, otherwise two target states of the same level could never merge into a higher one.
   const ladder = enumerateCounts({
     elements: DEFAULT_ELEMENTS,
     limits: ATOM_LIMITS,
@@ -69,7 +69,7 @@ test('目标态阶梯不受元素上限与原子数上限约束', () => {
   const deepest = family[family.length - 1];
   assert.deepEqual(deepest, [4, 8, 4], 'C4H8O4 正是两个 C2H4O2 相加的结果');
   assert.ok(totalAtoms(deepest) > ATOM_LIMITS.C + ATOM_LIMITS.H + ATOM_LIMITS.O, '阶梯成员超出元素上限是预期行为');
-  // 非目标态物质仍然严格遵守上限。
+  // Non-target substances still obey the limits strictly.
   for (const counts of ladder) {
     if (targetFamilyIndex(counts, DEFAULT_ELEMENTS) > 0) continue;
     assert.ok(totalAtoms(counts) <= 4);

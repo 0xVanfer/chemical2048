@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ========== 环境检查 ==========
-# 只检查运行本项目的环境是否齐备：Node.js 版本、目录结构、必需文件。
-# 不检查依赖、不检查配置、不启动任何服务。
+# ========== Environment check ==========
+# Checks only that the environment this project needs is in place: Node.js version, directory
+# structure, required files. Does not check dependencies or configuration, and starts no service.
 
 set -uo pipefail
 
@@ -45,7 +45,7 @@ else
   FAIL=1
 fi
 
-# ---- 目录与必需文件 ----
+# ---- Directories and required files ----
 for dir in src/core src/game src/ui tests scripts; do
   if [ -d "$ROOT/$dir" ]; then
     echo "目录存在：$dir"
@@ -55,7 +55,7 @@ for dir in src/core src/game src/ui tests scripts; do
   fi
 done
 
-for file in index.html package.json .env.example; do
+for file in index.html 404.html package.json .env.example wrangler.jsonc .assetsignore; do
   if [ -f "$ROOT/$file" ]; then
     echo "文件存在：$file"
   else
@@ -64,11 +64,20 @@ for file in index.html package.json .env.example; do
   fi
 done
 
-# ---- 端口占用提示（仅提示，不算失败）----
-if command -v lsof >/dev/null 2>&1; then
-  for port in "${FRONTEND_PORT:-}" "${FRONTEND_PORT_AI:-}"; do
+# ---- Port occupancy notice (advisory only, never a failure) ----
+# The ports come from .env, not from the shell environment: nothing exports them on the normal
+# run.sh path, so reading "${FRONTEND_PORT:-}" here would make this whole notice unreachable.
+if command -v lsof >/dev/null 2>&1 && [ -f "$ROOT/.env" ]; then
+  # Reads only the keys it needs rather than sourcing the file, so nothing in it is executed.
+  env_value() {
+    local key="$1" line
+    line="$(grep -E "^[[:space:]]*${key}[[:space:]]*=" "$ROOT/.env" 2>/dev/null | tail -n 1 || true)"
+    printf '%s' "${line#*=}"
+  }
+  for key in FRONTEND_PORT FRONTEND_PORT_AI; do
+    port="$(env_value "$key")"
     if [ -n "$port" ] && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-      echo "提示：端口 $port 已被占用，启动前请先释放"
+      echo "提示：端口 ${port}（${key}）已被占用，启动前请先释放"
     fi
   done
 fi

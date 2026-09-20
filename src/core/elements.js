@@ -41,9 +41,6 @@ export const MAX_ELEMENT_COUNT = 26;
 /** Maximum number of elements addressable by the hash (three ternary digits). */
 export const MAX_ELEMENTS = SUPPORTED_ELEMENTS.length;
 
-/** Ternary digits reserved for one element count inside the configuration hash. */
-export const ELEMENT_COUNT_DIGITS = 3;
-
 /**
  * Resolve the hash code of an element symbol.
  *

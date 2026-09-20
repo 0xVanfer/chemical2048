@@ -25,7 +25,11 @@
 | `reactions.js` | 反应表推导（目标态阶梯不受产物上限约束，大分子只由已知结构拼成）、规则匹配与排序、原子守恒校验、UGC 规则追加 |
 | `spawn-pool.js` | 生成池与权重推导，含条件生成规则 |
 | `analysis.js` | 可达性、目标态家族可达性与合成路径、循环检测、死锁检测 |
-| `config/registry.js` | 配置注册表与编解码执行器 |
+| `config/registry/index.js` | 配置注册表入口：编解码执行、描述与测量 |
+| `config/registry/entries.js` | 有序注册表本身，哈希格式的唯一定义，由 groups/ 下按阶段分组的片段拼成 |
+| `config/registry/steps.js` | 注册表步骤构造器，以及位数、状态打包等共用辅助 |
+| `config/registry/collectors.js` | 编码方向上把可读配置转成下标与计数的收集器 |
+| `config/registry/groups/` | 按哈希阶段分组的条目定义 |
 | `config/codec.js` | 三进制位与大整数的互转、校验码、配置 ID 的结构化读写 |
 | `config/assets.js` | 由配置装配物质库与反应表，导出与套用物质状态和规则状态 |
 | `config/defaults.js` | 基础配置与各预设的参数定义 |

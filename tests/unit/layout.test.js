@@ -37,7 +37,7 @@ test('任意视口与棋盘形状下棋盘都不会溢出可用区域', () => {
   for (const viewport of VIEWPORTS) {
     for (const shape of SHAPES) {
       for (const scale of SCALES) {
-        // 棋盘只拿到舞台的一部分高度：顶部信息区与底部工具栏也在这里。
+        // The board only gets part of the stage height: the top info area and the bottom toolbar live here too.
         const width = viewport.width - 24;
         const height = Math.max(80, viewport.height * 0.6);
         const cell = computeCellSize({ ...shape, scale, width, height, gap: CELL_GAP });
@@ -80,7 +80,7 @@ test('尺寸无法测量时返回最小格子而不是非法值', () => {
 });
 
 test('小号缩放不会超过中号与大号', () => {
-  // 面积必须小到不触发上限钳制，否则三种缩放会同时顶到最大格子。
+  // The area must be small enough not to trigger the upper clamp, otherwise all three zooms hit the maximum cell at once.
   const base = { rows: 4, cols: 4, width: 400, height: 400, gap: CELL_GAP };
   const small = computeCellSize({ ...base, scale: 'small' });
   const medium = computeCellSize({ ...base, scale: 'medium' });

@@ -8,7 +8,7 @@
  * as text, re-encoding the configuration to compare the hash, and ending the round.
  */
 
-import { describeConfig, measureConfig } from '../../core/config/registry.js';
+import { describeConfig, measureConfig } from '../../core/config/registry/index.js';
 import { describeSpawnPool } from '../../core/spawn-pool.js';
 import { analyzeConfiguration } from '../../core/analysis.js';
 import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';

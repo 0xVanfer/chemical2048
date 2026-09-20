@@ -12,6 +12,7 @@
 - 任意现代浏览器，用于游戏界面。
 - 浏览器机械测试需要 Chrome for Testing 的独立 headless shell，用 `scripts/install-headless-browser.sh` 安装到 `~/.workbuddy/tools/` 下；不装也能运行游戏与全部 Node 测试，只是跑不了浏览器检查。
 - 源码是原生 ES Module，没有构建步骤，也没有第三方包。
+- 部署到 Cloudflare 时用 `npx` 按 `.env` 拉取 wrangler，因此 wrangler 同样不是项目依赖，没有进 `package.json`。
 
 ## 运行
 
@@ -41,9 +42,24 @@ bash scripts/check-published.sh <站点根地址>  # 校验已发布站点：文
 
 端口来自 `.env`，默认开发者端口 37702，AI 专用端口 37712。
 
+## 部署
+
+项目部署为 Cloudflare 应用（Workers 静态资源形态）：发布目录就是仓库根，不该上传的内容由根目录的 `.assetsignore` 排除。
+
+```
+bash scripts/check-cloudflare.sh   # 部署配置检查（只读、不联网）
+bash scripts/deploy-cloudflare.sh  # 部署到 Cloudflare
+```
+
+wrangler 版本与部署凭据都来自 `.env`；凭据留空时使用 `wrangler login` 已登录的账号。部署形态、配置项与排错入口见 `docs/cloudflare.md`。
+
 ## 目录
 
 ```
+index.html      页面骨架，两个顶层视图的挂载点
+404.html        未命中路径时返回的页面（自包含，不依赖界面模块）
+wrangler.jsonc  Cloudflare 应用配置：应用名、发布目录、HTML 与未命中处理
+.assetsignore   Cloudflare 上传排除清单，语法同 .gitignore
 src/core        元素、元素计数式、物质库、反应表、状态策略、配置注册表与哈希编码
 src/game        棋盘、滑动合并、生成池与倒计时
 src/ui          界面层：棋盘渲染、信息区、设置页与各分区面板、通知栈

@@ -1,9 +1,9 @@
-/* CHO-2048 界面样式。
+/* CHO-2048 interface styles.
  *
- * 移动优先：默认样式面向手机竖屏，宽屏只做增量放宽。两条硬性要求写在这里而不是靠人记住：
- * 1) 棋盘区域永远不被任何浮层遮挡，因此界面里不存在覆盖棋盘的遮罩与模糊效果；
- * 2) 设置是独立页面，与游戏视图互斥显示，不可能叠在棋盘之上。
- * 页面自身不滚动，滚动只发生在设置页与对话框内部，避免手机上的地址栏抖动。
+ * Mobile first: the defaults target phones in portrait, wide screens only add incremental relaxations. Two hard requirements
+ * live here rather than in someone's memory: 1) the board area is never covered by any overlay, so no scrim or blur effect over
+ * the board exists here; 2) settings is a separate page shown exclusively against the game view, never stacked on the board.
+ * The page itself does not scroll; scrolling happens only inside the settings page and dialogs, avoiding address-bar jitter on phones.
  */
 
 :root {
@@ -49,8 +49,8 @@
   box-sizing: border-box;
 }
 
-/* 视图之间靠 hidden 属性互斥。任何后续写下的 display 规则都不允许把它盖掉，
-   否则隐藏的视图会继续参与布局，正是棋盘被浮层挡住那一类问题的根源。 */
+/* Views are mutually exclusive via the hidden attribute; no later display rule may override it,
+   otherwise the hidden view keeps participating in layout — the root of board-covered-by-overlay bugs. */
 [hidden] {
   display: none !important;
 }
@@ -132,7 +132,7 @@ textarea.mono {
   font-family: var(--mono);
 }
 
-/* ---------- 外壳与视图 ---------- */
+/* ---------- Shell and views ---------- */
 
 .app {
   position: fixed;
@@ -155,10 +155,10 @@ textarea.mono {
 }
 
 .view-play {
-  /* 网格而不是单列流式布局：横屏手机可以把棋盘放到左侧、信息与操作放到右侧，
-     这样棋盘能拿到完整的高度，而不是被上下两块界面挤扁。
-     轨道写成 minmax(0, 1fr)：默认的 auto 最小值会被信息区里不换行的长文本顶开，
-     整个网格随之超过容器宽度，棋盘右侧就会被裁掉。 */
+  /* A grid rather than a single-column flow: landscape phones can put the board on the left and the info
+     plus controls on the right, so the board gets the full height instead of being squeezed flat between
+     two stacked blocks of UI. Tracks are written as minmax(0, 1fr): the default auto minimum gets pushed
+     open by long non-wrapping text in the info area, the whole grid then exceeds the container width, and the right side of the board gets clipped off. */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -167,11 +167,11 @@ textarea.mono {
     "stage"
     "toolbar";
   gap: 8px;
-  /* 游戏视图：不让页面滚动，滑动只在棋盘上被解释为方向操作。 */
+  /* Game view: the page never scrolls; swipes are interpreted as direction input only over the board. */
   overflow: hidden;
 }
 
-/* 约束到轨道内：任何一项的固有宽度都不允许把轨道撑开。 */
+/* Constrained to the track: no item's intrinsic width is allowed to stretch the track open. */
 .view-play > * {
   min-width: 0;
 }
@@ -189,13 +189,13 @@ textarea.mono {
 }
 
 .view-settings {
-  /* 设置视图：独立页面，自己滚动，任何情况下都不与棋盘同屏。 */
+  /* Settings view: a separate page that scrolls on its own, never sharing the screen with the board. */
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   gap: 12px;
   padding-bottom: 12px;
-  /* 宽屏上把内容收进一个可读宽度：表格列拉满整行时行距过大会难以对照。 */
+  /* On wide screens the content is pulled back to a readable width: when table columns stretch across the whole row, the excessive line length makes rows hard to compare. */
   align-items: center;
 }
 
@@ -204,7 +204,7 @@ textarea.mono {
   max-width: 1180px;
 }
 
-/* ---------- 顶部信息区 ---------- */
+/* ---------- Top info area ---------- */
 
 .hud {
   flex: 0 0 auto;
@@ -279,7 +279,7 @@ textarea.mono {
 }
 
 .hash-row {
-  /* 配置 ID 每段长度不定，窄屏上允许换行，避免「字符数」标签被挤掉。 */
+  /* Config ID segments vary in length, so wrapping is allowed on narrow screens to keep the "character count" label from being squeezed out. */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -314,7 +314,7 @@ textarea.mono {
   padding: 0 10px;
 }
 
-/* ---------- 棋盘 ---------- */
+/* ---------- Board ---------- */
 
 .stage {
   flex: 1 1 auto;
@@ -328,8 +328,8 @@ textarea.mono {
 }
 
 .board-shell {
-  /* 触摸手势由棋盘独占：浏览器不再把纵向滑动解释成页面滚动，
-     也不允许长按选中文本或触发原生拖拽，否则快速轻扫会被系统接管。 */
+  /* Touch gestures belong to the board alone: the browser no longer reads vertical swipes as page scrolling,
+     and long-press text selection or native dragging is disallowed, otherwise quick flicks get taken over by the system. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -407,7 +407,7 @@ textarea.mono {
   font-size: calc(var(--cell) * 0.15);
 }
 
-/* 方块次行：不稳定态的剩余步数。稳定态该行为空，因此这里只负责排版。 */
+/* Tile second line: steps remaining for unstable states. Stable states leave this line empty, so only the layout is handled here. */
 .tile .meta {
   font-size: calc(var(--cell) * 0.17);
   font-variant-numeric: tabular-nums;
@@ -438,7 +438,7 @@ textarea.mono {
   outline-offset: -4px;
 }
 
-/* 载入与启动失败提示。它参与正常布局，不覆盖棋盘；应用启动成功后会被移除。 */
+/* Loading and startup-failure notice. It takes part in normal layout and does not cover the board; it is removed once the app has started successfully. */
 .boot-note {
   flex: 0 0 auto;
   margin: 0;
@@ -479,7 +479,7 @@ textarea.mono {
   }
 }
 
-/* ---------- 工具栏（仅游戏操作） ---------- */
+/* ---------- Toolbar (game actions only) ---------- */
 
 .toolbar {
   flex: 0 0 auto;
@@ -503,7 +503,7 @@ textarea.mono {
   flex: 1.4 1 0;
 }
 
-/* ---------- 设置页 ---------- */
+/* ---------- Settings page ---------- */
 
 .settings-head {
   flex: 0 0 auto;
@@ -587,9 +587,9 @@ textarea.mono {
   flex: 1 1 auto;
 }
 
-/* ---------- 小课堂 ---------- */
+/* ---------- Mini lessons ---------- */
 
-/* 讲解卡片：方块里双击弹出来的就是它，设置里的小课堂分区也是同一份内容。 */
+/* Lesson card: this is what pops up on double-tap inside a tile, and the mini-lessons section in settings is the same content. */
 .lesson-list {
   display: grid;
   grid-template-columns: 1fr;
@@ -669,19 +669,19 @@ textarea.mono {
 }
 
 .dialog .lesson {
-  /* 弹层里已经有边框与背景，讲解卡片不再叠加一层。 */
+  /* The overlay already has a border and background, so the lesson card does not stack another layer. */
   padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
 }
 
-/* ---------- 通知栈 ---------- */
+/* ---------- Notification stack ---------- */
 
 .toast-stack {
   position: fixed;
   right: max(10px, env(safe-area-inset-right));
-  /* 抬到底部操作栏之上：通知压住「新的一局」这类按钮时，玩家会以为界面坏了。 */
+  /* Lifted above the bottom action bar: when a notification covers buttons like "New game", the player thinks the interface is broken. */
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 56px);
   left: max(10px, env(safe-area-inset-left));
   display: flex;
@@ -702,8 +702,8 @@ textarea.mono {
   box-shadow: var(--shadow);
   overflow: hidden;
   animation: toast-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  /* 通知本身不接受指针事件：它可能悬在棋盘上方，滑动必须照常穿透到棋盘。
-     只有关闭按钮是可点的。 */
+  /* The notification itself takes no pointer events: it may hover above the board, and swipes must
+     still pass through to the board. Only the close button is clickable. */
   pointer-events: none;
 }
 
@@ -794,8 +794,8 @@ textarea.mono {
   }
 }
 
-/* ---------- 确认与输入对话框 ----------
-   只用于删除确认之类必须打断的瞬时决策；设置本身不再使用对话框。 */
+/* ---------- Confirmation and input dialogs ----------
+   Only for momentary decisions that must interrupt, such as delete confirmation; settings no longer uses dialogs. */
 
 .dialog-root:empty {
   display: none;
@@ -879,7 +879,7 @@ textarea.mono {
   flex: 1 1 auto;
 }
 
-/* ---------- 表格与表单 ---------- */
+/* ---------- Tables and forms ---------- */
 
 .table-wrap {
   overflow: auto;
@@ -904,7 +904,7 @@ table.grid td {
   white-space: nowrap;
 }
 
-/* 表头保持一行高并用次级色，数据行才不会和表头混在一起。 */
+/* The header stays one line tall and uses the secondary color, so data rows do not blend into it. */
 table.grid th {
   position: sticky;
   top: 0;
@@ -920,12 +920,12 @@ table.grid tbody tr:last-child td {
   border-bottom: none;
 }
 
-/* 斑马纹：宽屏上列很宽，行与行之间需要一个可跟踪的参照。 */
+/* Zebra striping: columns are very wide on wide screens, so rows need a reference the eye can follow. */
 table.grid tbody tr:nth-child(even) td {
   background: var(--bg-inset);
 }
 
-/* 数值列右对齐并用等宽数字，位数不同的数值才能按位对齐。 */
+/* Numeric columns are right-aligned and use tabular figures, so values with different digit counts line up place by place. */
 table.grid th.num,
 table.grid td.num {
   text-align: right;
@@ -946,9 +946,9 @@ table.grid td .mono {
   font-family: var(--mono);
 }
 
-/* 表格里的控件：字号跟随表格正文，控件不再额外撑高整行。
-   复选框是行高的主要来源：默认的 min-height 让它按触控尺寸渲染，
-   再叠加行盒的基线间隙，一行表格就会高到七十几像素。 */
+/* Controls inside the table: the font size follows the table body text, and controls no longer add extra height to the whole row.
+   The checkbox is the main source of row height: its default min-height renders it at touch size, and with the line box's
+   baseline gap on top, one table row grows to seventy-something pixels. */
 table.grid select,
 table.grid input:not([type="checkbox"]) {
   min-height: 34px;
@@ -964,7 +964,7 @@ table.grid input[type="checkbox"] {
   flex: 0 0 auto;
 }
 
-/* 单元格里的复选框标签排成一行，中间不留基线间隙。 */
+/* Checkbox labels inside a cell are laid out on one line, leaving no baseline gap in between. */
 table.grid td label {
   display: inline-flex;
   align-items: center;
@@ -972,8 +972,8 @@ table.grid td label {
   gap: 6px;
 }
 
-/* 触摸设备上可点击元素仍然要保持 44×44：标签本身撑满触控尺寸，
-   复选框保持小尺寸外观，两者叠在一起，行的总高度不变。 */
+/* On touch devices clickable elements still have to stay 44x44: the label itself fills the touch
+   size, the checkbox keeps its small appearance, and the two stack so the total row height is unchanged. */
 @media (pointer: coarse) {
   table.grid select,
   table.grid input:not([type="checkbox"]) {
@@ -1151,8 +1151,8 @@ textarea.code {
   white-space: nowrap;
 }
 
-/* ---------- 窄屏细节 ----------
-   手机上输入框小于 16px 时 iOS 会自动放大页面，因此这里统一抬到 16px。 */
+/* ---------- Narrow-screen details ----------
+   On phones iOS auto-zooms the page when inputs are smaller than 16px, so everything here is raised to 16px. */
 
 @media (max-width: 600px) {
   input,
@@ -1169,7 +1169,7 @@ textarea.code {
     padding: 10px;
   }
 
-  /* 手机上把字与按钮都放大一档：窄屏按错按钮、看不清方块文字是最直接的抱怨来源。 */
+  /* On phones both text and buttons go up one step: mis-tapping buttons and unreadable tile text on narrow screens are the most direct sources of complaints. */
   .hud-title small {
     font-size: 12px;
   }
@@ -1195,9 +1195,9 @@ textarea.code {
   }
 }
 
-/* ---------- 宽屏增量 ----------
-   只对「屏幕够大且用鼠标」的设备收紧控件尺寸。触摸设备无论多宽都保留 44px 的触控高度，
-   否则平板或横屏手机上的按钮会变得按不准。 */
+/* ---------- Wide-screen increments ----------
+   Control sizes are tightened only for devices that are "large enough and mouse-driven". Touch devices keep the 44px
+   touch height no matter how wide they are, otherwise buttons on tablets or landscape phones become hard to hit. */
 
 @media (min-width: 820px) and (min-height: 601px) and (pointer: fine) {
   :root {
@@ -1275,14 +1275,14 @@ textarea.code {
   }
 }
 
-/* ---------- 横屏手机 ----------
-   高度只有 400 像素上下时，上下排布会把棋盘压到 30 像素一格，基本没法玩。
-   这里改成左右分栏：棋盘拿走全部高度，信息区与操作区收成一列放在右侧。 */
+/* ---------- Landscape phones ----------
+   At around 400 pixels of height, a top-to-bottom layout squeezes the board down to 30 pixels per cell, which is basically unplayable.
+   Here it becomes a two-column split: the board takes the full height, while the info and control areas collapse into one column on the right. */
 
 @media (orientation: landscape) and (max-height: 600px) {
   .view-play {
-    /* 右栏同时受像素上限与比例约束：只有像素上限时，568px 宽的横屏手机留给棋盘的宽度
-       不足以让格子达到 44px。 */
+    /* The right column is bounded by both a pixel cap and a ratio: with only the pixel cap, the width
+       left for the board on a 568px-wide landscape phone is not enough for cells to reach 44px. */
     grid-template-columns: minmax(0, 1fr) minmax(0, min(300px, 42%));
     grid-template-rows: auto 1fr;
     grid-template-areas:

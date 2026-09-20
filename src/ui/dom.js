@@ -66,17 +66,6 @@ export function clear(node) {
 }
 
 /**
- * Select a single element.
- *
- * @param {string} selector CSS selector.
- * @param {ParentNode} [root] Search root.
- * @returns {HTMLElement|null} Matching element.
- */
-export function $(selector, root = document) {
-  return root.querySelector(selector);
-}
-
-/**
  * Abbreviate a configuration ID for display.
  *
  * @param {string} id Configuration ID.
@@ -119,24 +108,6 @@ export async function copyText(text) {
   } catch {
     return false;
   }
-}
-
-/**
- * Create a labelled field wrapper.
- *
- * @param {string} label Field label.
- * @param {HTMLElement} control Control element.
- * @param {string} [hint] Optional hint text.
- * @returns {HTMLElement} Field element.
- */
-export function field(label, control, hint) {
-  return el('div.field', {
-    children: [
-      el('span.label', { text: label }),
-      control,
-      hint ? el('span.hint', { text: hint }) : null,
-    ],
-  });
 }
 
 /**

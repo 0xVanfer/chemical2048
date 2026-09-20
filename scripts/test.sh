@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ========== 测试 ==========
-# 运行全部单元测试与全流程机械测试（Node 内置测试运行器）。
-# 可选参数：unit | flow，只跑其中一类。
-# 不检查环境、不检查依赖、不启动任何服务。
+# ========== Tests ==========
+# Runs every unit test and every end-to-end mechanical test with the Node.js test runner.
+# Optional argument: unit | flow, to run only one of the two groups.
+# Does not check the environment or dependencies, and starts no service.
 
 set -uo pipefail
 

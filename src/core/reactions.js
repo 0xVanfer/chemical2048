@@ -22,7 +22,7 @@
 import { addCounts, totalAtoms } from './formula.js';
 import { isKnownStructure } from './known-structures.js';
 import { STATUS } from './status.js';
-import { isOffRatio, substanceKey, sumFormula } from './substance.js';
+import { isOffRatio, substanceKey } from './substance.js';
 import { REACTION_MODE_TABLE } from './config/options.js';
 
 /** Reaction generation modes. The table index is what the configuration hash stores. */
@@ -104,9 +104,11 @@ export function generateRules(library, config = {}) {
           skipped += 1;
           continue;
         }
-        // 目标态阶梯是游戏的主线：(CH2O)x + (CH2O)y → (CH2O)(x+y)。阶梯产物不受产物原子数上限约束，
-        // 否则两个同级的家族方块永远合并不出更高一级；作为交换，达到阈值后它只能由两个家族成员相加得到。
-        // 阈值以下仍然保留任意一条守恒合成路径，CH2O 才可能由 C + H2O 得到。
+        // The target ladder is the main line of the game: (CH2O)x + (CH2O)y → (CH2O)(x+y). Ladder
+        // products are exempt from the product atom limit, otherwise two tiles of the same family
+        // level could never merge into a higher one; in exchange, once the threshold is reached such
+        // a product can only come from adding two family members. Below the threshold every
+        // conserving route stays available, which is what lets CH2O come from C + H2O.
         if (product.familyX > 0) {
           if (productTotal >= familyOnlyAtoms && !(a.familyX > 0 && b.familyX > 0)) {
             blockedLarge += 1;
@@ -117,7 +119,8 @@ export function generateRules(library, config = {}) {
             skipped += 1;
             continue;
           }
-          // 阈值以上的非家族产物只有已知结构一种来路，且必须由两个锚点结构拼成。
+          // Above the threshold a non-family product has exactly one route: it must be a known
+          // structure assembled from two anchor structures.
           if (productTotal >= familyOnlyAtoms
             && !(isKnownStructure(product.key) && isAnchorStructure(a) && isAnchorStructure(b))) {
             blockedLarge += 1;
@@ -400,28 +403,3 @@ export function addUgcRules(library, table, drafts) {
   return { table: finalizeRules(library, rules, table.stats), added, rejected };
 }
 
-/**
- * Render a rule as readable text.
- *
- * @param {object} rule Reaction rule.
- * @param {object} library Library object.
- * @returns {string} Text such as "C + H2O → CH2O".
- */
-export function ruleToText(rule, library) {
-  const a = library.substances[rule.a]?.key ?? '?';
-  const b = library.substances[rule.b]?.key ?? '?';
-  const product = library.substances[rule.product]?.key ?? '?';
-  return `${a} + ${b} → ${product}`;
-}
-
-/**
- * Render the summed product formula of two substances without touching the table.
- *
- * @param {object} left Left substance record.
- * @param {object} right Right substance record.
- * @param {string[]} elements Active element set.
- * @returns {string} Product formula text.
- */
-export function previewProduct(left, right, elements) {
-  return sumFormula(left, right, elements);
-}

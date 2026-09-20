@@ -1,0 +1,149 @@
+/**
+ * Cloudflare deployment shape tests.
+ *
+ * The project is deployed as a Cloudflare application of the "Workers static assets" shape, and the
+ * asset directory is the project root. That makes the upload exclusion list the only thing between
+ * the working tree and a public URL: one forgotten entry publishes the project documents, the
+ * deployment configuration or the credentials, and the deploy itself reports success either way.
+ *
+ * These tests pin the parts of that arrangement whose failure would be silent — the configuration
+ * stays valid, the project stays out of the Pages layout, the published files are still published,
+ * and every top level entry of the repository is classified as one or the other.
+ */
+
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import {
+  CONFIG_FILE,
+  HTML_HANDLING,
+  IGNORE_FILE,
+  MUST_BE_EXCLUDED,
+  NOT_FOUND_HANDLING,
+  NOT_FOUND_PAGE,
+  PAGES_ONLY_ARTIFACTS,
+  isExcluded,
+  parseJsonc,
+  readIgnorePatterns,
+} from '../../scripts/cloudflare-config.mjs';
+import { PUBLISHED_SOURCES } from '../../scripts/published-content.mjs';
+
+const PROJECT_ROOT = resolve(new URL('../..', import.meta.url).pathname);
+
+/**
+ * Read and parse the Wrangler configuration.
+ *
+ * @returns {Promise<object>} Parsed configuration.
+ */
+async function readConfig() {
+  return parseJsonc(await readFile(join(PROJECT_ROOT, CONFIG_FILE), 'utf8'));
+}
+
+/**
+ * Read the upload exclusion patterns.
+ *
+ * @returns {Promise<string[]>} Patterns.
+ */
+async function readPatterns() {
+  return readIgnorePatterns(await readFile(join(PROJECT_ROOT, IGNORE_FILE), 'utf8'));
+}
+
+test('Wrangler 配置声明了一个静态资源应用', async () => {
+  const config = await readConfig();
+  assert.equal(typeof config.name, 'string', '必须声明应用名称');
+  assert.ok(config.name.length > 0, '应用名称不能为空');
+  assert.match(String(config.compatibility_date), /^\d{4}-\d{2}-\d{2}$/, 'compatibility_date 必须是 YYYY-MM-DD');
+  assert.equal(typeof config.assets, 'object', '必须声明 assets 配置');
+
+  // The publish directory is also the scope of .assetsignore, so the reasoning of the two depends on each other:
+  // changing it here means reworking the exclusion list, so pin it down to keep that from happening silently.
+  assert.equal(config.assets.directory, './', '发布目录必须就是仓库根');
+});
+
+test('Wrangler 配置的取值都在 Wrangler 接受的范围内', async () => {
+  const { assets } = await readConfig();
+  if (assets.html_handling !== undefined) {
+    assert.ok(HTML_HANDLING.includes(assets.html_handling), `html_handling 取值非法：${assets.html_handling}`);
+  }
+  if (assets.not_found_handling !== undefined) {
+    assert.ok(
+      NOT_FOUND_HANDLING.includes(assets.not_found_handling),
+      `not_found_handling 取值非法：${assets.not_found_handling}`,
+    );
+  }
+  if (assets.run_worker_first !== undefined) {
+    const value = assets.run_worker_first;
+    assert.ok(
+      typeof value === 'boolean' || Array.isArray(value),
+      'run_worker_first 只能是布尔值或路由模式数组',
+    );
+  }
+
+  // A 404 page is declared, so the page must really exist in the publish directory, otherwise unmatched requests only get Wrangler's default response.
+  if (assets.not_found_handling === '404-page') {
+    assert.equal(existsSync(join(PROJECT_ROOT, NOT_FOUND_PAGE)), true, `未找到处理指向 ${NOT_FOUND_PAGE}，它必须存在`);
+  }
+});
+
+test('部署形态不是 Pages', async () => {
+  const config = await readConfig();
+  assert.equal('pages_build_output_dir' in config, false, `${CONFIG_FILE} 不得出现 Pages 专属字段`);
+
+  // These are Pages directory conventions: on Workers they raise no error, they just sit in the upload doing nothing.
+  for (const artifact of PAGES_ONLY_ARTIFACTS) {
+    assert.equal(existsSync(join(PROJECT_ROOT, artifact)), false, `仓库根不得存在 Pages 约定的 ${artifact}`);
+  }
+});
+
+test('发布内容存在，且不会被排除清单排除', async () => {
+  const patterns = await readPatterns();
+  for (const source of PUBLISHED_SOURCES) {
+    assert.equal(existsSync(join(PROJECT_ROOT, source)), true, `发布内容不存在：${source}`);
+    assert.equal(isExcluded(source, patterns), false, `发布内容不得被 ${IGNORE_FILE} 排除：${source}`);
+  }
+});
+
+test('排除清单覆盖了全部必须排除的内容', async () => {
+  const patterns = await readPatterns();
+  const missing = MUST_BE_EXCLUDED.filter((entry) => !patterns.includes(entry));
+  assert.deepEqual(missing, [], `以下内容一旦上传就是泄露，必须写进 ${IGNORE_FILE}`);
+});
+
+test('仓库根的每个顶层条目都已经表态', async () => {
+  const patterns = await readPatterns();
+  const unclassified = [];
+  for (const entry of await readdir(PROJECT_ROOT)) {
+    if (PUBLISHED_SOURCES.includes(entry)) continue;
+    if (!isExcluded(entry, patterns)) unclassified.push(entry);
+  }
+  // The publish directory is the repository root, so adding a top level file must also decide whether it is published or excluded.
+  // Without this assertion, forgetting to decide is the same as publishing it silently.
+  assert.deepEqual(
+    unclassified,
+    [],
+    `以下顶层条目既不是发布内容，也没有写进 ${IGNORE_FILE}：${unclassified.join('、')}`,
+  );
+});
+
+test('排除模式的匹配遵循 gitignore 语义', () => {
+  const patterns = ['.env', 'docs', '.wbapp_*.genie', 'node_modules'];
+  assert.equal(isExcluded('.env', patterns), true, '精确模式必须命中');
+  assert.equal(isExcluded('.env.example', patterns), false, '精确模式不得波及同前缀的条目');
+  assert.equal(isExcluded('docs', patterns), true, '目录名必须命中');
+  assert.equal(isExcluded('src', patterns), false, '未列出的条目不得被命中');
+  assert.equal(isExcluded('.wbapp_1234.genie', patterns), true, '通配模式必须命中');
+  assert.equal(isExcluded('.wbapp_1234.genie.bak', patterns), false, '通配模式只匹配一层且必须整段吻合');
+});
+
+test('未找到页面自包含，不依赖界面模块', async () => {
+  const path = join(PROJECT_ROOT, NOT_FOUND_PAGE);
+  const html = await readFile(path, 'utf8');
+  // The most common moment this page appears is exactly when the entry script refuses to load at all because of mixed old and new files,
+  // so it must not reference anything under src/ui and its styling has to be self contained.
+  assert.equal(/<script/i.test(html), false, '未找到页面不得依赖脚本');
+  assert.equal(/(?:href|src)="[^"]*src\/ui\//.test(html), false, '未找到页面不得引用界面样式或脚本');
+  assert.match(html, /href="\/"/, '未找到页面必须提供回到游戏的入口');
+  assert.match(html, /name="viewport"[^>]*width=device-width/, '未找到页面同样要跟随设备宽度');
+});

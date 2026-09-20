@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# ========== 安装独立无头浏览器 ==========
-# 浏览器机械测试需要一个 Chromium 内核。为了不触碰开发者的桌面版 Chrome（它启动时会自行
-# 写入 ~/Library 下的更新组件与 RLZ 记录，macOS 还会把 app 包克隆到用户临时目录做签名校验），
-# 这里安装 Chrome for Testing 的独立 headless shell：无窗口、无更新组件、只读自身目录。
-# 安装位置固定在工具目录下，不在项目内，也不参与版本控制。
-# 重复执行是安全的：已经安装过就直接返回。
-# 用法：scripts/install-headless-browser.sh
+# ========== Install a standalone headless browser ==========
+# The browser mechanical test needs a Chromium core. To avoid touching the developer's desktop
+# Chrome — it writes its own updater components and RLZ records under ~/Library when it starts,
+# and macOS also clones the app bundle into a temporary directory for signature validation —
+# this installs Chrome for Testing's standalone headless shell: no window, no updater component,
+# and it reads only its own directory. The install location is fixed inside the tool directory,
+# outside the project, and stays out of version control.
+# Re-running is safe: an existing install is reused.
+# Usage: scripts/install-headless-browser.sh
 
 set -uo pipefail
 
@@ -17,7 +19,7 @@ CHANNEL_URL="https://googlechromelabs.github.io/chrome-for-testing/last-known-go
 
 echo "== 安装独立无头浏览器 =="
 
-# 已经装好就直接复用，避免每次都重新下载近百兆的包。
+# Reuse an existing install instead of downloading the ~100 MB archive again.
 if find "$SHELL_DIR" -maxdepth 2 -name 'chrome-headless-shell' -type f 2>/dev/null | grep -q .; then
   echo "已安装：$(find "$SHELL_DIR" -maxdepth 2 -name 'chrome-headless-shell' -type f | head -1)"
   exit 0
@@ -62,8 +64,12 @@ URL="$(printf '%s' "$VERSION_JSON" | node -e '
 echo "下载：$URL"
 mkdir -p "$SHELL_DIR" || exit 1
 cd "$SHELL_DIR" || exit 1
-curl -sSL --fail -o shell.zip "$URL" || {
+# Force HTTP/1.1 and retry: the archive is ~95 MB, and over HTTP/2 that host intermittently drops the
+# connection mid-transfer with "Error in the HTTP2 framing layer", which would fail the install.
+# Small ranged requests succeed, so the fault only shows up on the full download.
+curl -sSL --fail --http1.1 --retry 5 --retry-delay 2 --retry-all-errors -o shell.zip "$URL" || {
   echo "下载失败"
+  rm -f shell.zip
   exit 1
 }
 

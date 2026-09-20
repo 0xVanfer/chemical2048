@@ -31,7 +31,7 @@ let bootCount = 0;
 async function bootApp() {
   bootCount += 1;
   environment = installDomShim();
-  // 通过查询串绕开模块缓存，使每个测试都拿到一个全新的应用实例。
+  // Bypass the module cache with a query string so every test gets a brand new application instance.
   uiModule = await import(`../../src/ui/app.js?boot=${bootCount}`);
   return { environment };
 }
@@ -170,7 +170,8 @@ function backToGame() {
 }
 
 test('类名里的多个类名会被拆成独立 token', () => {
-  // 真实浏览器的 classList.add 会拒绝含空格的 token；这里同时验证拆分逻辑与 shim 的严格性。
+  // A real browser's classList.add rejects a token containing a space; this also verifies the
+  // splitting logic together with how strict the shim is.
   const node = el('span', { class: 'formula small', text: 'CH2O' });
   assert.equal(node.className, 'formula small');
   const composed = el('div.tile.flash', { class: ['target', 'glow'] });
@@ -193,7 +194,8 @@ test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', ()
   for (const label of ['撤销', '重开', '新的一局']) {
     buttonByLabel(toolbar, label);
   }
-  // 载入提示在首帧之前被移除，否则界面里会一直挂着一句「正在载入」。
+  // The boot note (#boot-note) is removed before the first frame, otherwise a loading line would
+  // stay in the interface forever.
   assert.equal(environment.byId.get('boot-note').isConnected, false, '启动成功后必须移除载入提示');
   assert.equal(environment.errors.length, 0);
 });
@@ -244,7 +246,8 @@ test('方块次行显示不稳定剩余步数，不再显示原子数量', () =>
 });
 
 test('把单个原子改成不稳定后，方块立刻显示剩余步数并按时衰减', () => {
-  // 单原子是真实结构，默认稳定；把它改成不稳定 3 步后，棋盘上已有的方块必须立刻进入倒计时。
+  // A single atom is a real structure and therefore stable by default; switching it to unstable
+  // for 3 steps must put the tiles already on the board into a countdown immediately.
   openSettings();
   const setStatus = (formula, status) => {
     openSettings();
@@ -257,9 +260,22 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
     select.value = String(status);
     select.dispatch({ type: 'change' });
   };
+  const setReactionTable = (enabled) => {
+    openSettings();
+    const toggle = openSection('反应表').querySelectorAll('input')
+      .find((node) => node.attributes.get('type') === 'checkbox');
+    assert.ok(toggle, '反应表分区应当提供启用开关');
+    toggle.checked = enabled;
+    toggle.dispatch({ type: 'change', target: toggle });
+  };
 
   try {
     for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.UNSTABLE_3);
+    // Merging would replace the opening tiles with their products, and a product is a different
+    // substance with a status of its own, so it cannot be expected to carry the countdown of the
+    // tiles it came from. With the reaction table off the board only slides, which is what makes
+    // "a tile that was already there lost one step" hold every time instead of most of the time.
+    setReactionTable(false);
     openSettingsIndex();
     backToGame();
 
@@ -273,7 +289,8 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
       assert.equal(text, '剩 3 步', `不稳定方块必须显示完整剩余步数，实际「${text}」`);
     }
 
-    // 开局方块的位置是随机的，某个方向可能本来就动不了，因此逐个方向试到步数真的推进为止。
+    // Opening tiles land in random positions, so a given direction may not move anything; every
+    // direction is tried until the move counter really advances.
     let advanced = false;
     for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
       const before = stepCount();
@@ -285,14 +302,18 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
     }
     assert.ok(advanced, '至少有一个方向应当推进步数');
     const afterMove = metas();
-    assert.ok(afterMove.includes('剩 2 步'), '走一步之后已有的不稳定方块必须减少一步');
+    assert.ok(
+      afterMove.includes('剩 2 步'),
+      `走一步之后已有的不稳定方块必须减少一步：开局 ${JSON.stringify(initial)} → 走一步后 ${JSON.stringify(afterMove)}`,
+    );
     for (const text of afterMove) {
       assert.match(text, /^剩 [123] 步$/, `不稳定方块必须始终显示剩余步数，实际「${text}」`);
       assert.equal(/原子/.test(text), false, '不得回退到显示原子数量');
     }
   } finally {
-    // 把状态改回稳定，避免影响后面的用例。
+    // Put the status and the reaction table back so later cases are unaffected.
     for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.STABLE);
+    setReactionTable(true);
     openSettingsIndex();
     backToGame();
   }
@@ -421,7 +442,8 @@ test('方向键滑动推进步数，撤销回退', () => {
 });
 
 test('双击棋盘上的方块打开小课堂讲解', () => {
-  // 先离开再回到对局，把可能残留的轻触与弹层清掉，这条用例因此与执行顺序无关。
+  // Leave the game and come back first, clearing any leftover tap and overlay, which is what makes
+  // this case independent of execution order.
   openSettings();
   backToGame();
   const geometry = boardGeometry();
@@ -438,7 +460,8 @@ test('双击棋盘上的方块打开小课堂讲解', () => {
   const text = dialog.collectText();
   assert.ok(text.length > 40, `讲解应当有实质内容，实际 ${text.length} 字`);
   assert.match(text, /个原子/, '讲解应当给出该物质的原子数');
-  // 单原子没有合成方式，只有可以变成什么；两者至少出现一个。
+  // A single atom has no reaction that produces it, only things it can become; at least one of the
+  // two must appear.
   assert.match(text, /怎么合成|还能变成/, '讲解应当给出反应线索');
 
   buttonByLabel(dialog, '知道了').click();
@@ -474,7 +497,8 @@ test('滑动不会打开讲解，滑动之后的轻触也不会与之配对', ()
   const shell = environment.byId.get('board-shell');
   const before = stepCount();
 
-  // 四个方向里至少有一个能真正推动棋盘，逐次尝试直到步数前进。
+  // At least one of the four directions really moves the board; they are tried until the move
+  // counter advances.
   let advanced = false;
   for (const [dx, dy, id] of [[1, 0, 71], [0, 1, 73], [-1, 0, 75], [0, -1, 77]]) {
     shell.dispatch({ type: 'pointerdown', pointerId: id, clientX: origin.x, clientY: origin.y });
@@ -498,7 +522,8 @@ test('滑动不会打开讲解，滑动之后的轻触也不会与之配对', ()
   }
   assert.ok(advanced, `四个方向都应当至少有一个能推动棋盘，步数停在 ${before}`);
 
-  // 紧接着在同一点再轻触一次：如果滑动没有清掉待配对的轻触，这里会误弹讲解。
+  // Tap the same point once more straight away: if the slide had not cleared the pending tap, a
+  // lesson overlay would wrongly open here.
   shell.dispatch({ type: 'pointerdown', pointerId: 79, clientX: origin.x, clientY: origin.y });
   shell.dispatch({ type: 'pointerup', pointerId: 79, clientX: origin.x, clientY: origin.y });
   assert.equal(openDialogElement(), null, '滑动之后的单次轻触不应触发讲解');
@@ -524,7 +549,7 @@ test('小课堂分区列出当前配置的稳定结构与讲解', () => {
   assert.match(text, /已知稳定结构/, '小课堂应当列出已知稳定结构');
   const cards = section.querySelectorAll('.lesson');
   assert.ok(cards.length >= 8, `小课堂应当给出若干篇讲解，实际 ${cards.length}`);
-  // 讲解必须包含稳定的真实结构，而不是库里的全部组合。
+  // The lesson must cover stable real structures, not every combination in the library.
   assert.ok(text.includes('水'), '小课堂应当讲解水');
   assert.equal(text.includes('HO3'), false, '未命名组合不应出现在小课堂列表里');
 });
@@ -583,7 +608,8 @@ test('UGC 分区可以新增物质并写入哈希', () => {
   const formulaInput = section.querySelectorAll('input')
     .find((node) => String(node.attributes.get('placeholder')).includes('元素计数式'));
   assert.ok(formulaInput, 'UGC 分区应当提供物质输入框');
-  // C5H12O 既不是目标态也不在已知结构清单里，因此只能通过 UGC 声明才能进入物质库。
+  // C5H12O is neither a target family substance nor a known structure, so only a UGC declaration
+  // can bring it into the library.
   formulaInput.value = 'C5H12O';
   formulaInput.dispatch({ type: 'change' });
   buttonByLabel(section, '添加物质').click();
@@ -612,7 +638,7 @@ test('默认配置分区可以切换预设并重建棋盘', () => {
   assert.notEqual(configIdText(), before, '切换预设必须改变配置 ID');
   const title = environment.byId.get('hud').querySelectorAll('.hud-title')[0].collectText();
   assert.match(title, /原子/, '顶部标题应当显示当前预设名称');
-  // 载入预设后应当留在设置页，而不是把玩家丢回棋盘。
+  // Loading a preset must stay on the settings page instead of throwing the player back to the board.
   assertSurface('settings');
 });
 
@@ -652,7 +678,8 @@ test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算�
   for (const drag of drags) {
     const before = stepCount();
     shell.dispatch({ type: 'pointerdown', pointerId: 7, clientX: 200, clientY: 200 });
-    // 轻扫的手势在移动阶段就已经越过阈值，抬指可能来得很晚，滑动不能等到那时才生效。
+    // A swipe already crosses the threshold during the move phase and the finger may lift much
+    // later, so the slide must not wait for that.
     shell.dispatch({ type: 'pointermove', pointerId: 7, clientX: 200 + drag.dx, clientY: 200 + drag.dy });
     if (stepCount() > before) {
       settled = true;
@@ -668,7 +695,8 @@ test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算�
 
 test('对局过程中不出现任何信息提示', () => {
   assertSurface('play');
-  // 先清空设置操作留下的反馈，再连续滑动，确认对局本身不产生任何气泡。
+  // Clear the feedback left by the settings interaction first, then slide repeatedly to confirm the
+  // game itself shows no toast at all.
   for (const toast of [...toasts()]) toast.remove();
   const shell = environment.byId.get('board-shell');
   for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown']) {
@@ -696,7 +724,7 @@ test('本地存档写入了当前配置', () => {
   const parsed = JSON.parse(stored);
   assert.ok(parsed.id.startsWith('CHO-'));
   assert.ok(parsed.config.board.rows >= 3);
-  // 配置里不再存在目标与失败条件字段。
+  // The configuration no longer carries goal or loss fields.
   assert.equal('goal' in parsed.config, false, '配置不得再保存目标字段');
   assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');
 });

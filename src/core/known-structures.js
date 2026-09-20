@@ -37,21 +37,21 @@ export const KNOWN_STRUCTURE_LIMIT_ATOMS = 24;
  * the substance library editor so the reason a tile is stable is visible while playing.
  */
 export const KNOWN_STRUCTURES = Object.freeze([
-  // 不含碳的无机分子
+  // Inorganic species without carbon
   { formula: 'H2', name: '氢气' },
   { formula: 'O2', name: '氧气' },
   { formula: 'O3', name: '臭氧' },
   { formula: 'H2O', name: '水' },
   { formula: 'H2O2', name: '过氧化氢' },
 
-  // 一元碳
+  // C1 species
   { formula: 'CO', name: '一氧化碳' },
   { formula: 'CO2', name: '二氧化碳' },
   { formula: 'CH4', name: '甲烷' },
   { formula: 'CH2O2', name: '甲酸' },
   { formula: 'CH4O', name: '甲醇' },
 
-  // 二元碳
+  // C2 species
   { formula: 'C2H2', name: '乙炔' },
   { formula: 'C2H4', name: '乙烯' },
   { formula: 'C2H6', name: '乙烷' },
@@ -61,7 +61,7 @@ export const KNOWN_STRUCTURES = Object.freeze([
   { formula: 'C2H4O3', name: '乙醇酸' },
   { formula: 'C2H2O4', name: '草酸' },
 
-  // 三元碳
+  // C3 species
   { formula: 'C3H4', name: '丙炔' },
   { formula: 'C3H6', name: '丙烯' },
   { formula: 'C3H8', name: '丙烷' },
@@ -75,7 +75,7 @@ export const KNOWN_STRUCTURES = Object.freeze([
   { formula: 'C3H4O3', name: '丙酮酸' },
   { formula: 'C3H4O4', name: '丙二酸' },
 
-  // 四元碳
+  // C4 species
   { formula: 'C4H2', name: '丁二炔' },
   { formula: 'C4H4', name: '乙烯基乙炔' },
   { formula: 'C4H6', name: '丁二烯' },
@@ -90,14 +90,14 @@ export const KNOWN_STRUCTURES = Object.freeze([
   { formula: 'C4H4O4', name: '马来酸' },
   { formula: 'C4H6O4', name: '琥珀酸' },
 
-  // 五元碳
+  // C5 species
   { formula: 'C5H4O2', name: '糠醛' },
   { formula: 'C5H8', name: '异戊二烯' },
   { formula: 'C5H10', name: '环戊烷' },
   { formula: 'C5H10O', name: '戊醛' },
   { formula: 'C5H12', name: '戊烷' },
 
-  // 六元碳
+  // C6 species
   { formula: 'C6H6', name: '苯' },
   { formula: 'C6H6O', name: '苯酚' },
   { formula: 'C6H6O2', name: '邻苯二酚' },

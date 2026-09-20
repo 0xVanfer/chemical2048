@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ========== 启动前端服务（AI 专用端口） ==========
-# 与开发者端口使用同一份静态服务实现，但端口取自 .env 的 FRONTEND_PORT_AI，
-# 满足“AI 任务不得占用开发者端口”的约束。
-# 不检查环境、不检查依赖、不检查配置，也不启动其他服务。
+# ========== Start the frontend (AI port) ==========
+# Uses the same static server implementation as the developer port, but takes the port from
+# .env's FRONTEND_PORT_AI so that an AI task never occupies a developer port.
+# Does not check the environment, dependencies or configuration, and starts nothing else.
 
 set -uo pipefail
 

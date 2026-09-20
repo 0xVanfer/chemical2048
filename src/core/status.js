@@ -16,10 +16,7 @@
  *   substance never spawns on its own but may exist as a reaction product.
  */
 
-/** Status value range size (two ternary digits). */
-export const STATUS_DIGITS = 2;
-
-/** Status value range size. */
+/** Number of statuses, filling the value range reserved for a status. */
 export const STATUS_COUNT = 9;
 
 /** Canonical status codes. The numeric order is part of the hash format. */
@@ -95,9 +92,6 @@ export const STATUS_TABLE = Object.freeze([
 
 /** Human readable labels used by editors and the debug panel. */
 export const STATUS_LABELS = Object.freeze(STATUS_TABLE.map((entry) => entry.label));
-
-/** Machine readable keys, aligned with the status code order. */
-export const STATUS_KEYS = Object.freeze(STATUS_TABLE.map((entry) => entry.key));
 
 /**
  * Normalise any incoming value into a valid status code.
