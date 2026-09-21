@@ -1,50 +1,33 @@
 /**
  * Configuration asset assembly.
  *
- * A configuration describes a substance library and a reaction table through parameters,
- * plus the effective state of each substance and each rule. Both the hash encoder and the
- * running game need exactly the same assembly, so it lives here once: the library is
- * enumerated from parameters, user generated substances are appended, stored substance
- * states are applied, the reaction table is derived, stored rule states are applied and
- * user generated reactions are appended.
+ * A configuration describes a substance library through parameters, plus the effective state of
+ * each substance. Both the hash encoder and the running game need exactly the same assembly, so it
+ * lives here once: the library is enumerated from parameters, user generated substances are
+ * appended, and the stored substance states are applied.
  *
- * Reproduction matters: encoding a configuration and decoding it back must yield the same
- * digit stream, and that is only guaranteed while this assembly is deterministic.
+ * A reaction table used to be assembled here as well. It is gone because it was derived twice from
+ * its own set of parameters, which meant whether a chemically valid combination was possible
+ * depended on a second list staying in agreement with the library. The product of a combination is
+ * computed from its reactants instead, so the library is the only thing left to assemble; see
+ * `core/combining.js`.
+ *
+ * Reproduction matters: encoding a configuration and decoding it back must yield the same digit
+ * stream, and that is only guaranteed while this assembly is deterministic.
  */
 
 import { DEFAULT_ELEMENTS } from '../elements.js';
 import { formatFormula, tryParseFormula } from '../formula.js';
 import { addSubstance, generateLibrary, refreshSubstance } from '../library.js';
-import { addUgcRules, finalizeRules, generateRules } from '../reactions.js';
 import { normalizeStatus } from '../status.js';
 
-/** Separator used inside canonical rule keys. */
-const RULE_ARROW = ' = ';
-
 /**
- * Build the canonical key of a reaction rule from formula texts.
- *
- * The two reactant formulas are sorted so that the key does not depend on which reactant
- * was written first.
- *
- * @param {string} a First reactant formula.
- * @param {string} b Second reactant formula.
- * @param {string} product Product formula.
- * @returns {string} Canonical rule key, for example "H2 + CH2O = CH4O".
- */
-export function ruleKey(a, b, product) {
-  const pair = [a, b].sort();
-  return `${pair[0]} + ${pair[1]}${RULE_ARROW}${product}`;
-}
-
-/**
- * Assemble library and reaction table for a configuration.
+ * Assemble the library for a configuration.
  *
  * @param {object} config Configuration object.
  * @returns {{
  *   elements: string[],
  *   library: object,
- *   table: object,
  *   issues: string[]
  * }} Assembled assets.
  */
@@ -76,39 +59,7 @@ export function buildAssets(config) {
 
   applySubstanceStates(library, config.substances);
 
-  let table = generateRules(library, config.reaction);
-  table = applyRuleStates(table, config.reactionRules);
-
-  const ugcDrafts = (config.ugc?.reactions ?? [])
-    .map((draft) => {
-      const a = tryParseFormula(draft.a ?? '', elements);
-      const b = tryParseFormula(draft.b ?? '', elements);
-      if (!a.ok || !b.ok) {
-        issues.push(`UGC 反应 ${String(draft.a)} + ${String(draft.b)} 不是合法的元素计数式`);
-        return null;
-      }
-      return {
-        aCounts: a.counts,
-        bCounts: b.counts,
-        productCounts: a.counts.map((value, index) => value + (b.counts[index] ?? 0)),
-        enabled: draft.enabled !== false,
-        priority: Number.isInteger(draft.priority) ? draft.priority : 0,
-        chainOnly: Boolean(draft.chainOnly),
-        experimental: Boolean(draft.experimental),
-      };
-    })
-    .filter(Boolean);
-
-  if (ugcDrafts.length > 0) {
-    const result = addUgcRules(library, table, ugcDrafts);
-    table = result.table;
-    for (const rejection of result.rejected) {
-      issues.push(`UGC 反应被拒绝：${rejection.errors.join('；')}`);
-    }
-    table = applyRuleStates(table, config.reactionRules, library);
-  }
-
-  return { elements, library, table, issues };
+  return { elements, library, issues };
 }
 
 /**
@@ -136,43 +87,6 @@ export function applySubstanceStates(library, states) {
 }
 
 /**
- * Apply stored rule states onto a reaction table.
- *
- * @param {object} table Reaction table.
- * @param {Record<string, object>} [states] Stored rule states keyed by rule key.
- * @returns {object} Rebuilt reaction table.
- */
-export function applyRuleStates(table, states) {
-  const library = table.library ?? null;
-  for (const rule of table.rules) {
-    if (!states) break;
-    const key = ruleKeyOf(rule, library);
-    const stored = states[key];
-    if (!stored) continue;
-    rule.enabled = stored.enabled !== false;
-    rule.priority = Number.isInteger(stored.priority) ? stored.priority : rule.priority;
-    rule.chainOnly = Boolean(stored.chainOnly);
-    rule.experimental = Boolean(stored.experimental);
-  }
-  return finalizeRules(library, table.rules, table.stats);
-}
-
-/**
- * Canonical key of a rule, requiring the owning library for formula lookup.
- *
- * @param {object} rule Reaction rule.
- * @param {object|null} library Library object.
- * @returns {string} Rule key.
- */
-export function ruleKeyOf(rule, library) {
-  if (!library) return `#${rule.index}`;
-  const a = library.substances[rule.a]?.key ?? '?';
-  const b = library.substances[rule.b]?.key ?? '?';
-  const product = library.substances[rule.product]?.key ?? '?';
-  return ruleKey(a, b, product);
-}
-
-/**
  * Export the effective state of every substance as the stored configuration section.
  *
  * @param {object} library Library object.
@@ -190,24 +104,3 @@ export function exportSubstanceStates(library) {
   }
   return output;
 }
-
-/**
- * Export the effective state of every rule as the stored configuration section.
- *
- * @param {object} table Reaction table.
- * @param {object} library Library object.
- * @returns {Record<string, object>} Rule state map keyed by canonical rule key.
- */
-export function exportRuleStates(table, library) {
-  const output = {};
-  for (const rule of table.rules) {
-    output[ruleKeyOf(rule, library)] = {
-      enabled: rule.enabled,
-      priority: rule.priority,
-      chainOnly: rule.chainOnly,
-      experimental: rule.experimental,
-    };
-  }
-  return output;
-}
-

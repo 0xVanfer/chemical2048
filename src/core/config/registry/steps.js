@@ -23,9 +23,6 @@ import { customEntry, digitsFor, fromTernary, toTernary } from '../entries.js';
 /** Digits used by one substance state record: status, spawn, reactant, product. */
 export const SUBSTANCE_STATE_DIGITS = 5;
 
-/** Digits used by one rule state record: three flags packed together plus the priority. */
-export const RULE_STATE_DIGITS = 4;
-
 /** Digits used for one element atom count, aligned with MAX_ELEMENT_COUNT. */
 export const ELEMENT_DIGIT_COUNT = 3;
 
@@ -135,30 +132,6 @@ export function substanceIndexDigits(context) {
 }
 
 /**
- * Pack the three rule flags into a single value stored in two ternary digits.
- *
- * @param {object} state Rule state.
- * @returns {number} Value inside 0 to 7.
- */
-export function packRuleFlags(state) {
-  return (state.enabled === false ? 0 : 1) + (state.experimental ? 2 : 0) + (state.chainOnly ? 4 : 0);
-}
-
-/**
- * Unpack the three rule flags.
- *
- * @param {number} value Packed value.
- * @returns {{ enabled: boolean, experimental: boolean, chainOnly: boolean }} Flags.
- */
-export function unpackRuleFlags(value) {
-  return {
-    enabled: (value & 1) === 1,
-    experimental: (value & 2) === 2,
-    chainOnly: (value & 4) === 4,
-  };
-}
-
-/**
  * Read one substance state record from the configuration.
  *
  * The stored status is clamped by the structure rule before it is encoded, so a stored value that
@@ -182,21 +155,5 @@ export function effectiveSubstanceState(substance, stored, policy, elements) {
     canSpawn: typeof stored?.canSpawn === 'boolean' ? stored.canSpawn : substance.canSpawn,
     canReact: typeof stored?.canReact === 'boolean' ? stored.canReact : substance.canReact,
     canBeProduct: typeof stored?.canBeProduct === 'boolean' ? stored.canBeProduct : substance.canBeProduct,
-  };
-}
-
-/**
- * Read one rule state record from the configuration.
- *
- * @param {object} rule Reaction rule.
- * @param {object} [stored] Stored state.
- * @returns {object} Effective state.
- */
-export function effectiveRuleState(rule, stored) {
-  return {
-    enabled: typeof stored?.enabled === 'boolean' ? stored.enabled : rule.enabled,
-    priority: Number.isInteger(stored?.priority) ? stored.priority : rule.priority,
-    chainOnly: typeof stored?.chainOnly === 'boolean' ? stored.chainOnly : rule.chainOnly,
-    experimental: typeof stored?.experimental === 'boolean' ? stored.experimental : rule.experimental,
   };
 }

@@ -14,7 +14,7 @@ import { summarizeConfig } from '../../core/config/index.js';
 import { actionButton, summaryBlock } from './shared.js';
 import { confirmDialog, promptDialog } from '../dialog.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-6';
+import { notify, notifyError } from '../notifications.js?v=20260921-1';
 import { listSaved, removeSaved, saveNamed } from '../storage.js';
 
 /**
@@ -32,12 +32,12 @@ export function createPresetPanel(app, context) {
     { label: '当前棋盘', value: summary.board },
     { label: '元素', value: summary.elements },
     { label: '物质', value: `${summary.substanceTotal} 种` },
-    { label: '启用规则', value: `${summary.ruleEnabled} / ${summary.ruleTotal}` },
-    { label: '目标', value: summary.target },
+    { label: '生成方式', value: summary.spawnMode },
+    { label: '倒计时', value: summary.countdown },
   ]));
 
   body.push(el('p.hint', {
-    text: '内置默认配置只提供名称与哈希，物质库和反应表都由参数枚举生成。选择任意预设会立即替换当前配置并重开一局。',
+    text: '内置默认配置只提供名称与哈希，物质库由参数枚举生成。选择任意预设会立即替换当前配置并重开一局。',
   }));
 
   const presetGrid = el('div.preset-grid');

@@ -956,6 +956,16 @@ table.grid input:not([type="checkbox"]) {
   font-size: 13px;
 }
 
+/* A select inside the table must keep showing the value it holds. The table is as wide as its
+   container and its columns shrink to their minimum content width, and the minimum content width of
+   a select is its arrow: without this the status column collapses to about one character and the
+   current status becomes invisible until the control is opened. Two extra characters of room are
+   what keeps the longest status label readable, and the wrapper scrolls if that does not fit. */
+table.grid select {
+  width: 100%;
+  min-width: 104px;
+}
+
 table.grid input[type="checkbox"] {
   width: 18px;
   height: 18px;

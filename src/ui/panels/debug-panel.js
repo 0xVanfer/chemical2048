@@ -13,7 +13,7 @@ import { describeSpawnPool } from '../../core/spawn-pool.js';
 import { analyzeConfiguration } from '../../core/analysis.js';
 import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-6';
+import { notify, notifyError } from '../notifications.js?v=20260921-1';
 
 /**
  * Build the debug section.
@@ -35,7 +35,7 @@ export function createDebugPanel(app, context) {
     const config = app.config;
     const rows = describeConfig(config);
     const measure = measureConfig(config);
-    const analysis = analyzeConfiguration(config, app.assets.library, app.assets.table);
+    const analysis = analyzeConfiguration(config, app.assets.library);
     const pool = analysis.pool;
 
     const hashBlock = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '8px' } });
@@ -158,10 +158,8 @@ export function createDebugPanel(app, context) {
           el('span.label', { text: '运行状态' }),
           summaryBlock([
             { label: '步数', value: String(app.game.step) },
-            { label: '棋盘占用', value: `${app.game.board.cells.filter(Boolean).length} / ${app.game.rows * app.game.cols}` },
-            { label: '最高目标态 x', value: String(app.game.stats.maxX) },
             { label: '最高产物', value: app.game.stats.maxProduct || '—' },
-            { label: '反应次数', value: String(app.game.stats.reactions) },
+            { label: '合成次数', value: String(app.game.stats.combinations) },
             { label: '生成次数', value: String(app.game.stats.spawns) },
           ]),
           analysisBlock(analysis),

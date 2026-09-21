@@ -3,26 +3,27 @@
  *
  * One move is a fixed sequence of phases, and the configuration decides most of it:
  *
- * 1. sliding and reactions: every line is packed towards the sliding edge and reactions are
+ * 1. sliding and combining: every line is packed towards the sliding edge and combinations are
  *    resolved, producing the new board;
  * 2. a move that changes nothing is rejected and no step is consumed;
  * 3. the step counter advances, then the countdown of every unstable tile that already
  *    existed before this step decreases by the configured amount, while tiles born during
  *    the current step stay immune when the configuration asks for it;
- * 4. a tile whose countdown reached zero is removed: a substance with no real structure cannot
- *    stay on the board;
+ * 4. a tile whose countdown reached zero disappears from the board;
  * 5. a new substance is generated according to the configured timing.
  *
- * A round has no end: there is no victory target to reach and no defeat to suffer. A board
- * that cannot move, a full board and a tile whose countdown ran out all leave the round
- * running, so the engine never stores an outcome and never refuses a move.
+ * A round has no end: there is no victory target to reach and no defeat to suffer. A board that
+ * cannot move, a full board and a countdown running out all leave the round running, so the engine
+ * never stores an outcome and never refuses a move. A countdown that reaches zero means one tile
+ * disappears and nothing else.
  */
 
 import { analyzeConfiguration } from '../core/analysis.js';
 import { buildAssets } from '../core/config/assets.js';
-import { selectRule } from '../core/reactions.js';
+import { combineOutcome } from '../core/combining.js';
+import { isTargetFamily, tryParseFormula } from '../core/formula.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
-import { STATUS, isConditionalStatus, statusTicks } from '../core/status.js';
+import { isConditionalStatus, statusTicks } from '../core/status.js';
 import { createSpawner } from './bag.js';
 import {
   boardToText,
@@ -34,7 +35,7 @@ import {
   occupiedCount,
   setCell,
 } from './board.js';
-import { annotateLine, compact, resolveLine, stripAnnotation } from './merge.js';
+import { resolveLine } from './merge.js';
 
 /** Board ratio below which the board counts as sparse for conditional spawn rules. */
 const SPARSE_RATIO = 0.5;
@@ -61,7 +62,6 @@ export function createGame(input) {
     config,
     elements: assets.elements,
     library: assets.library,
-    table: assets.table,
     pool: spawner.pool,
     spawner,
     seed,
@@ -75,9 +75,8 @@ export function createGame(input) {
     nextTileId: 1,
     stats: {
       moves: 0,
-      reactions: 0,
+      combinations: 0,
       spawns: 0,
-      maxX: 0,
       maxAtoms: 0,
       maxProduct: '',
       distinctProduced: 0,
@@ -86,7 +85,7 @@ export function createGame(input) {
     analysis: null,
   };
 
-  game.analysis = analyzeConfiguration(config, game.library, game.table);
+  game.analysis = analyzeConfiguration(config, game.library);
   placeInitialTiles(game);
 
   return game;
@@ -209,39 +208,34 @@ export function move(game, direction) {
   const before = snapshotState(game);
   const beforeSignature = boardSignature(game.board);
   const merges = [];
-  const reactionsEnabled = game.config.reaction?.tableEnabled !== false;
   const context = {
-    config: game.config,
     library: game.library,
-    table: game.table,
-    reactionsEnabled,
     makeTile: (substanceIndex, extras) => makeTile(game, substanceIndex, extras),
   };
 
   for (const line of lineCoords(game.board, direction)) {
-    const tiles = line.map(({ row, col }) => getCell(game.board, row, col));
-    annotateLine(tiles);
-    const result = resolveLine(compact(tiles), context);
+    const tiles = line.map(({ row, col }) => getCell(game.board, row, col)).filter(Boolean);
+    const result = resolveLine(tiles, context);
     line.forEach(({ row, col }, position) => {
-      setCell(game.board, row, col, stripAnnotation(result.tiles[position] ?? null));
+      setCell(game.board, row, col, result.tiles[position] ?? null);
     });
     merges.push(...result.merges);
   }
 
   const afterSignature = boardSignature(game.board);
   if (beforeSignature === afterSignature) {
-    recordReactionStats(game, merges);
-    return { moved: false, reason: '该方向没有发生位移或反应', merges, events: [], step: game.step };
+    recordCombinationStats(game, merges);
+    return { moved: false, reason: '该方向没有发生位移或合成', merges, events: [], step: game.step };
   }
 
   pushHistory(game, before);
   game.step += 1;
-  recordReactionStats(game, merges);
+  recordCombinationStats(game, merges);
 
   const events = [];
   for (const merge of merges) {
-    game.events.push({ type: 'react', ...merge, step: game.step });
-    events.push({ type: 'react', ...merge, step: game.step });
+    game.events.push({ type: 'combine', ...merge, step: game.step });
+    events.push({ type: 'combine', ...merge, step: game.step });
   }
 
   const timing = game.config.spawn?.timing ?? 'afterMove';
@@ -263,19 +257,18 @@ export function move(game, direction) {
 }
 
 /**
- * Update the reaction statistics and the best product bookkeeping.
+ * Update the combination statistics and the best product bookkeeping.
  *
  * @param {object} game Game state.
- * @param {object[]} merges Reaction log of the move.
+ * @param {object[]} merges Combination log of the move.
  * @returns {void}
  */
-function recordReactionStats(game, merges) {
+function recordCombinationStats(game, merges) {
   for (const merge of merges) {
-    game.stats.reactions += 1;
+    game.stats.combinations += merge.cells - 1;
     const substance = game.library.byFormula.get(merge.product);
     if (!substance) continue;
     game.produced.add(substance.key);
-    if (substance.familyX > game.stats.maxX) game.stats.maxX = substance.familyX;
     if (substance.atoms > game.stats.maxAtoms) {
       game.stats.maxAtoms = substance.atoms;
       game.stats.maxProduct = substance.key;
@@ -287,10 +280,11 @@ function recordReactionStats(game, merges) {
 /**
  * Decrease the countdown of every unstable tile and remove the tiles that ran out.
  *
- * A tile only carries a countdown when its substance has no real structure, so expiry means the
- * tile was never able to stay on the board: it is removed and the move that triggered it counts
- * like any other move. The round itself never ends, and the tile is never kept around in a stable
- * form, which is what keeps a composition chemistry does not have from living on the board.
+ * A tile only carries a countdown when its substance has no real structure, so the countdown
+ * running out means the tile was never able to stay on the board: it disappears, and the move
+ * that triggered it counts like any other move. The round itself never ends, and the tile is
+ * never kept around in a stable form, which is what keeps a composition chemistry does not have
+ * from living on the board.
  *
  * @param {object} game Game state.
  * @param {object[]} events Event accumulator.
@@ -307,36 +301,31 @@ function tickCountdown(game, events) {
     tile.ticksLeft -= decay;
     if (tile.ticksLeft > 0) continue;
     setCell(game.board, row, col, null);
-    events.push({ type: 'expired', formula: tile.key, row, col, action: 'remove' });
+    events.push({ type: 'expired', formula: tile.key, row, col, action: 'disappear' });
   }
 }
 
 /**
- * Check whether the board contains any adjacent pair that can react.
+ * Check whether the board contains any adjacent pair that can combine.
+ *
+ * The question is asked without performing the combination, so a pair that would bring a deeper
+ * ladder member into being counts as a pair that can combine.
  *
  * @param {object} game Game state.
- * @returns {boolean} True when at least one adjacent pair can react.
+ * @returns {boolean} True when at least one adjacent pair can combine.
  */
 export function hasReactionPair(game) {
-  if (game.config.reaction?.tableEnabled === false) return false;
   for (let row = 0; row < game.rows; row += 1) {
     for (let col = 0; col < game.cols; col += 1) {
       const tile = getCell(game.board, row, col);
       if (!tile) continue;
-      const neighbours = [];
       if (col + 1 < game.cols) {
         const right = getCell(game.board, row, col + 1);
-        if (right) neighbours.push(right);
+        if (right && combineOutcome(game.library, tile.substance, right.substance) !== null) return true;
       }
       if (row + 1 < game.rows) {
         const down = getCell(game.board, row + 1, col);
-        if (down) neighbours.push(down);
-      }
-      for (const other of neighbours) {
-        const rule = selectRule(game.table, tile.substance, other.substance);
-        if (!rule) continue;
-        const product = game.library.substances[rule.product];
-        if (product && product.status !== STATUS.DISABLED && product.canBeProduct !== false) return true;
+        if (down && combineOutcome(game.library, tile.substance, down.substance) !== null) return true;
       }
     }
   }
@@ -362,13 +351,9 @@ export function legalMoves(game) {
  * @returns {boolean} True when the direction is legal.
  */
 export function wouldMove(game, direction) {
-  const reactionsEnabled = game.config.reaction?.tableEnabled !== false;
   const context = {
-    config: game.config,
     library: game.library,
-    table: game.table,
-    reactionsEnabled,
-    makeTile: () => ({ id: -1, substance: 0, key: '', ticksLeft: null }),
+    makeTile: (substanceIndex) => ({ id: -1, substance: substanceIndex, key: '', ticksLeft: null }),
   };
   for (const line of lineCoords(game.board, direction)) {
     const tiles = line.map(({ row, col }) => getCell(game.board, row, col));
@@ -380,22 +365,10 @@ export function wouldMove(game, direction) {
       }
       if (sawEmpty) return true;
     }
-    annotateLine(tiles);
-    const result = resolveLine(compact(tiles.slice()), context);
-    stripResult(result);
+    const result = resolveLine(tiles.filter(Boolean), context);
     if (result.merges.length > 0) return true;
   }
   return false;
-}
-
-/**
- * Remove animation metadata from a preview result.
- *
- * @param {object} result Result of resolveLine.
- * @returns {void}
- */
-function stripResult(result) {
-  for (const tile of result.tiles) stripAnnotation(tile);
 }
 
 /**
@@ -431,6 +404,48 @@ export function retargetTile(game, tile, substanceIndex) {
 }
 
 /**
+ * Point every tile at the substance record that carries its composition.
+ *
+ * A tile stores the index of its substance, and an index only means something inside the exact
+ * library it was created in. Two moments produce a library that does not match the board: a
+ * configuration edit reassembles the library, and a reload rebuilds it from the stored
+ * configuration. A ladder member deeper than the enumerated range is in neither, so its tile would
+ * point at nothing.
+ *
+ * Those tiles are looked up by their element-count formula again, and a composition that is a
+ * ladder member is brought back into being first, through the caller's `ensure`. Anything else that
+ * the library no longer defines really is gone and its tile is removed.
+ *
+ * @param {object} game Game state.
+ * @param {(counts: number[]) => number} ensure Brings a ladder member into being, returning its index.
+ * @returns {number} Number of tiles that were removed.
+ */
+export function relinkTiles(game, ensure) {
+  let dropped = 0;
+  for (let position = 0; position < game.board.cells.length; position += 1) {
+    const tile = game.board.cells[position];
+    if (!tile) continue;
+    const current = game.library.substances[tile.substance];
+    if (current && current.key === tile.key) continue;
+
+    let next = game.library.index.get(tile.key);
+    if (next === undefined) {
+      const parsed = tryParseFormula(tile.key, game.library.elements);
+      if (parsed.ok && isTargetFamily(parsed.counts, game.library.elements)) {
+        next = ensure(parsed.counts);
+      }
+    }
+    if (next === undefined) {
+      game.board.cells[position] = null;
+      dropped += 1;
+      continue;
+    }
+    retargetTile(game, tile, next);
+  }
+  return dropped;
+}
+
+/**
  * Undo the last move when history is available.
  *
  * @param {object} game Game state.
@@ -451,7 +466,7 @@ export function undo(game) {
  * @returns {object} The same game object, reset.
  */
 export function restart(game, seed = game.seed) {
-  const fresh = createGame({ config: game.config, assets: { elements: game.elements, library: game.library, table: game.table }, seed });
+  const fresh = createGame({ config: game.config, assets: { elements: game.elements, library: game.library }, seed });
   Object.assign(game, fresh);
   return game;
 }
@@ -558,7 +573,6 @@ export function gameSummary(game) {
     step: game.step,
     occupied: occupiedCount(game.board),
     capacity: game.rows * game.cols,
-    maxX: game.stats.maxX,
     maxProduct: game.stats.maxProduct,
     undoAvailable: game.history.length,
   };

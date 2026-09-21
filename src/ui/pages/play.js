@@ -11,9 +11,10 @@
  * so a swipe is never mistaken for a page scroll on a phone.
  */
 
+import { listCombinations, listProducerPairs } from '../../core/combining.js';
 import { lessonFor, unknownLesson } from '../../core/lesson.js';
 import { STATUS_TABLE } from '../../core/status.js';
-import { createBoardView } from '../board-view.js?v=20260920-6';
+import { createBoardView } from '../board-view.js?v=20260921-1';
 import { contentDialog } from '../dialog.js';
 import { el } from '../dom.js';
 import { createDoubleTapDetector } from '../double-tap.js';
@@ -136,26 +137,23 @@ export function createPlayPage(input) {
   /**
    * Describe how a substance is built and what it can be turned into.
    *
+   * The product of a combination is computed, not stored, so both directions are found by asking
+   * the library: which pairs add up to this substance, and which partners it adds up with. Both
+   * lists are capped, because a substance in a large library has far more partners than a lesson
+   * can show.
+   *
    * @param {number} substanceIndex Index of the substance in the library.
-   * @returns {{ paths: Array<{text: string}>, uses: Array<{text: string}> }} Reaction lines.
+   * @returns {{ paths: Array<{text: string}>, uses: Array<{text: string}> }} Combination lines.
    */
-  function describeReactions(substanceIndex) {
-    const { table, library } = api.assets;
-    const paths = [];
-    const uses = [];
-    for (const rule of table.rules) {
-      if (!rule.enabled || rule.experimental) continue;
-      const a = library.substances[rule.a];
-      const b = library.substances[rule.b];
-      const product = library.substances[rule.product];
-      if (rule.product === substanceIndex) {
-        if (paths.length < MAX_PATHS) paths.push({ text: `${a.key} + ${b.key} → ${product.key}` });
-        continue;
-      }
-      if ((rule.a === substanceIndex || rule.b === substanceIndex) && uses.length < MAX_USES) {
-        uses.push({ text: `${a.key} + ${b.key} → ${product.key}` });
-      }
-    }
+  function describeCombinations(substanceIndex) {
+    const library = api.assets.library;
+    const substance = library.substances[substanceIndex];
+    const paths = listProducerPairs(library, substanceIndex, { limit: MAX_PATHS })
+      .map(([first, second]) => ({ text: `${library.substances[first].key} + ${library.substances[second].key} → ${substance.key}` }));
+    const uses = listCombinations(library, substanceIndex, { limit: MAX_USES })
+      .map(({ partner, product }) => ({
+        text: `${substance.key} + ${library.substances[partner].key} → ${library.substances[product].key}`,
+      }));
     return { paths, uses };
   }
 
@@ -173,10 +171,10 @@ export function createPlayPage(input) {
     if (!substance) return false;
     const statusLabel = STATUS_TABLE[tile.status]?.label ?? '';
     const lesson = lessonFor(substance.key, substance.familyX) ?? unknownLesson(substance, statusLabel);
-    const { paths, uses } = describeReactions(tile.substance);
+    const { paths, uses } = describeCombinations(tile.substance);
     contentDialog({
       title: lesson.name,
-      subtitle: `${substance.key} · ${substance.atoms} 个原子 · ${statusLabel}`,
+      subtitle: `${substance.key} · ${statusLabel}`,
       body: [lessonBlock(lesson, { statusLabel, paths, uses })],
     });
     return true;

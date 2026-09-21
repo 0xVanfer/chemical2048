@@ -1,9 +1,9 @@
 /**
  * Default configurations.
  *
- * A preset is defined by parameters only: board shape, atom limits, status policy,
- * generation behaviour, merge rules and display preferences. No substance list and
- * no reaction list is written down here, because both are enumerated from those parameters.
+ * A preset is defined by parameters only: board shape, atom limits, status policy, generation
+ * behaviour and display preferences. No substance list is written down here, because the library is
+ * enumerated from those parameters.
  *
  * The effective state of every substance is filled in afterwards by assembling the library
  * once, so a preset configuration is complete and its hash describes the whole game. The
@@ -11,7 +11,7 @@
  */
 
 import { DEFAULT_ELEMENTS } from '../elements.js';
-import { buildAssets, exportRuleStates, exportSubstanceStates } from './assets.js';
+import { buildAssets, exportSubstanceStates } from './assets.js';
 
 /** Preset keys of the built in configurations, in menu order. */
 export const PRESET_KEYS = Object.freeze([
@@ -62,22 +62,6 @@ export function createBaseConfig() {
       customPool: [],
       bagSequence: [],
     },
-    reaction: {
-      tableEnabled: true,
-      mode: 'all',
-      maxProductAtoms: 6,
-      familyOnlyAtoms: 12,
-      allowSelfReaction: true,
-      chainOnlyDefault: false,
-      experimentalDefault: false,
-    },
-    merge: {
-      mode: 'chain',
-      scanOrder: 'head',
-      allowSkip: false,
-      maxChainDepth: 8,
-      chainOnlyRespectRuns: true,
-    },
     countdown: {
       decayPerStep: 1,
       newTileImmune: true,
@@ -106,11 +90,9 @@ export function createBaseConfig() {
       allowExperimentalStatus: false,
       allowExtendedElements: false,
       substances: [],
-      reactions: [],
       spawnRules: [],
     },
     substances: {},
-    reactionRules: {},
   };
 }
 
@@ -161,8 +143,6 @@ const PRESET_PATCHES = Object.freeze({
       otherStatus: 'unstable5',
     },
     spawn: { variation: 0, ch2Rate: 'none', c2c3Rate: 'none' },
-    reaction: { maxProductAtoms: 8, mode: 'targetPriority' },
-    merge: { mode: 'chain', maxChainDepth: 4 },
     countdown: { decayPerStep: 1 },
     system: { undoLimit: 8, hints: true, debugPanel: true },
     display: { animationSpeed: 'slow' },
@@ -171,8 +151,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
     statusPolicy: { otherStatus: 'unstable3' },
     spawn: { variation: 1 },
-    reaction: { maxProductAtoms: 12, mode: 'all' },
-    merge: { mode: 'chain', maxChainDepth: 8 },
     countdown: { decayPerStep: 1, marking: 'inherit' },
     system: { undoLimit: 5 },
     display: { animationSpeed: 'normal' },
@@ -181,8 +159,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 4, H: 8, O: 4 }, maxAtoms: 12, familyMaxX: 6 },
     statusPolicy: { otherStatus: 'unstable3' },
     spawn: { variation: 2, ch2Rate: 'rare' },
-    reaction: { maxProductAtoms: 12, mode: 'all' },
-    merge: { mode: 'chain', maxChainDepth: 6 },
     countdown: { decayPerStep: 1, marking: 'inherit' },
     system: { undoLimit: 3 },
     display: { animationSpeed: 'normal' },
@@ -200,8 +176,6 @@ const PRESET_PATCHES = Object.freeze({
       allowUnstable: true,
       bagCycleLength: 5,
     },
-    reaction: { maxProductAtoms: 12, mode: 'all' },
-    merge: { mode: 'chain', maxChainDepth: 6, allowSkip: true },
     countdown: { decayPerStep: 1, marking: 'inherit' },
     system: { undoLimit: 2 },
     display: { animationSpeed: 'fast' },
@@ -211,8 +185,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 4, H: 8, O: 4 }, maxAtoms: 12, familyMaxX: 6 },
     statusPolicy: { otherStatus: 'unstable5' },
     spawn: { variation: 1 },
-    reaction: { maxProductAtoms: 12, mode: 'all' },
-    merge: { mode: 'chain', maxChainDepth: 8 },
     countdown: { decayPerStep: 1 },
     system: { undoLimit: 8, hints: true },
     display: { animationSpeed: 'slow', colorMode: 'state' },
@@ -221,8 +193,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 1, H: 2, O: 1 }, maxAtoms: 4, familyMaxX: 1, order: 'target-first' },
     statusPolicy: { otherStatus: 'unstable3' },
     spawn: { variation: 0, bagCycleLength: 4 },
-    reaction: { maxProductAtoms: 4, mode: 'all' },
-    merge: { mode: 'chain', maxChainDepth: 6 },
     countdown: { decayPerStep: 1 },
     display: { colorMode: 'substance' },
   },
@@ -232,8 +202,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 6, H: 12, O: 6 }, maxAtoms: 10, familyMaxX: 6 },
     statusPolicy: { otherStatus: 'unstable3' },
     spawn: { variation: 2, allowNonMonatomic: true },
-    reaction: { maxProductAtoms: 10, mode: 'all' },
-    merge: { mode: 'any', maxChainDepth: 8, allowSkip: true },
     countdown: { decayPerStep: 1 },
     system: { undoLimit: 8, debugPanel: true, hints: false, archiveMode: 'all' },
     display: { animationSpeed: 'fast', colorMode: 'substance' },
@@ -242,8 +210,6 @@ const PRESET_PATCHES = Object.freeze({
     library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
     statusPolicy: { otherStatus: 'unstable3' },
     spawn: { variation: 2, ch2Rate: 'rare', c2c3Rate: 'rare', allowNonMonatomic: true },
-    reaction: { maxProductAtoms: 12, mode: 'targetPriority', experimentalDefault: false },
-    merge: { mode: 'chain', maxChainDepth: 8 },
     countdown: { decayPerStep: 1, marking: 'inherit' },
     ugc: {
       enabled: true,
@@ -268,6 +234,5 @@ export function createPresetConfig(key) {
   const merged = mergeDeep(createBaseConfig(), patch);
   const assets = buildAssets(merged);
   merged.substances = exportSubstanceStates(assets.library);
-  merged.reactionRules = exportRuleStates(assets.table, assets.library);
   return merged;
 }

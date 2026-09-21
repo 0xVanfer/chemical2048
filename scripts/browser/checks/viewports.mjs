@@ -58,11 +58,12 @@ export async function checkViewports(client, ctx) {
       if (meta === null) problems.push(`${label}：方块缺少次行元素`);
       else if (!/^(?:|剩 \d+ 步)$/.test(meta)) problems.push(`${label}：方块次行只能是「剩 N 步」或留空，实际「${meta}」`);
     }
-    // All four statistics must be present at every viewport: when a phone keeps only the step
-    // counter and the highest product, the player cannot see how far up the ladder they are.
-    const expectedStats = ['步数', '最高产物', '最高 x', '棋盘占用'];
+    // Exactly the two statistics a player can act on must be present at every viewport. The board
+    // occupancy and the depth of the target family are deliberately not among them, and this is the
+    // place that keeps them from creeping back in.
+    const expectedStats = ['步数', '最高产物'];
     if (layout.statLabels.join('|') !== expectedStats.join('|')) {
-      problems.push(`${label}：信息区统计不完整，实际 ${JSON.stringify(layout.statLabels)}`);
+      problems.push(`${label}：信息区统计不符合预期，实际 ${JSON.stringify(layout.statLabels)}`);
     }
     if (viewport.mobile && layout.smallButtons.length > 0) {
       problems.push(`${label}：触控目标小于 ${MIN_TAP}px → ${layout.smallButtons.join('、')}`);

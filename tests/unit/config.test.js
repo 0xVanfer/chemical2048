@@ -29,6 +29,7 @@ import {
 import { REGISTRY } from '../../src/core/config/registry/index.js';
 import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
+import { combineProduct } from '../../src/core/combining.js';
 
 test('注册表顺序是哈希格式的一部分', () => {
   const keys = REGISTRY.map((entry) => entry.key);
@@ -71,23 +72,6 @@ test('注册表顺序是哈希格式的一部分', () => {
     'spawn.c2c3Rate',
     'spawn.customPool',
     'spawn.bagSequence',
-    'reaction.tableEnabled',
-    'reaction.mode',
-    'reaction.maxProductAtoms',
-    'reaction.familyOnlyAtoms',
-    'reaction.allowSelfReaction',
-    'reaction.chainOnlyDefault',
-    'reaction.experimentalDefault',
-    'reactions.build',
-    'ugc.reactions',
-    'ugc.reactions.apply',
-    'reaction.rules',
-    'reactions.finalize',
-    'merge.mode',
-    'merge.scanOrder',
-    'merge.allowSkip',
-    'merge.maxChainDepth',
-    'merge.chainOnlyRespectRuns',
     'countdown.decayPerStep',
     'countdown.newTileImmune',
     'countdown.marking',
@@ -115,14 +99,16 @@ test('内置预设全部可编码、可解码、可往返', () => {
     assert.equal(report.stable, true, `${report.key} 的哈希必须可复现`);
     assert.equal(report.roundTrip, true, `${report.key} 解码后必须得到同一个哈希`);
     assert.ok(report.substances > 0);
-    assert.ok(report.rules > 0);
   }
 });
 
 test('预设的哈希长度符合“超长哈希”的预期', () => {
   const lengths = listPresets().map((preset) => preset.id.length);
-  assert.ok(Math.max(...lengths) > 900, '最大的预设哈希应当明显超过一千字符量级');
-  assert.ok(Math.min(...lengths) > 100, '即使最小的预设也应有可观的位数');
+  // The hash carries one state record per substance, so its length follows the library: the largest
+  // preset holds a few hundred substances, the smallest a handful. Both ends stay far longer than
+  // any ordinary identifier used at the same time.
+  assert.ok(Math.max(...lengths) > 500, '最大的预设哈希应当有数百字符量级');
+  assert.ok(Math.min(...lengths) > 64, '即使最小的预设也应有可观的位数');
   for (const preset of listPresets()) {
     const digits = encodeConfig(presetConfig(preset.key)).digitsCount;
     assert.ok(digits > 0);
@@ -143,10 +129,9 @@ test('配置改动会改变哈希，未改动则保持稳定', () => {
   statusChanged.substances.C.status = 0;
   assert.notEqual(encodeConfig(statusChanged).id, base, '物质状态改变必须改变哈希');
 
-  const ruleChanged = structuredClone(config);
-  const firstRule = Object.keys(ruleChanged.reactionRules)[0];
-  ruleChanged.reactionRules[firstRule] = { ...ruleChanged.reactionRules[firstRule], enabled: false };
-  assert.notEqual(encodeConfig(ruleChanged).id, base, '反应规则状态改变必须改变哈希');
+  const countdownChanged = structuredClone(config);
+  countdownChanged.countdown.decayPerStep = 3;
+  assert.notEqual(encodeConfig(countdownChanged).id, base, '倒计时配置改变必须改变哈希');
 });
 
 test('解码结果保留了全部配置维度', () => {
@@ -196,11 +181,10 @@ test('调试描述覆盖注册表全部条目', () => {
   }
 });
 
-test('UGC 物质与反应参与哈希并可还原', () => {
+test('UGC 物质参与哈希并可还原', () => {
   const config = presetConfig('atom');
   const enriched = structuredClone(config);
   enriched.ugc.substances = [{ formula: 'C2H5O' }];
-  enriched.ugc.reactions = [{ a: 'C', b: 'H2O' }];
   enriched.substances['C2H5O'] = {
     status: 1,
     canSpawn: false,
@@ -213,43 +197,42 @@ test('UGC 物质与反应参与哈希并可还原', () => {
   const library = assetsOf(decoded.config).library;
   assert.ok(library.index.has('C2H5O'), 'UGC 物质必须出现在物质库中');
   assert.equal(decoded.config.ugc.substances.length, 1);
-  assert.equal(decoded.config.ugc.reactions.length, 1);
   assert.equal(decoded.config.substances.C2H5O.canBeProduct, true);
   assert.equal(encodeConfig(decoded.config).id, encoded.id);
 });
 
-test('校验器报告目标态家族不可达与规则缺失', () => {
+test('校验器报告目标态不可达与无合成路径', () => {
   const config = presetConfig('atom');
-  // The target ladder itself is not bound by the element limits, so the only way to make the family truly unreachable is to disable every target substance.
+  // The target ladder itself is not bound by the element limits, so the only way to make the family
+  // truly unreachable is to disable the substances it is built from.
   const impossible = structuredClone(config);
   impossible.substances.CH2O.status = 0;
   const validation = validateConfigAssets(impossible);
-  assert.ok(validation.warnings.some((warning) => warning.includes('(CH2O)x 家族不可达')));
+  assert.ok(validation.warnings.some((warning) => warning.includes('目标态不可达')));
 
   const noSpawn = structuredClone(config);
   noSpawn.spawn.ratio = { C: 0, H: 0, O: 0 };
   const noSpawnValidation = validateConfigAssets(noSpawn);
   assert.ok(noSpawnValidation.errors.length > 0, '没有可生成物质时必须报错');
 
-  const noRules = structuredClone(config);
-  noRules.reaction.tableEnabled = false;
-  noRules.reactionRules = Object.fromEntries(
-    Object.entries(noRules.reactionRules).map(([key, value]) => [key, { ...value, enabled: false }]),
-  );
-  noRules.reaction.mode = 'custom';
-  delete noRules.ugc.reactions;
-  const noRulesValidation = validateConfigAssets(noRules);
-  assert.ok(noRulesValidation.errors.some((error) => error.includes('没有启用任何规则')));
+  // A combination needs both reactants to be usable, so forbidding every substance from reacting
+  // leaves the board with nothing it can do.
+  const noCombination = structuredClone(config);
+  for (const key of Object.keys(noCombination.substances)) {
+    noCombination.substances[key] = { ...noCombination.substances[key], canReact: false };
+  }
+  const noCombinationValidation = validateConfigAssets(noCombination);
+  assert.ok(noCombinationValidation.errors.some((error) => error.includes('没有任何两种物质可以合成')));
 });
 
 test('基础配置本身合法且默认值符合文档', () => {
   const base = createBaseConfig();
   assert.equal(base.board.rows, 4);
   assert.equal(base.spawn.ratio.H, 2);
-  assert.equal(base.merge.mode, 'chain');
   assert.equal(base.version, CONFIG_FORMAT_VERSION);
   assert.equal(base.library.familyMaxX, 6);
   assert.equal(base.countdown.newTileImmune, true);
+  assert.equal(base.countdown.decayPerStep, 1);
   const validation = validateConfig(base);
   assert.deepEqual(validation.errors, []);
 });
@@ -278,27 +261,41 @@ test('每份内置预设的目标态阶梯都完整可合成', () => {
     for (const substance of family) {
       assert.equal(substance.status, 1, `${preset.key}：阶梯成员 ${substance.key} 必须是稳定态`);
     }
-    // Any higher level member obtained by adding two ladder members must have a matching synthesis rule, as long as it exists in the library.
-    const selfReaction = config.reaction?.allowSelfReaction !== false;
+    // Two ladder members always add up to a later member, and the combination must be possible.
+    // Nothing has to be declared for it: the product of a pair is the sum of its reactants.
     for (const left of family) {
       for (const right of family) {
-        if (left === right && !selfReaction) continue;
         const total = left.familyX + right.familyX;
         const product = family.find((substance) => substance.familyX === total);
         if (!product) continue;
-        const rules = assets.table.rules.filter(
-          (rule) => rule.product === library.index.get(product.key),
-        );
-        const leftIndex = library.index.get(left.key);
-        const rightIndex = library.index.get(right.key);
-        assert.ok(
-          rules.some((rule) => (rule.a === leftIndex && rule.b === rightIndex)
-            || (rule.a === rightIndex && rule.b === leftIndex)),
-          `${preset.key}：${left.key} + ${right.key} → ${product.key} 必须存在`,
+        assert.equal(
+          combineProduct(library, library.index.get(left.key), library.index.get(right.key)),
+          library.index.get(product.key),
+          `${preset.key}：${left.key} + ${right.key} → ${product.key} 必须可以合成`,
         );
       }
     }
   }
+});
+
+test('元素计数式相加就决定产物，不需要任何规则表', () => {
+  const assets = assetsOf(presetConfig('standard'));
+  const library = assets.library;
+  const index = (key) => library.index.get(key);
+  // The reported failure this replaces: propanoic acid plus a single oxygen atom is lactic acid's
+  // composition, and it has to be possible. It was not, because the acid was never enumerated into
+  // the library and a derived rule list refused the pair on top of that.
+  assert.ok(library.index.has('C3H6O2'), '丙酸必须出现在物质库中');
+  assert.equal(
+    combineProduct(library, index('C3H6O2'), index('O')),
+    index('C3H6O3'),
+    'C3H6O2 + O 必须能合成 C3H6O3',
+  );
+  // A product is computed, so a pair combines exactly when the sum exists and may be produced.
+  assert.equal(combineProduct(library, index('C'), index('H2O')), index('CH2O'));
+  // Two of the deepest substance in the library add up to a composition the library does not hold,
+  // and there is nothing to fall back on: no rule list can invent a substance that does not exist.
+  assert.equal(combineProduct(library, index('C6H12O6'), index('C6H12O6')), null);
 });
 
 test('旧格式的配置 ID 会被拒绝而不是按错误布局解读', () => {

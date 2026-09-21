@@ -1,17 +1,18 @@
 /**
  * Application controller.
  *
- * Owns the current configuration, the assembled library and reaction table, the running game and
- * the two pages. Every editable action goes through `commit`, which clones the configuration,
- * applies a mutation, rebuilds the assets, validates the result, re-encodes the hash and finally
- * refreshes the board. Configuration editing never restarts the round: tiles are remapped by
- * their element-count formula so a player can tune the configuration while playing.
+ * Owns the current configuration, the assembled library, the running game and the two pages. Every
+ * editable action goes through `commit`, which clones the configuration, applies a mutation,
+ * rebuilds the assets, validates the result, re-encodes the hash and finally refreshes the board.
+ * Configuration editing never restarts the round: tiles are remapped by their element-count formula
+ * so a player can tune the configuration while playing.
  *
  * The controller also owns the route: the game page and the settings page are mutually exclusive
  * views of the same document, so no configuration surface can ever be drawn over the board.
  */
 
 import { analyzeConfiguration } from '../core/analysis.js';
+import { materializeSubstance } from '../core/library.js';
 import {
   assetsOf,
   createConfig,
@@ -33,15 +34,15 @@ import {
   createGame,
   debugSpawn as placeSubstance,
   move as applyMove,
+  relinkTiles,
   restart as restartGame,
   restoreState,
-  retargetTile,
   snapshotState,
   undo as undoMove,
 } from '../game/engine.js';
 import { closeDialogs, confirmDialog } from './dialog.js';
 import { copyText } from './dom.js';
-import { clearNotifications, notify, notifyError } from './notifications.js?v=20260920-6';
+import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
 import { createPlayPage } from './pages/play.js';
 import { createSettingsPage } from './pages/settings.js';
@@ -110,33 +111,27 @@ function newGame(seed = makeSeed()) {
 /**
  * Remap the running board onto a freshly assembled library.
  *
- * Configuration edits can change the library, the statuses and the reaction table. Rather than
- * throwing the round away, every tile is looked up again by its element-count formula, which
- * keeps the board intact while dropping substances the new configuration no longer defines.
+ * Configuration edits can change the library and the statuses. Rather than throwing the round away,
+ * every tile is looked up again by its element-count formula, which keeps the board intact while
+ * dropping substances the new configuration no longer defines.
+ *
+ * A freshly assembled library only holds the enumerated range, so a ladder member deeper than that
+ * range would look undefined and its tile would be dropped on every edit. It is therefore brought
+ * back into being first: the ladder is what the round is about, and editing a setting must not cost
+ * the player the tile they spent the round building. Anything else that is no longer defined really
+ * is gone.
  *
  * @returns {void}
  */
 function retargetGame() {
   const library = app.assets.library;
   const game = app.game;
-  let dropped = 0;
-  for (let index = 0; index < game.board.cells.length; index += 1) {
-    const tile = game.board.cells[index];
-    if (!tile) continue;
-    const next = library.index.get(tile.key);
-    if (next === undefined) {
-      game.board.cells[index] = null;
-      dropped += 1;
-      continue;
-    }
-    retargetTile(game, tile, next);
-  }
+  const dropped = relinkTiles(game, (counts) => materializeSubstance(library, counts));
   game.library = library;
-  game.table = app.assets.table;
   game.elements = app.assets.elements;
   game.spawner = createSpawner({ config: app.config, library, rng: game.rng });
   game.pool = game.spawner.pool;
-  game.analysis = analyzeConfiguration(app.config, library, app.assets.table);
+  game.analysis = analyzeConfiguration(app.config, library);
   if (dropped > 0) {
     notify('warn', '棋盘方块被移除', `${dropped} 个方块不再属于新的物质库`);
   }
@@ -266,8 +261,7 @@ function importConfigText(text, strategy = 'ask') {
   if (strategy === 'ask') {
     return confirmDialog({
       title: '导入配置',
-      message: `导入的配置包含 ${summarizeConfig(decoded.config).substanceTotal} 种物质与 `
-        + `${summarizeConfig(decoded.config).ruleEnabled} 条启用规则。选择「合并」会用导入内容覆盖同名字段，`
+      message: `导入的配置包含 ${summarizeConfig(decoded.config).substanceTotal} 种物质。选择「合并」会用导入内容覆盖同名字段，`
         + '选择「覆盖」会整体替换当前配置。',
       confirmText: '合并到当前配置',
       cancelText: '整体覆盖',
@@ -513,6 +507,11 @@ function boot() {
     if (!staleConfig && snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
       try {
         restoreState(app.game, snapshot.state);
+        // A restored tile stores the index it had in the library of the previous session, and a
+        // ladder member that came into being during that session is not enumerated, so the indexes
+        // are brought back in line before the board is drawn.
+        app.game.library = app.assets.library;
+        relinkTiles(app.game, (counts) => materializeSubstance(app.assets.library, counts));
       } catch (error) {
         notifyError('本地对局无法继续', error);
         clearSnapshot();

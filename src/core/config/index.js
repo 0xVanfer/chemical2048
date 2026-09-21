@@ -6,7 +6,7 @@
  * so that callers do not need to know how the parts fit together.
  */
 
-import { buildAssets, exportRuleStates, exportSubstanceStates } from './assets.js';
+import { buildAssets, exportSubstanceStates } from './assets.js';
 import { createBaseConfig, createPresetConfig, mergeDeep, PRESET_KEYS } from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
 import { PRESET_INFO, listPresets, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
@@ -21,7 +21,6 @@ export {
   describeConfig,
   encodeConfig,
   encodeConfigId,
-  exportRuleStates,
   exportSubstanceStates,
   listPresets,
   measureConfig,
@@ -132,15 +131,11 @@ export function mergeConfig(base, incoming, strategy = 'merge') {
  */
 export function summarizeConfig(config) {
   const substances = Object.values(config.substances ?? {});
-  const enabled = Object.values(config.reactionRules ?? {}).filter((state) => state.enabled !== false);
   return {
     board: `${config.board?.rows ?? 0}×${config.board?.cols ?? 0}`,
     elements: (config.library?.elements ?? []).join(''),
     substanceTotal: substances.length,
     substanceSpawnable: substances.filter((state) => state.canSpawn).length,
-    ruleTotal: Object.keys(config.reactionRules ?? {}).length,
-    ruleEnabled: enabled.length,
-    mergeMode: config.merge?.mode ?? 'chain',
     countdown: `${config.countdown?.decayPerStep ?? 1} 步/次 · 归零即消失`,
     spawnMode: config.spawn?.poolMode ?? 'bag',
   };

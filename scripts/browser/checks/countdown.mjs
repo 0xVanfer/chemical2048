@@ -6,21 +6,26 @@
  * immediately show three remaining steps and drop to two after one move. The statuses are put back
  * afterwards so the later checks see the default library.
  *
- * The reaction table is switched off for the move. Merging would replace the tiles with their
- * products, each carrying a status of its own, so "a tile that was already there lost one step" only
- * holds when the draw happens not to merge: with a real browser that failed roughly one run in ten,
- * leaving one tile at full steps next to an empty second line — the survivor is the tile this move
- * spawned and the empty row is the stable product it produced. With the table off the board only
- * slides, which removes the variable instead of weakening the assertion.
+ * The three single atoms are also forbidden from reacting for the move. Combining would replace the
+ * tiles with their products, each carrying a status of its own, so "a tile that was already there
+ * lost one step" only holds when the draw happens not to combine: with a real browser that failed
+ * roughly one run in ten, leaving one tile at full steps next to an empty second line — the survivor
+ * is the tile this move spawned and the empty row is the stable product it produced. With the three
+ * atoms unable to react the board only slides, which removes the variable instead of weakening the
+ * assertion.
  */
 
 import { clickButton, clickSettingsCard, evaluate, pressKey, readStep, screenshot } from '../actions.mjs';
+import { MIN_TAP } from '../config.mjs';
 
 /** Status code of "unstable for 3 steps" in the substance library editor. */
 const UNSTABLE_3 = '3';
 
 /** Status code of the stable status used to restore the library. */
 const STABLE = '1';
+
+/** Position of the "may react" switch inside a substance row. */
+const REACT_SWITCH = 1;
 
 /** The three single atoms whose status this check edits. */
 const ATOMS = Object.freeze(['C', 'H', 'O']);
@@ -48,11 +53,11 @@ export async function checkCountdown(client, ctx) {
     return;
   }
   await setAtomStatuses(client, ATOMS, UNSTABLE_3, problems);
+  await setAtomReactions(client, false, problems);
+  // A select inside the table is a control a phone player has to hit, and it also has to keep showing
+  // the value it holds: the column may not collapse to the arrow alone.
+  if (!await checkStatusControls(client, problems)) problems.push('物质库表格里没有找到状态下拉框');
   await clickButton(client, '返回设置');
-
-  if (!await setReactionTable(client, false)) {
-    problems.push('打不开「反应表」分区或找不到整表启用开关');
-  }
 
   await clickButton(client, '回到对局');
   await new Promise((done) => setTimeout(done, 260));
@@ -83,10 +88,10 @@ export async function checkCountdown(client, ctx) {
   for (const text of after) {
     if (!/^剩 [123] 步$/.test(String(text))) problems.push(`不稳定方块的次行异常：「${text}」`);
   }
-  // A direct signal that switching the table off really took effect: with reactions disabled no tile
-  // can ever be consumed, so the board cannot lose a tile.
+  // A direct signal that forbidding the single atoms from reacting really took effect: a tile that
+  // cannot react can never be consumed, so the board cannot lose one.
   if (after.length < before.length) {
-    problems.push(`关闭反应表后棋盘方块数减少，方块仍被合并：${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    problems.push(`单原子被禁止反应后棋盘方块数减少，方块仍被合成：${JSON.stringify(before)} → ${JSON.stringify(after)}`);
   }
   steps.push(`不稳定方块：改状态后 ${JSON.stringify(before)}，走一步后 ${JSON.stringify(after)}`);
   await screenshot(client, 'phone-countdown');
@@ -136,33 +141,64 @@ async function setAtomStatuses(client, formulas, status, problems) {
 }
 
 /**
- * Turn the whole reaction table on or off through its checkbox in the reaction table section.
+ * Measure the status selects of the substance library table.
  *
- * The caller has to be on the settings index; the first checkbox in the section is the whole-table
- * switch, which the interface renders above the rule rows.
+ * The caller has to be inside the library section on a touch viewport.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
- * @param {boolean} enabled Wanted state.
- * @returns {Promise<boolean>} True when the section was opened and the checkbox ended up as wanted.
+ * @param {string[]} problems Problem list to append to.
+ * @returns {Promise<boolean>} True when at least one select was measured.
  */
-async function setReactionTable(client, enabled) {
-  if (!await clickSettingsCard(client, '反应表')) return false;
-  const wanted = enabled ? 'on' : 'off';
-  const result = await evaluate(client, `
+async function checkStatusControls(client, problems) {
+  const measured = await evaluate(client, `
     (() => {
-      const box = document.querySelector('#settings-root input[type="checkbox"]');
-      if (!box) return 'missing';
-      box.checked = ${enabled ? 'true' : 'false'};
-      box.dispatchEvent(new Event('change', { bubbles: true }));
-      return box.checked ? 'on' : 'off';
+      const selects = [...document.querySelectorAll('#settings-root table.grid select')];
+      return selects.map((node) => ({
+        width: Math.round(node.getBoundingClientRect().width),
+        value: node.options[node.selectedIndex]?.text ?? '',
+      }));
     })()
   `);
-  await clickButton(client, '返回设置');
-  return result === wanted;
+  if (!Array.isArray(measured) || measured.length === 0) return false;
+  const tooSmall = measured.filter((item) => item.width < MIN_TAP);
+  for (const item of tooSmall.slice(0, 3)) {
+    problems.push(`物质库状态下拉框只有 ${item.width}px 宽，当前值「${item.value}」看不见`);
+  }
+  return true;
 }
 
 /**
- * Put the single atoms back to stable and switch the reaction table back on.
+ * Switch the three single atoms between reacting and not reacting.
+ *
+ * The caller has to be inside the substance library section. Each row carries three permission
+ * switches in a fixed order — spawn, react, product — so the wanted one is addressed by position.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @param {boolean} value Wanted state of the "may react" switch.
+ * @param {string[]} problems Problem list to append to.
+ * @returns {Promise<void>} Resolves when every row was edited.
+ */
+async function setAtomReactions(client, value, problems) {
+  for (const formula of ATOMS) {
+    const changed = await evaluate(client, `
+      (() => {
+        const rows = [...document.querySelectorAll('#settings-root table.grid tbody tr')];
+        const row = rows.find((item) => item.cells[0].textContent.trim() === '${formula}');
+        if (!row) return '找不到单原子 ${formula} 这一行';
+        const boxes = [...row.querySelectorAll('input[type="checkbox"]')];
+        if (boxes.length <= ${REACT_SWITCH}) return '${formula} 这一行没有可反应开关';
+        const box = boxes[${REACT_SWITCH}];
+        box.checked = ${value ? 'true' : 'false'};
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        return box.checked === ${value ? 'true' : 'false'} ? 'ok' : '开关没有落到想要的状态';
+      })()
+    `);
+    if (changed !== 'ok') problems.push(`改物质反应权限失败：${changed}`);
+  }
+}
+
+/**
+ * Put the single atoms back to stable and back to reacting.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
  * @param {string[]} problems Problem list to append to.
@@ -175,9 +211,7 @@ async function restoreDefaults(client, problems) {
     return;
   }
   await setAtomStatuses(client, ATOMS, STABLE, problems);
+  await setAtomReactions(client, true, problems);
   await clickButton(client, '返回设置');
-  if (!await setReactionTable(client, true)) {
-    problems.push('恢复默认状态时没能重新启用反应表');
-  }
   await clickButton(client, '回到对局');
 }

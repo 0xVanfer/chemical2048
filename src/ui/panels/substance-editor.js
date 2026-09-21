@@ -26,7 +26,7 @@ import {
   textInput,
 } from './shared.js';
 import { checkbox, el, select, shortHash } from '../dom.js';
-import { notify } from '../notifications.js?v=20260920-6';
+import { notify } from '../notifications.js?v=20260921-1';
 
 /** Filter predicates offered by the panel. */
 const FILTERS = Object.freeze([
@@ -131,7 +131,11 @@ export function createSubstanceEditor(app, context) {
    * @returns {void}
    */
   const render = () => {
-    const substances = app.assets.library.substances;
+    // Only the substances the configuration defines are listed. A ladder member deeper than the
+    // enumerated range comes into being while the round is running and carries no stored state, so
+    // its status follows from its composition and there is nothing in this table to edit.
+    const stored = app.config.substances ?? {};
+    const substances = app.assets.library.substances.filter((substance) => Object.hasOwn(stored, substance.key));
     const query = state.query.trim().toUpperCase();
     const visible = substances
       .map((substance) => ({ substance, record: stateOf(substance) }))
@@ -146,8 +150,6 @@ export function createSubstanceEditor(app, context) {
     const columns = [
       { label: '元素计数式', className: 'mono' },
       { label: '结构名称' },
-      { label: '原子数', className: 'num' },
-      { label: '目标 x', className: 'num' },
       { label: '状态' },
       { label: '可生成' },
       { label: '可反应' },
@@ -159,12 +161,11 @@ export function createSubstanceEditor(app, context) {
       cells: [
         substance.key,
         // A structure name is what justifies stability: only a real, named structure may be stable,
-        // everything else carries a countdown.
+        // everything else carries a countdown. The target family is named as a family rather than
+        // numbered, because the depth of a family member is an internal counter.
         substance.familyX > 0
-          ? `目标态 x=${substance.familyX}`
+          ? '糖类家族'
           : knownStructureName(substance.key) || '—',
-        String(substance.atoms),
-        substance.familyX > 0 ? `x=${substance.familyX}` : '—',
         statusSelect(record.status, (value) => {
           patch(substance.key, { status: value });
           render();
@@ -188,7 +189,6 @@ export function createSubstanceEditor(app, context) {
     const summary = summaryBlock([
       { label: '物质总数', value: String(substances.length) },
       { label: '筛选结果', value: String(visible.length) },
-      { label: '目标态', value: String(substances.filter((item) => item.familyX > 0).length) },
       { label: '带倒计时', value: String(unstableCount) },
       { label: '当前哈希', value: shortHash(app.configId, 16, 6) },
       { label: '每物质位数', value: `${SUBSTANCE_STATE_DIGITS} 位` },

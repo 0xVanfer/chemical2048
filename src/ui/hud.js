@@ -1,10 +1,11 @@
 /**
  * Top information bar.
  *
- * Shows the state of the running round at a glance — steps, best product, best target index and
- * board occupancy. All four are shown at every width: the target index is the only number that
- * says how far the ladder has been climbed, so hiding it on a phone leaves the player with a
- * chemical name that never changes once a large intermediate has been made.
+ * Shows the state of the running round at a glance: how many steps have been taken and the largest
+ * substance made so far. Numbers the player cannot act on are left out on purpose. The board
+ * occupancy is one of them, because the board is right there and the cells count themselves, and the
+ * depth of the target family is another, because it is an internal index rather than something a
+ * player reads a molecule by.
  *
  * A round has no target and no outcome, so nothing here describes either of them, and the
  * configuration ID is not shown during play: it belongs with the configuration and therefore
@@ -59,8 +60,6 @@ export function createHud(input) {
         children: [
           stat('步数', formatNumber(game.step)),
           stat('最高产物', game.stats.maxProduct || '—'),
-          stat('最高 x', String(game.stats.maxX)),
-          stat('棋盘占用', `${game.board.cells.filter(Boolean).length} / ${game.rows * game.cols}`),
         ],
       }),
     );

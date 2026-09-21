@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { analyzeConfiguration } from '../../src/core/analysis.js';
 import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
-import { isKnownStructure } from '../../src/core/known-structures.js';
+import { materializeSubstance } from '../../src/core/library.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
 import { createSpawner } from '../../src/game/bag.js';
@@ -29,6 +29,7 @@ import {
   legalMoves,
   makeTile,
   move,
+  relinkTiles,
   restart,
   restoreState,
   retargetTile,
@@ -148,38 +149,53 @@ test('无效方向不消耗步数，也不生成新块', () => {
   assert.equal(game.step, before.step + 1);
 });
 
-test('链式合并与单次合并、同时触发的行为可区分', () => {
-  const layouts = [['C', 'H', 'H', 'O']];
-  const results = {};
-  for (const mode of ['single', 'chain', 'any']) {
-    const { game } = gameWith('atom', { merge: { mode, maxChainDepth: 6 }, spawn: { timing: 'manual' } }, 'merge-' + mode);
-    setBoard(game, layouts);
-    const result = move(game, 'left');
-    assert.equal(result.moved, true);
-    for (const merge of result.merges) {
-      const a = game.library.byFormula.get(merge.a);
-      const b = game.library.byFormula.get(merge.b);
-      const product = game.library.byFormula.get(merge.product);
-      assert.deepEqual(addCounts(a.counts, b.counts), product.counts, '每次合并都必须守恒');
-    }
-    results[mode] = {
-      tiles: occupiedCount(game.board),
-      merges: result.merges.length,
-      keys: readBoard(game)[0].filter(Boolean),
-    };
-  }
-  assert.equal(results.single.merges, 1, '单次模式一条线只合并一次');
-  assert.equal(results.single.tiles, 3);
-  assert.ok(results.chain.merges >= results.single.merges, '链式模式至少与单次模式合并次数相同');
-  assert.ok(results.chain.tiles <= results.single.tiles, '链式模式留下的方块不会更多');
-  assert.ok(results.any.tiles <= 2, '同时触发模式下两个相邻对可以一起反应');
+test('一行内先试四连合成，再退到三连与二连', () => {
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'fold');
+
+  // Four cells that can be folded all the way through are consumed by a single fold.
+  setBoard(game, [['CH2O', 'CH2O', 'CH2O', 'CH2O']]);
+  const four = move(game, 'left');
+  assert.equal(four.moved, true);
+  assert.equal(four.merges.length, 1, '四个方块一次折成一个，只记一段');
+  assert.equal(four.merges[0].cells, 4);
+  assert.deepEqual(four.merges[0].keys, ['CH2O', 'CH2O', 'CH2O', 'CH2O']);
+  assert.deepEqual(readBoard(game)[0].filter(Boolean), ['C4H8O4']);
+
+  // The fourth step of the fold is impossible here (C3H6O3 + C2H6O2 is neither a substance the
+  // world holds nor a sugar), so the resolution falls back to a run of three.
+  setBoard(game, [['CH2O', 'CH2O', 'CH2O', 'C2H6O2']]);
+  const three = move(game, 'left');
+  assert.equal(three.merges.length, 1);
+  assert.equal(three.merges[0].cells, 3, '四连折不通时必须退到三连');
+  assert.deepEqual(readBoard(game)[0].filter(Boolean), ['C3H6O3', 'C2H6O2']);
+
+  // The third step is impossible here, so the run of three fails as well and a pair is used.
+  setBoard(game, [['CH2O', 'CH2O', 'C2H6O2', null]]);
+  const two = move(game, 'left');
+  assert.equal(two.merges.length, 1);
+  assert.equal(two.merges[0].cells, 2, '三连折不通时必须退到二连');
+  assert.deepEqual(readBoard(game)[0].filter(Boolean), ['C2H4O2', 'C2H6O2']);
 });
 
-test('棋盘满且反应表关闭时对局继续', () => {
-  const { game } = gameWith('atom', {
-    initial: { tileCount: 16 },
-    reaction: { tableEnabled: false },
-  }, 'full');
+test('产物落在靠近滑动方向的一端', () => {
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'direction');
+  setBoard(game, [['C2H4O2', 'C2H4O2', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  assert.equal(game.board.cells[0]?.key, 'C4H8O4', '向左滑动时产物落在最左格');
+
+  setBoard(game, [['C2H4O2', 'C2H4O2', null, null]]);
+  assert.equal(move(game, 'right').moved, true);
+  assert.equal(game.board.cells[game.cols - 1]?.key, 'C4H8O4', '向右滑动时产物落在最右格');
+});
+
+test('棋盘占满且没有任何可合成对时对局继续', () => {
+  // Water is neither a sugar nor able to pair up into something this preset holds, so a board filled
+  // with it cannot combine and cannot move either.
+  const { game } = gameWith('atom', { initial: { tileCount: 16 }, spawn: { timing: 'manual' } }, 'full');
+  game.board.cells.fill(null);
+  for (let index = 0; index < game.rows * game.cols; index += 1) {
+    game.board.cells[index] = makeTile(game, game.library.index.get('H2O'));
+  }
   assert.equal(isFull(game.board), true);
   assert.equal(hasReactionPair(game), false);
   assert.equal(legalMoves(game).length, 0);
@@ -326,27 +342,16 @@ test('合成出 (CH2O)x 家族不会结束对局', () => {
   assert.equal('endKey' in game, false, '对局状态里不存在结束原因字段');
 });
 
-test('棋盘满且没有可反应邻对时仍然可以继续操作', () => {
-  const { game } = gameWith('atom', {
-    reaction: { tableEnabled: false },
-    initial: { tileCount: 15 },
-  }, 'stall');
-  // Once the last empty cell is filled, no legal slide exists anywhere on the board.
-  const free = game.board.cells.findIndex((cell) => cell === null);
-  game.board.cells[free] = makeTile(game, game.library.index.get('C'));
-  assert.equal(isFull(game.board), true);
-  assert.equal(hasReactionPair(game), false);
-  assert.equal(legalMoves(game).length, 0);
-  assert.equal(move(game, 'left').moved, false, '没有合法走子时不应消耗步数');
-  assert.equal(game.step, 0);
-  // With the reaction table on, the very same board becomes movable again, which shows the match was never judged finished.
-  const revived = gameWith('atom', { initial: { tileCount: 15 } }, 'stall-revived');
-  revived.game.board.cells.fill(null);
-  for (let index = 0; index < revived.game.board.cells.length; index += 1) {
-    revived.game.board.cells[index] = makeTile(revived.game, revived.game.library.index.get(index % 2 === 0 ? 'C' : 'O'));
-  }
-  assert.equal(hasReactionPair(revived.game), true);
-  assert.equal(move(revived.game, 'left').moved, true);
+test('相邻但不构成任何合成的方块只发生位移', () => {
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'no-pair');
+  // A sugar plus glycol is neither a substance this preset holds nor a sugar composition, so the two
+  // tiles travel but never combine.
+  setBoard(game, [['C6H12O6', 'C2H6O2', null, null]]);
+  assert.equal(hasReactionPair(game), false, '这一对相加既不落在世界里也不是糖');
+  assert.equal(move(game, 'right').moved, true, '没有合成时棋盘仍然可以位移');
+  assert.equal(occupiedCount(game.board), 2, '位移不会吞掉方块');
+  assert.deepEqual(readBoard(game)[0].filter(Boolean), ['C6H12O6', 'C2H6O2']);
+  assert.equal(game.step, 1);
 });
 
 test('倒计时归零、棋盘占满、无合法走子都不会结束对局', () => {
@@ -394,29 +399,10 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
   for (const key of presets) {
     const base = presetConfig(key);
     const assets = assetsOf(base);
-    const familyOnlyAtoms = base.reaction?.familyOnlyAtoms ?? 12;
-
-    // The derived rule table must not produce any unfamiliar large molecule: a product with >= threshold atoms can only be a target state or a known stable structure.
-    for (const rule of assets.table.rules) {
-      const product = assets.library.substances[rule.product];
-      if (product.atoms < familyOnlyAtoms) continue;
-      assert.ok(
-        product.familyX > 0 || isKnownStructure(product.key),
-        `${key}：${product.key} 既不是目标态也不是已知稳定结构，不应出现在规则表里`,
-      );
-      if (product.familyX > 0) {
-        const a = assets.library.substances[rule.a];
-        const b = assets.library.substances[rule.b];
-        assert.ok(
-          a.familyX > 0 && b.familyX > 0,
-          `${key}：${product.key} 必须由两个目标态合成，实际 ${a.key} + ${b.key}`,
-        );
-      }
-    }
 
     // The target family must be reachable in every preset, otherwise the player can never push the synthesis forward.
     // Presets that do not spawn single atoms may put the target state straight into the spawn pool; there is no synthesis chain in that case, so both sources are accepted.
-    const analysis = analyzeConfiguration(base, assets.library, assets.table);
+    const analysis = analyzeConfiguration(base, assets.library);
     assert.equal(analysis.family.reachable, true, `${key}：目标态家族必须可达`);
     const poolFormulas = new Set(analysis.pool.entries.map((entry) => entry.formula));
     assert.ok(
@@ -433,10 +419,14 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
         const result = move(game, options[rng.nextInt(0, options.length - 1)]);
         assert.equal(result.moved, true, `${key}：合法方向必须产生位移`);
         for (const merge of result.merges) {
-          const a = assets.library.byFormula.get(merge.a);
-          const b = assets.library.byFormula.get(merge.b);
+          const reactants = merge.keys.map((formula) => assets.library.byFormula.get(formula));
           const product = assets.library.byFormula.get(merge.product);
-          assert.deepEqual(addCounts(a.counts, b.counts), product.counts, `${key}：合并必须守恒`);
+          assert.equal(merge.cells, reactants.length, `${key}：段长必须与反应物个数一致`);
+          const total = reactants.reduce(
+            (counts, item) => addCounts(counts, item.counts),
+            new Array(assets.elements.length).fill(0),
+          );
+          assert.deepEqual(total, product.counts, `${key}：合成必须守恒`);
           assert.notEqual(product.status, STATUS.DISABLED, `${key}：禁用态不能被合成`);
         }
         assert.ok(occupiedCount(game.board) <= game.rows * game.cols);
@@ -448,6 +438,51 @@ test('全部预设长时间随机走子保持规则不变量且永不结束', ()
       assert.equal('reason' in game, false, `${key}：对局不记录结束原因`);
     }
   }
+});
+
+test('超出枚举范围的阶梯成员在重新装配后保留下来', () => {
+  // A tile stores the index of its substance, and a library assembled later does not hold a ladder
+  // member that came into being during the round. Both a configuration edit and a reload reassemble
+  // the library, so both have to bring the member back instead of dropping the tile the round was
+  // about.
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'relink');
+  setBoard(game, [['C6H12O6', 'C6H12O6', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  const sugar = game.board.cells.find((tile) => tile?.key === 'C12H24O12');
+  assert.ok(sugar, '两个葡萄糖必须合成 C12H24O12');
+  assert.equal(game.library.index.has('C12H24O12'), true, '它应当已经在运行时物质库里');
+
+  // A configuration edit reassembles the library from the configuration, which only enumerates the
+  // first levels of the ladder.
+  const reassembled = assetsOf(presetConfig('standard'));
+  assert.equal(reassembled.library.index.has('C12H24O12'), false, '重新装配得到的库不含这一级');
+  game.library = reassembled.library;
+  const dropped = relinkTiles(game, (counts) => materializeSubstance(game.library, counts));
+  assert.equal(dropped, 0, '阶梯成员不该被当作未定义物质移除');
+  const kept = game.board.cells.find((tile) => tile?.key === 'C12H24O12');
+  assert.ok(kept, '重新对齐之后方块必须还在棋盘上');
+  assert.equal(
+    game.library.substances[kept.substance].key,
+    'C12H24O12',
+    '方块的下标必须重新指向正确的物质',
+  );
+  assert.equal(kept.familyX > 0, true);
+
+  // The same pass runs after a stored round is restored.
+  const snapshot = snapshotState(game);
+  const fresh = gameWith('standard', { spawn: { timing: 'manual' } }, 'relink-restore');
+  restoreState(fresh.game, snapshot);
+  const stillThere = fresh.game.board.cells.find((tile) => tile?.key === 'C12H24O12');
+  assert.ok(stillThere, '快照里应当带着这个方块');
+  assert.equal(fresh.game.library.index.has('C12H24O12'), false, '新库不含这一级');
+  const relinkedDropped = relinkTiles(fresh.game, (counts) => materializeSubstance(fresh.game.library, counts));
+  assert.equal(relinkedDropped, 0);
+  const restoredTile = fresh.game.board.cells.find((tile) => tile?.key === 'C12H24O12');
+  assert.equal(
+    fresh.game.library.substances[restoredTile.substance].key,
+    'C12H24O12',
+    '恢复之后下标同样必须对齐',
+  );
 });
 
 test('快照与恢复可以精确还原对局', () => {

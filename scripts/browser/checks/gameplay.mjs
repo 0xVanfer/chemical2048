@@ -107,7 +107,9 @@ async function checkLessonOnDoubleTap(client, ctx) {
   else {
     if (lesson.lessons !== 1) problems.push(`讲解弹层里应当恰好有一篇讲解，实际 ${lesson.lessons}`);
     if (lesson.text.length < 40) problems.push(`讲解内容过短：${lesson.text}`);
-    if (!lesson.text.includes('个原子')) problems.push(`讲解没有给出原子数：${lesson.text}`);
+    // Counting the atoms of the substance used to be part of the subtitle. Lesson prose may well
+    // mention atoms in prose, so the pattern looks for a number followed by that unit.
+    if (/\d+\s*个原子/.test(lesson.text)) problems.push(`讲解不该统计原子数：${lesson.text}`);
     steps.push(`双击方块：${lesson.title} → ${lesson.text.slice(0, 60)}…`);
     await screenshot(client, 'phone-lesson');
   }

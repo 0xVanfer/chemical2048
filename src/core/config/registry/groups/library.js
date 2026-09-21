@@ -86,6 +86,6 @@ export const LIBRARY_ENTRIES = [
   }),
   intEntry({ key: 'library.minAtoms', label: '物质最少原子数', group: '物质库', path: 'library.minAtoms', min: 1, max: MAX_ELEMENT_COUNT, fallback: 1 }),
   intEntry({ key: 'library.maxAtoms', label: '非目标态物质最多原子数', group: '物质库', path: 'library.maxAtoms', min: 1, max: MAX_ELEMENT_COUNT, fallback: 6 }),
-  intEntry({ key: 'library.familyMaxX', label: '目标态阶梯级数上限', group: '物质库', path: 'library.familyMaxX', min: 1, max: 6, fallback: 6 }),
+  intEntry({ key: 'library.familyMaxX', label: '目标态阶梯枚举深度（列出与哈希的范围）', group: '物质库', path: 'library.familyMaxX', min: 1, max: 6, fallback: 6 }),
   enumEntry({ key: 'library.order', label: '物质库排序', group: '物质库', path: 'library.order', values: LIBRARY_ORDER_MODE_TABLE, fallback: 'complexity' }),
 ];

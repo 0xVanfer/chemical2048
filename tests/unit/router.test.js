@@ -26,7 +26,7 @@ test('设置页与设置分区可以解析', () => {
 });
 
 test('分区键经过地址编码后可以还原', () => {
-  const route = { name: 'settings', section: '物质库 / 反应表' };
+  const route = { name: 'settings', section: '物质库 / UGC 内容' };
   const hash = routeHash(route);
   assert.equal(hash.includes(' '), false, `地址中不应出现空格：${hash}`);
   assert.deepEqual(parseRoute(hash), route);

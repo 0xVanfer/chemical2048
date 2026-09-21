@@ -29,19 +29,6 @@ export const RATE_LEVELS = Object.freeze([
   { key: 'custom', label: '自定义概率' },
 ]);
 
-/** Continuous-adjacency merge modes. */
-export const MERGE_MODES = Object.freeze([
-  { key: 'single', label: '仅二合一一次' },
-  { key: 'chain', label: '链式连续触发' },
-  { key: 'any', label: '任意相邻同时触发' },
-]);
-
-/** Direction in which a line is scanned for reactant pairs. */
-export const SCAN_ORDERS = Object.freeze([
-  { key: 'head', label: '从滑动方向一侧开始' },
-  { key: 'tail', label: '从另一端开始' },
-]);
-
 /**
  * When a stable-conditional substance actually starts its countdown.
  */
@@ -122,16 +109,5 @@ export const UGC_SPAWN_CONDITIONS = Object.freeze([
 export const LIBRARY_ORDER_MODE_TABLE = Object.freeze([
   { key: 'complexity', label: '按复杂度' },
   { key: 'target-first', label: '目标态优先' },
-]);
-
-/**
- * Reaction table generation modes, shared by the rule generator and the registry.
- * The table index is the value stored in the configuration hash.
- */
-export const REACTION_MODE_TABLE = Object.freeze([
-  { key: 'all', label: '全部守恒二合一' },
-  { key: 'targetPriority', label: '目标态产物优先' },
-  { key: 'blockedInterference', label: '阻断新增偏离' },
-  { key: 'custom', label: '仅 UGC 自定义' },
 ]);
 

@@ -11,6 +11,20 @@
  * - `complexity`: fewer atoms first, then element counts in element order;
  * - `target-first`: target family substances first, then single atoms, then the rest by
  *   complexity.
+ *
+ * Two groups are added on top of the enumeration because the limits must not be allowed to hide
+ * them:
+ *
+ * - the (CH2O)x ladder, which is the spine of the game and whose members must always be able to
+ *   add up to a higher member;
+ * - the compositions that are real, named molecules, which are exempt from the atom ceiling.
+ *
+ * The difference between the two matters. The element limits say which elements this world is made
+ * of and how much of each it holds, and a molecule that needs an element the world does not have
+ * cannot be built no matter how real it is, so that limit still applies. The atom ceiling says how
+ * large a combinatorial spill-over may get, and applying it to a named molecule would silently
+ * remove the molecule: with a ceiling of six atoms, propanoic acid is not enumerated at all, and
+ * every combination that needs it becomes impossible without anything reporting why.
  */
 
 import { MAX_ELEMENT_COUNT, DEFAULT_ELEMENTS } from './elements.js';
@@ -18,8 +32,10 @@ import {
   compareCounts,
   targetFamilyIndex,
   totalAtoms,
+  tryParseFormula,
 } from './formula.js';
-import { makeSubstance } from './substance.js';
+import { KNOWN_STRUCTURES } from './known-structures.js';
+import { makeSubstance, substanceKey } from './substance.js';
 import {
   DEFAULT_STATUS_POLICY,
   defaultStatusFor,
@@ -106,11 +122,26 @@ export function familyCounts(elements, familyMaxX) {
 }
 
 /**
+ * Check whether a composition stays inside the per element limits.
+ *
+ * Elements the configuration does not hold count as a limit of zero, so a composition that needs
+ * one of them never passes.
+ *
+ * @param {number[]} counts Atom counts in element order.
+ * @param {Record<string, number>} limits Upper atom count per element symbol.
+ * @param {string[]} elements Active element set.
+ * @returns {boolean} True when every element stays within its limit.
+ */
+function withinLimits(counts, limits, elements) {
+  return elements.every((symbol, position) => (counts[position] ?? 0) <= (limits[symbol] ?? 0));
+}
+
+/**
  * Enumerate every element-count combination inside the configured limits.
  *
  * Enumeration is depth first over the element set and independent of any substance list. The
- * target family ladder is appended afterwards, because its members are part of the game even when
- * they are larger than the atom ceiling.
+ * target family ladder and the known real molecules are appended afterwards, because both are part
+ * of the game even when they are larger than the atom ceiling.
  *
  * @param {object} config Library configuration.
  * @param {string[]} config.elements Active element set.
@@ -147,15 +178,31 @@ export function enumerateCounts(config) {
 
   walk(0, 0);
 
-  // Ladder members that the limits cut off are added on top, then the whole list is sorted, so the
-  // library order stays a pure function of the parameters.
+  // Additions past the ceiling are accepted once each, so the library order stays a pure function
+  // of the parameters no matter how the groups overlap the enumeration.
   const seen = new Set(results.map((vector) => vector.join(',')));
-  for (const vector of familyCounts(elements, config.familyMaxX ?? DEFAULT_LIBRARY_CONFIG.familyMaxX)) {
+  const append = (vector) => {
     const key = vector.join(',');
-    if (seen.has(key)) continue;
-    if (totalAtoms(vector) < minAtoms) continue;
+    if (seen.has(key)) return;
+    if (totalAtoms(vector) < minAtoms) return;
     seen.add(key);
     results.push(vector);
+  };
+
+  // The ladder is exempt from every limit: two members of the same depth have to be able to add up
+  // to the next depth, which is the main line of the game.
+  for (const vector of familyCounts(elements, config.familyMaxX ?? DEFAULT_LIBRARY_CONFIG.familyMaxX)) {
+    append(vector);
+  }
+
+  // Real molecules are exempt from the atom ceiling only, so the element limits still describe the
+  // world: a molecule that needs an element the world does not hold stays out, one that is merely
+  // larger than the spill-over ceiling stays in.
+  for (const entry of KNOWN_STRUCTURES) {
+    const parsed = tryParseFormula(entry.formula, elements);
+    if (!parsed.ok) continue;
+    if (!withinLimits(parsed.counts, limits, elements)) continue;
+    append(parsed.counts);
   }
 
   const order = config.order ?? 0;
@@ -348,5 +395,51 @@ export function addSubstance(library, counts, options = {}) {
  */
 export function libraryFormulas(library) {
   return library.substances.map((substance) => substance.key);
+}
+
+/**
+ * Bring a composition into being in a library that was assembled before it existed.
+ *
+ * The target ladder has no depth limit, so a member deeper than the enumerated range can be asked
+ * for while the game is running; this is what makes it exist. The record is appended in place so
+ * that every reference to the library stays valid and the indexes of the substances already in it
+ * are untouched, which matters because the board addresses substances by index.
+ *
+ * Such a substance never carries a stored state. The configuration hash covers the enumerated
+ * range only, and a ladder member is stable by construction, so there is nothing to store: the
+ * status follows from the composition, not from a configuration entry. Asking for a composition
+ * that already exists returns the existing index, which keeps the call idempotent.
+ *
+ * @param {object} library Library object.
+ * @param {number[]} counts Atom count per element.
+ * @returns {number} Index of the substance in the library.
+ */
+export function materializeSubstance(library, counts) {
+  const key = substanceKey(counts, library.elements);
+  const existing = library.index.get(key);
+  if (existing !== undefined) return existing;
+
+  const record = makeSubstance({
+    counts,
+    elements: library.elements,
+    color: defaultColorFor(
+      counts,
+      library.elements,
+      totalAtoms(counts),
+      targetFamilyIndex(counts, library.elements),
+    ),
+    policy: library.statusPolicy,
+  });
+
+  library.substances.push(record);
+  library.index.set(record.key, library.substances.length - 1);
+  library.byFormula.set(record.key, record);
+  if (record.whitelisted) library.whitelist.push(record.key);
+  if (record.canSpawn) library.spawnable.push(record.key);
+  library.stats.total += 1;
+  if (record.status === STATUS.DISABLED) library.stats.disabled += 1;
+  if (record.ticks > 0) library.stats.unstable += 1;
+  if (record.familyX > 0) library.stats.targetFamily += 1;
+  return library.substances.length - 1;
 }
 

@@ -12,7 +12,7 @@ import { assetsOf } from '../../core/config/index.js';
 import { ARCHIVE_MODES, IMPORT_CONFLICTS } from '../../core/config/options.js';
 import { actionButton, analysisBlock, summaryBlock, validationBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-6';
+import { notify, notifyError } from '../notifications.js?v=20260921-1';
 import { saveNamed } from '../storage.js';
 
 /**
@@ -125,7 +125,6 @@ export function createImportExportPanel(app, context) {
       { label: '校验码', value: parsed.checksumOk ? '通过' : '不匹配' },
       { label: '棋盘', value: summary.board },
       { label: '物质', value: `${summary.substanceTotal} 种` },
-      { label: '规则', value: `${summary.ruleTotal} 条` },
       { label: '附加数据', value: parsed.payload ? '有' : '无' },
     ]));
     importReport.append(validationBlock(validation));

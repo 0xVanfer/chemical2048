@@ -13,4 +13,4 @@
 
 export { REGISTRY } from './entries.js';
 export { createContext, describeConfig, measureConfig, runDecode, runEncode } from './runtime.js';
-export { RULE_STATE_DIGITS, SUBSTANCE_STATE_DIGITS } from './steps.js';
+export { SUBSTANCE_STATE_DIGITS } from './steps.js';

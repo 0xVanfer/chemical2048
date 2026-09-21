@@ -12,9 +12,9 @@
 
 import { summarizeConfig } from '../../core/config/index.js';
 import { el, shortHash } from '../dom.js';
-import { notify } from '../notifications.js?v=20260920-6';
+import { notify } from '../notifications.js?v=20260921-1';
 import { summaryBlock } from '../panels/shared.js';
-import { sectionByKey, SETTINGS_SECTIONS } from './sections.js';
+import { sectionByKey, SETTINGS_SECTIONS } from './sections.js?v=20260921-1';
 
 /**
  * Create the settings page.
@@ -94,7 +94,6 @@ export function createSettingsPage(input) {
       summaryBlock([
         { label: '棋盘', value: summary.board },
         { label: '物质', value: `${summary.substanceTotal} 种` },
-        { label: '启用规则', value: `${summary.ruleEnabled} / ${summary.ruleTotal}` },
         { label: '倒计时', value: summary.countdown },
       ]),
       el('div.hash-row', {

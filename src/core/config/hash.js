@@ -127,7 +127,7 @@ export function decodeConfig(id, options = {}) {
       digits: unpacked.digits,
       version: parsed.version,
     });
-    if (!roundTripOk) warnings.push('配置往返校验未通过，可能是规则表在编解码之间发生了变化');
+    if (!roundTripOk) warnings.push('配置往返校验未通过，可能是物质库在编解码之间发生了变化');
   } catch (error) {
     roundTripOk = false;
     warnings.push(`配置往返校验失败：${error.message}`);

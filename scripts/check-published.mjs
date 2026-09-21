@@ -19,6 +19,10 @@ import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listPublishedFiles } from './published-content.mjs';
 
+// The inventory of what a publish serves lives in published-content.mjs: this check, the deployment
+// configuration check and the tests all read it from there, so a file can never be treated as
+// published by one of them and as private by another.
+
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** Maximum number of module graph problems reported before the rest is summarised. */
@@ -36,32 +40,6 @@ function readBaseUrl() {
     process.exit(2);
   }
   return argument.endsWith('/') ? argument : `${argument}/`;
-}
-
-/**
- * List every file that a publish has to serve.
- *
- * @returns {Promise<string[]>} Absolute file paths.
- */
-async function listPublishedFiles() {
-  const files = [];
-  for (const source of PUBLISHED_SOURCES) {
-    const absolute = join(projectRoot, source);
-    if (!TRACKED_EXTENSIONS.some((extension) => absolute.endsWith(extension))) {
-      // A directory: walk it for tracked files.
-      const walk = async (directory) => {
-        for (const entry of await readdir(directory, { withFileTypes: true })) {
-          const full = join(directory, entry.name);
-          if (entry.isDirectory()) await walk(full);
-          else if (TRACKED_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) files.push(full);
-        }
-      };
-      await walk(absolute);
-      continue;
-    }
-    files.push(absolute);
-  }
-  return files.sort();
 }
 
 /**

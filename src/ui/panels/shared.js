@@ -183,19 +183,9 @@ export function analysisBlock(analysis) {
     }),
     el('div.item', {
       children: [
-        chip(analysis.cycles.acyclic ? '无循环依赖' : '存在循环', analysis.cycles.acyclic ? 'ok' : 'error'),
-        el('span.grow', {
-          text: analysis.cycles.acyclic
-            ? '反应图无环，符合原子守恒的单调增长特性。'
-            : analysis.cycles.cycles.map((cycle) => cycle.join(' → ')).join('；'),
-        }),
-      ],
-    }),
-    el('div.item', {
-      children: [
         chip(`可达 ${summary.reachable} / ${summary.substances}`, summary.reachable === summary.substances ? 'ok' : 'warn'),
         el('span.grow', {
-          text: `生成池 ${summary.seedSize} 项，启用规则 ${summary.enabledRules} 条，不可达物质 ${summary.unreachable} 种。`,
+          text: `生成池 ${summary.seedSize} 项，可合成组合 ${summary.pairs} 组，不可达物质 ${summary.unreachable} 种。`,
         }),
       ],
     }),
@@ -205,7 +195,7 @@ export function analysisBlock(analysis) {
         el('span.grow', {
           text: analysis.family.witness.length > 0
             ? analysis.family.witness.join('；')
-            : '没有找到任何进入 (CH2O)x 家族的合成路径，请检查生成池与反应表。',
+            : '没有找到任何进入糖类家族的合成路径，请检查生成池与元素上限。',
         }),
       ],
     }),

@@ -80,30 +80,6 @@ export function buildBagItems(context) {
 }
 
 /**
- * Collect user generated reaction drafts in a form that can be encoded.
- *
- * @param {object} context Codec context.
- * @returns {Array<{aCounts: number[], bCounts: number[]}>} Reaction drafts.
- */
-export function buildUgcReactionItems(context) {
-  const elements = context.elements ?? DEFAULT_ELEMENTS;
-  const output = [];
-  for (const draft of context.config.ugc?.reactions ?? []) {
-    const a = context.library.index.get(draft.a);
-    const b = context.library.index.get(draft.b);
-    if (a === undefined || b === undefined) {
-      context.warnings.push(`UGC 反应 ${String(draft.a)} + ${String(draft.b)} 的反应物不在物质库中，已忽略`);
-      continue;
-    }
-    output.push({
-      aCounts: context.library.substances[a].counts.slice(0, elements.length),
-      bCounts: context.library.substances[b].counts.slice(0, elements.length),
-    });
-  }
-  return output;
-}
-
-/**
  * Collect user generated spawn rules in a form that can be encoded.
  *
  * @param {object} context Codec context.

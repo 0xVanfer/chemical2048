@@ -43,7 +43,9 @@ export async function checkSettingsIndex(client, ctx) {
   if (!settingsOpen.playHidden) problems.push('进入设置后游戏视图仍然参与显示');
   if (settingsOpen.settingsHidden) problems.push('设置视图没有显示');
   if (settingsOpen.boardHeight !== 0) problems.push(`进入设置后棋盘仍然占据 ${settingsOpen.boardHeight}px`);
-  if (settingsOpen.cards.length !== 7) problems.push(`设置分区应当是 7 项，实际 ${settingsOpen.cards.length}`);
+  if (settingsOpen.cards.length !== SECTIONS.length) {
+    problems.push(`设置分区应当是 ${SECTIONS.length} 项，实际 ${settingsOpen.cards.length}`);
+  }
   if (settingsOpen.bodyScroll > settingsOpen.viewportHeight + 1) {
     problems.push(`设置页把整页撑出滚动 ${settingsOpen.bodyScroll} > ${settingsOpen.viewportHeight}`);
   }

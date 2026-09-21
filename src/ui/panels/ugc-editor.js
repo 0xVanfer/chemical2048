@@ -1,21 +1,22 @@
 /**
  * UGC editor.
  *
- * User generated content extends a configuration with new substances, new reactions and special
- * generation rules. Everything typed here goes through the same validation as imported content:
- * the formula must be canonical element-count notation, a reaction must respect atom conservation,
- * and a referenced substance must exist in the library. The panel also shows the graph analysis so
- * a broken extension is visible at once.
+ * User generated content extends a configuration with new substances and special generation rules.
+ * Everything typed here goes through the same validation as imported content: the formula must be
+ * canonical element-count notation and a referenced substance must exist in the library. The panel
+ * also shows the reachability analysis so a broken extension is visible at once.
+ *
+ * New combinations are deliberately not part of this panel. Whether two substances combine is
+ * computed from their compositions, so adding a substance is all it takes to make the combinations
+ * that involve it possible; there is no rule to write.
  */
 
 import { validateConfigAssets } from '../../core/config/validate-config.js';
 import { UGC_SPAWN_CONDITIONS, RATE_LEVELS } from '../../core/config/options.js';
-import { formatFormula, tryParseFormula } from '../../core/formula.js';
-import { validateReaction } from '../../core/reactions.js';
 import { validateSubstanceDraft } from '../../core/substance.js';
 import { actionButton, analysisBlock, summaryBlock, textInput } from './shared.js';
 import { checkbox, chip, el, select } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260920-6';
+import { notify, notifyError } from '../notifications.js?v=20260921-1';
 
 /**
  * Build the UGC section.
@@ -25,7 +26,7 @@ import { notify, notifyError } from '../notifications.js?v=20260920-6';
  * @returns {{ title: string, subtitle: string, body: HTMLElement[], actions: HTMLElement[], render: () => void }} Section.
  */
 export function createUgcEditor(app, context) {
-  const draft = { substance: '', reactionA: '', reactionB: '', spawnFormula: '' };
+  const draft = { substance: '', spawnFormula: '' };
   const container = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '14px' } });
 
   /**
@@ -76,10 +77,9 @@ export function createUgcEditor(app, context) {
 
     const summary = summaryBlock([
       { label: 'UGC 物质', value: String((ugc.substances ?? []).length) },
-      { label: 'UGC 反应', value: String((ugc.reactions ?? []).length) },
       { label: '特殊生成规则', value: String((ugc.spawnRules ?? []).length) },
       { label: '物质库', value: `${library.substances.length} 种` },
-      { label: '启用规则', value: `${app.assets.table.stats.enabled} 条` },
+      { label: '可合成组合', value: `${validation.analysis?.summary.pairs ?? 0} 组` },
     ]);
 
     const substanceSection = el('div.field', {
@@ -122,55 +122,6 @@ export function createUgcEditor(app, context) {
           ],
         }),
         buildSubstanceList(),
-      ],
-    });
-
-    const reactionSection = el('div.field', {
-      children: [
-        el('span.label', { text: '自定义反应（产物按原子守恒自动推导）' }),
-        el('div.row', {
-          children: [
-            textInput({
-              value: draft.reactionA,
-              placeholder: '反应物 A',
-              onChange: (value) => {
-                draft.reactionA = value;
-              },
-            }),
-            textInput({
-              value: draft.reactionB,
-              placeholder: '反应物 B',
-              onChange: (value) => {
-                draft.reactionB = value;
-              },
-            }),
-            actionButton('添加反应', () => {
-              const a = tryParseFormula(draft.reactionA.toUpperCase(), app.assets.elements);
-              const b = tryParseFormula(draft.reactionB.toUpperCase(), app.assets.elements);
-              if (!a.ok || !b.ok) {
-                notifyError('元素计数式不合法', !a.ok ? a.error.message : b.error.message);
-                return;
-              }
-              const productCounts = a.counts.map((value, index) => value + (b.counts[index] ?? 0));
-              const check = validateReaction({ aCounts: a.counts, bCounts: b.counts, productCounts }, library);
-              if (!check.ok) {
-                notifyError('反应未通过校验', check.errors.join('；'));
-                return;
-              }
-              const keyA = formatFormula(a.counts, app.assets.elements);
-              const keyB = formatFormula(b.counts, app.assets.elements);
-              app.commit((cfg) => {
-                cfg.ugc = cfg.ugc ?? {};
-                cfg.ugc.reactions = [...(cfg.ugc.reactions ?? []), { a: keyA, b: keyB }];
-              }, { quiet: true });
-              notify('success', '已添加 UGC 反应', `${keyA} + ${keyB} → ${check.product}`);
-              draft.reactionA = '';
-              draft.reactionB = '';
-              render();
-            }),
-          ],
-        }),
-        buildReactionList(),
       ],
     });
 
@@ -218,9 +169,8 @@ export function createUgcEditor(app, context) {
       summary,
       toggles,
       substanceSection,
-      reactionSection,
       spawnSection,
-      el('div.field', { children: [el('span.label', { text: '可达性与循环分析' }), analysisBlock(validation.analysis)] }),
+      el('div.field', { children: [el('span.label', { text: '可达性分析' }), analysisBlock(validation.analysis)] }),
       el('p.hint', {
         text: '所有 UGC 内容都参与配置哈希；也可以放进导入导出面板的附加数据块里一起分享。禁止官能团式、结构简式与缩写式写法，例如 COOH、CH3OH 都是非法输入。',
       }),
@@ -243,30 +193,6 @@ export function createUgcEditor(app, context) {
           actionButton('删除', () => {
             app.commit((config) => {
               config.ugc.substances = config.ugc.substances.filter((_, position) => position !== index);
-            }, { quiet: true });
-            render();
-          }),
-        ],
-      })),
-    });
-  };
-
-  /**
-   * Build the UGC reaction list.
-   *
-   * @returns {HTMLElement} List element.
-   */
-  const buildReactionList = () => {
-    const items = app.config.ugc?.reactions ?? [];
-    if (items.length === 0) return el('div.list', { children: [el('p.hint', { text: '还没有自定义反应。' })] });
-    return el('div.list', {
-      children: items.map((item, index) => el('div.item', {
-        children: [
-          chip('反应', 'warn'),
-          el('span.grow.mono', { text: `${item.a} + ${item.b}` }),
-          actionButton('删除', () => {
-            app.commit((config) => {
-              config.ugc.reactions = config.ugc.reactions.filter((_, position) => position !== index);
             }, { quiet: true });
             render();
           }),
@@ -304,7 +230,7 @@ export function createUgcEditor(app, context) {
   render();
   return {
     title: 'UGC 内容',
-    subtitle: '定义新物质、新反应与特殊生成规则，全部内容参与配置哈希',
+    subtitle: '定义新物质与特殊生成规则，全部内容参与配置哈希',
     body: [container],
     actions: [actionButton('返回设置', () => context.close())],
     render,

@@ -200,14 +200,14 @@ test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', ()
   assert.equal(environment.errors.length, 0);
 });
 
-test('对局信息区展示四项统计，且不展示配置 ID、目标与状态', () => {
+test('对局信息区只展示玩家能动用的统计，且不展示配置 ID、目标与状态', () => {
   const hud = environment.byId.get('hud');
   assert.equal(hud.querySelectorAll('.hash').length, 0, '对局中不得显示配置 ID');
   assert.equal(hud.querySelectorAll('.hash-row').length, 0, '对局中不得出现配置 ID 行');
   const labels = hud.querySelectorAll('.stat .label').map((node) => node.collectText().trim());
-  assert.deepEqual(labels, ['步数', '最高产物', '最高 x', '棋盘占用'], '四项统计在任何宽度下都必须齐全');
+  assert.deepEqual(labels, ['步数', '最高产物'], '信息区只保留步数与最高产物');
   const text = hud.collectText();
-  for (const forbidden of ['配置 ID', '目标', '状态', '认输']) {
+  for (const forbidden of ['配置 ID', '目标', '状态', '认输', '最高 x', '棋盘占用']) {
     assert.equal(text.includes(forbidden), false, `对局信息区不得出现「${forbidden}」`);
   }
 });
@@ -248,34 +248,39 @@ test('方块次行显示不稳定剩余步数，不再显示原子数量', () =>
 test('把单个原子改成不稳定后，方块立刻显示剩余步数并按时衰减', () => {
   // A single atom is a real structure and therefore stable by default; switching it to unstable
   // for 3 steps must put the tiles already on the board into a countdown immediately.
-  openSettings();
-  const setStatus = (formula, status) => {
-    openSettings();
-    const section = openSection('物质库');
+  const substanceRow = (section, formula) => {
     const row = section.querySelectorAll('table.grid tbody tr')
       .find((item) => String(item.children[0]?.collectText() ?? '').trim() === formula);
     assert.ok(row, `物质库应当有 ${formula} 这一行`);
+    return row;
+  };
+  const setStatus = (formula, status) => {
+    openSettings();
+    const row = substanceRow(openSection('物质库'), formula);
     const select = row.querySelectorAll('select')[0];
     assert.ok(select, `${formula} 行应当有状态下拉框`);
     select.value = String(status);
     select.dispatch({ type: 'change' });
   };
-  const setReactionTable = (enabled) => {
+  // The substance table holds three permission switches per row in a fixed order: spawn, react,
+  // product. Reacting is the second one.
+  const setReactable = (formula, value) => {
     openSettings();
-    const toggle = openSection('反应表').querySelectorAll('input')
-      .find((node) => node.attributes.get('type') === 'checkbox');
-    assert.ok(toggle, '反应表分区应当提供启用开关');
-    toggle.checked = enabled;
-    toggle.dispatch({ type: 'change', target: toggle });
+    const row = substanceRow(openSection('物质库'), formula);
+    const box = row.querySelectorAll('input')[1];
+    assert.ok(box, `${formula} 行应当有「可反应」开关`);
+    box.checked = value;
+    box.dispatch({ type: 'change', target: box });
   };
 
   try {
     for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.UNSTABLE_3);
-    // Merging would replace the opening tiles with their products, and a product is a different
+    // Combining would replace the opening tiles with their products, and a product is a different
     // substance with a status of its own, so it cannot be expected to carry the countdown of the
-    // tiles it came from. With the reaction table off the board only slides, which is what makes
-    // "a tile that was already there lost one step" hold every time instead of most of the time.
-    setReactionTable(false);
+    // tiles it came from. Forbidding the three single atoms from reacting leaves the board able to
+    // slide but not to combine, which is what makes "a tile that was already there lost one step"
+    // hold every time instead of most of the time.
+    for (const formula of ['C', 'H', 'O']) setReactable(formula, false);
     openSettingsIndex();
     backToGame();
 
@@ -311,9 +316,9 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
       assert.equal(/原子/.test(text), false, '不得回退到显示原子数量');
     }
   } finally {
-    // Put the status and the reaction table back so later cases are unaffected.
+    // Put the statuses and the reaction permissions back so later cases are unaffected.
     for (const formula of ['C', 'H', 'O']) setStatus(formula, STATUS.STABLE);
-    setReactionTable(true);
+    for (const formula of ['C', 'H', 'O']) setReactable(formula, true);
     openSettingsIndex();
     backToGame();
   }
@@ -459,10 +464,12 @@ test('双击棋盘上的方块打开小课堂讲解', () => {
   assert.equal(dialog.querySelectorAll('.lesson').length, 1, '弹层里应当恰好有一篇讲解');
   const text = dialog.collectText();
   assert.ok(text.length > 40, `讲解应当有实质内容，实际 ${text.length} 字`);
-  assert.match(text, /个原子/, '讲解应当给出该物质的原子数');
-  // A single atom has no reaction that produces it, only things it can become; at least one of the
-  // two must appear.
-  assert.match(text, /怎么合成|还能变成/, '讲解应当给出反应线索');
+  // Counting the atoms of the substance used to be part of the subtitle. Lesson prose may well
+  // mention atoms in prose, so the pattern looks for a number followed by that unit.
+  assert.equal(/\d+\s*个原子/.test(text), false, '讲解不应统计该物质的原子数');
+  // A single atom has no combination that produces it, only things it can become; at least one of
+  // the two must appear.
+  assert.match(text, /怎么合成|还能变成/, '讲解应当给出合成线索');
 
   buttonByLabel(dialog, '知道了').click();
   assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
@@ -534,8 +541,8 @@ test('设置入口进入独立的设置页，游戏视图同时隐藏', () => {
   assert.equal(settings.querySelectorAll('.board').length, 0, '设置页不得包含棋盘');
   assert.equal(settings.querySelectorAll('.tile').length, 0, '设置页不得包含方块');
   const cards = settings.querySelectorAll('.settings-card').map((node) => node.collectText());
-  assert.equal(cards.length, 7, `设置分区应当有 7 项，实际 ${cards.length}`);
-  for (const name of ['小课堂', '默认配置与预设', '导入与导出', '物质库', '反应表', 'UGC 内容', '调试面板']) {
+  assert.equal(cards.length, 6, `设置分区应当有 6 项，实际 ${cards.length}`);
+  for (const name of ['小课堂', '默认配置与预设', '导入与导出', '物质库', 'UGC 内容', '调试面板']) {
     assert.ok(cards.some((text) => text.includes(name)), `设置索引缺少「${name}」`);
   }
 });
@@ -586,20 +593,18 @@ test('物质库分区改状态会立即重算哈希', () => {
   assertSurface('settings');
 });
 
-test('反应表分区可以筛选并切换整表开关', () => {
-  const section = openSection('反应表');
-  assert.match(section.collectText(), /规则总数/);
-  const tableToggle = section.querySelectorAll('input')
-    .find((node) => node.attributes.get('type') === 'checkbox');
-  assert.ok(tableToggle, '反应表分区应当提供启用开关');
-  const rows = section.querySelectorAll('table.grid tbody tr');
-  assert.ok(rows.length > 10, `反应表应当有若干规则，实际 ${rows.length}`);
-  const before = configIdText();
-  tableToggle.checked = false;
-  tableToggle.dispatch({ type: 'change', target: tableToggle });
-  assert.notEqual(configIdText(), before, '关闭反应表必须改变配置 ID');
-  tableToggle.checked = true;
-  tableToggle.dispatch({ type: 'change', target: tableToggle });
+test('物质库表格不再统计原子数与 x，设置索引里也不再出现反应表', () => {
+  const section = openSection('物质库');
+  const labels = section.querySelectorAll('table.grid thead th').map((node) => node.collectText().trim());
+  assert.deepEqual(
+    labels,
+    ['元素计数式', '结构名称', '状态', '可生成', '可反应', '可作产物'],
+    '物质库只保留可操作的列',
+  );
+  const text = section.collectText();
+  assert.equal(text.includes('原子数'), false, '物质库不得统计原子数');
+  assert.equal(/x\s*=/.test(text), false, '物质库不得展示 x');
+  assert.equal(openSettingsIndex().collectText().includes('反应表'), false, '设置里不应再出现反应表');
 });
 
 test('UGC 分区可以新增物质并写入哈希', () => {

@@ -1,57 +1,69 @@
 /**
- * Graph analysis of a substance library and its reaction table.
+ * Analysis of a substance library.
  *
- * Four questions are answered here, all of them required before a configuration can be
- * called playable:
- * - reachability: which substances can ever appear, starting from the generation pool and
- *   repeatedly combining two reachable substances;
- * - family reachability: whether any member of the (CH2O)x target family is inside that
- *   closure, together with the smallest reachable one and a witness chain that builds it;
- * - cycle detection: whether the reaction graph contains a cycle, which conservation makes
- *   impossible, so a cycle means a rule was written incorrectly;
- * - deadlock detection: whether a board state still contains any legal reaction.
+ * Two questions are answered here, both of them about a configuration rather than about a round:
+ * which substances can ever appear, and how far the target family can be built. Reachability starts
+ * from the generation pool and repeatedly combines two reachable substances; a substance is
+ * reachable when some pair of reachable substances adds up to it. Board geometry is ignored,
+ * because geometry only makes a reachable substance harder to build, never impossible.
  *
- * Reachability treats a substance as reachable when it can be produced by a rule whose two
- * reactants are reachable, which is the standard relaxation: the analysis ignores board
- * geometry because geometry only makes a reachable substance harder, never impossible.
+ * The walk is a single pass rather than a relaxation loop. A product always holds strictly more
+ * atoms than either of its reactants, so deciding substances in ascending atom count settles each
+ * one before anything that could depend on it: when a substance is reached, both of the reactants
+ * that could build it were already decided. That is also why the combination graph cannot contain a
+ * cycle, and why no cycle check exists here any more: a step that can only grow the molecule can
+ * never return to where it started.
  */
 
+import { combineProduct, complementCounts } from './combining.js';
 import { computeSpawnPool } from './spawn-pool.js';
+import { substanceKey } from './substance.js';
 
 /**
  * Compute the reachable substance set of a configuration.
  *
+ * @param {object} config Configuration object, used to derive the generation pool.
  * @param {object} library Library object.
- * @param {object} table Reaction table.
- * @param {object} config Configuration object.
  * @returns {{
  *   seed: string[],
  *   reachable: Set<string>,
  *   unreachable: string[],
  *   wasted: string[],
+ *   pairs: number,
  *   derivation: Map<string, {a: string, b: string}>
  * }} Reachability report.
  */
-export function analyzeReachability(library, table, config) {
+export function analyzeReachability(config, library) {
   const pool = computeSpawnPool(config, library);
   const seed = pool.entries.map((entry) => entry.formula);
   const reachable = new Set(seed);
   const derivation = new Map();
 
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const rule of table.rules) {
-      if (!rule.enabled || rule.experimental) continue;
-      const a = library.substances[rule.a];
-      const b = library.substances[rule.b];
-      const product = library.substances[rule.product];
-      if (!a || !b || !product) continue;
-      if (!reachable.has(a.key) || !reachable.has(b.key)) continue;
-      if (reachable.has(product.key)) continue;
+  const ascending = library.substances
+    .map((substance, index) => ({ index, atoms: substance.atoms }))
+    .sort((left, right) => left.atoms - right.atoms || left.index - right.index)
+    .map((entry) => entry.index);
+
+  for (const productIndex of ascending) {
+    const product = library.substances[productIndex];
+    if (reachable.has(product.key)) continue;
+    for (const firstIndex of ascending) {
+      const first = library.substances[firstIndex];
+      // Every reactant holds fewer atoms than the product, so the rest of the list cannot build it.
+      if (first.atoms >= product.atoms) break;
+      if (!reachable.has(first.key)) continue;
+      const complement = complementCounts(product.counts, first.counts);
+      if (!complement) continue;
+      const secondIndex = library.index.get(substanceKey(complement, library.elements));
+      if (secondIndex === undefined) continue;
+      if (!reachable.has(library.substances[secondIndex].key)) continue;
+      if (combineProduct(library, firstIndex, secondIndex) !== productIndex) continue;
       reachable.add(product.key);
-      derivation.set(product.key, { a: a.key, b: b.key });
-      changed = true;
+      derivation.set(product.key, {
+        a: first.key,
+        b: library.substances[secondIndex].key,
+      });
+      break;
     }
   }
 
@@ -59,39 +71,61 @@ export function analyzeReachability(library, table, config) {
     .filter((substance) => !reachable.has(substance.key))
     .map((substance) => substance.key);
 
-  // A substance that is neither in the pool nor reachable through any rule is inert: its
+  // A substance that is neither in the pool nor reachable through any combination is inert: its
   // status entry only takes part in the hash.
   const wasted = library.substances
     .filter((substance) => !reachable.has(substance.key) && substance.status !== 0)
     .map((substance) => substance.key);
 
-  return { seed, reachable, unreachable, wasted, derivation };
+  return { seed, reachable, unreachable, wasted, pairs: countCombinations(library), derivation };
+}
+
+/**
+ * Count the combinable pairs of a library.
+ *
+ * The count is taken over the whole library rather than over the reachable substances, because it
+ * answers "does this library hold any way to combine at all": a configuration that forbids its
+ * single atoms from reacting is a choice a player is allowed to make, while a library in which no
+ * two substances combine is broken.
+ *
+ * @param {object} library Library object.
+ * @returns {number} Number of unordered pairs that combine.
+ */
+function countCombinations(library) {
+  let total = 0;
+  for (let first = 0; first < library.substances.length; first += 1) {
+    for (let second = first; second < library.substances.length; second += 1) {
+      if (combineProduct(library, first, second) !== null) total += 1;
+    }
+  }
+  return total;
 }
 
 /**
  * Describe how far the (CH2O)x target family can be built with the current configuration.
  *
- * The report never decides an outcome: it states whether at least one family member is
- * inside the reachability closure, which one is the closest, how large x can grow under the
- * element limits, and one witness chain that leads to the closest member.
+ * The report never decides an outcome: it states whether any member of the family is inside the
+ * reachability closure, which one is the shallowest, and one witness chain that builds it. The
+ * depth of a member is an internal index and is not part of the message, because the interface
+ * names substances instead of numbering them.
  *
  * @param {object} library Library object.
  * @param {object} report Reachability report from analyzeReachability.
  * @returns {{
  *   reachable: boolean,
  *   closest: string,
- *   closestX: number,
- *   definedX: number,
- *   achievableX: number,
+ *   depth: number,
+ *   deepest: string,
  *   witness: string[],
  *   message: string
  * }} Target family analysis.
  */
 export function analyzeFamily(library, report) {
-  // The ladder is enumerated up to the configured depth regardless of the element limits, so the
-  // library itself is the only authority on how deep the family goes.
   const family = library.substances.filter((substance) => substance.familyX > 0);
-  const definedX = family.reduce((best, substance) => Math.max(best, substance.familyX), 0);
+  const deepest = family.reduce(
+    (best, substance) => (substance.familyX > (best?.familyX ?? 0) ? substance : best),
+    null,
+  );
   const candidates = family
     .filter((substance) => report.reachable.has(substance.key))
     .sort((left, right) => left.familyX - right.familyX);
@@ -99,12 +133,12 @@ export function analyzeFamily(library, report) {
   return {
     reachable: Boolean(best),
     closest: best?.key ?? '',
-    closestX: best?.familyX ?? 0,
-    definedX,
+    depth: best?.familyX ?? 0,
+    deepest: deepest?.key ?? '',
     witness: best ? witnessChain(best.key, report) : [],
     message: best
-      ? `(CH2O)x 家族可达，最近的目标态为 ${best.key}（x=${best.familyX}，物质库共定义 ${definedX} 级）`
-      : `(CH2O)x 家族不可达：物质库定义了 ${definedX} 级目标态，但生成池与反应表都到不了任何一级`,
+      ? `目标态可达，最近的目标态是 ${best.key}，最深可达 ${deepest?.key ?? best.key}`
+      : `目标态不可达：物质库最深处是 ${deepest?.key ?? '（无）'}，但生成池与合成都到不了任何一级`,
   };
 }
 
@@ -133,109 +167,26 @@ export function witnessChain(formula, report) {
 }
 
 /**
- * Detect cycles in the reaction graph.
- *
- * Every enabled rule is an edge from each reactant to the product. Because the product is
- * the element wise sum of its reactants, its atom count is strictly larger, so a correct
- * table is always acyclic. A cycle therefore points at a rule that violates conservation.
- *
- * @param {object} library Library object.
- * @param {object} table Reaction table.
- * @returns {{ acyclic: boolean, cycles: string[][] }} Cycle report.
- */
-export function detectCycles(library, table) {
-  const size = library.substances.length;
-  const edges = Array.from({ length: size }, () => []);
-  for (const rule of table.rules) {
-    if (!rule.enabled || rule.experimental) continue;
-    edges[rule.a].push(rule.product);
-    if (rule.b !== rule.a) edges[rule.b].push(rule.product);
-  }
-
-  const index = new Array(size).fill(-1);
-  const low = new Array(size).fill(0);
-  const onStack = new Array(size).fill(false);
-  const stack = [];
-  const cycles = [];
-  let counter = 0;
-
-  const strongConnect = (start) => {
-    const work = [[start, 0]];
-    while (work.length > 0) {
-      const frame = work[work.length - 1];
-      const node = frame[0];
-      if (frame[1] === 0) {
-        index[node] = counter;
-        low[node] = counter;
-        counter += 1;
-        stack.push(node);
-        onStack[node] = true;
-      }
-      let advanced = false;
-      while (frame[1] < edges[node].length) {
-        const next = edges[node][frame[1]];
-        frame[1] += 1;
-        if (index[next] === -1) {
-          work.push([next, 0]);
-          advanced = true;
-          break;
-        }
-        if (onStack[next]) low[node] = Math.min(low[node], index[next]);
-      }
-      if (advanced) continue;
-      if (low[node] === index[node]) {
-        const component = [];
-        let member;
-        do {
-          member = stack.pop();
-          onStack[member] = false;
-          component.push(member);
-        } while (member !== node && stack.length > 0);
-        if (component.length > 1) {
-          cycles.push(component.map((position) => library.substances[position].key));
-        }
-      }
-      work.pop();
-      if (work.length > 0) {
-        const parent = work[work.length - 1][0];
-        low[parent] = Math.min(low[parent], low[node]);
-      }
-    }
-  };
-
-  for (let node = 0; node < size; node += 1) {
-    if (index[node] === -1) strongConnect(node);
-  }
-
-  return { acyclic: cycles.length === 0, cycles };
-}
-
-/**
  * Run the full analysis suite for a configuration.
  *
  * @param {object} config Configuration object, used to derive the generation pool.
  * @param {object} library Library object.
- * @param {object} table Reaction table.
  * @returns {object} Aggregate analysis report.
  */
-export function analyzeConfiguration(config, library, table) {
-  const reachability = analyzeReachability(library, table, config);
+export function analyzeConfiguration(config, library) {
+  const reachability = analyzeReachability(config, library);
   const family = analyzeFamily(library, reachability);
-  const cycles = detectCycles(library, table);
   const pool = computeSpawnPool(config, library);
-  const enabledRules = table.rules.filter((rule) => rule.enabled && !rule.experimental);
   return {
     reachability,
     family,
-    cycles,
     pool,
     summary: {
       substances: library.substances.length,
-      rules: table.rules.length,
-      enabledRules: enabledRules.length,
       reachable: reachability.reachable.size,
       unreachable: reachability.unreachable.length,
       seedSize: reachability.seed.length,
+      pairs: reachability.pairs,
     },
   };
 }

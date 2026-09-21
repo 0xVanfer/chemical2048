@@ -1,11 +1,10 @@
 /**
  * Configuration validation.
  *
- * Validation runs in two stages. The first stage only looks at the stored configuration and
- * reports values that cannot work together, for example an atom limit outside the allowed
- * range. The second stage needs the assembled library and reaction table and reports
- * playability problems such as an empty generation pool, an unreachable (CH2O)x family or a
- * rule cycle.
+ * Validation runs in two stages. The first stage only looks at the stored configuration and reports
+ * values that cannot work together, for example an atom limit outside the allowed range. The second
+ * stage needs the assembled library and reports playability problems such as an empty generation
+ * pool or a substance that can never appear.
  *
  * Errors block a configuration from being played, warnings do not.
  */
@@ -37,13 +36,6 @@ export function validateConfig(config) {
   }
   if ((library.maxAtoms ?? 0) < (library.minAtoms ?? 1)) {
     errors.push('物质最多原子数不能小于最少原子数');
-  }
-
-  if ((config.reaction?.maxProductAtoms ?? 0) < 2) {
-    errors.push('产物原子数上限必须至少为 2');
-  }
-  if ((config.merge?.maxChainDepth ?? 0) < 1) {
-    errors.push('最大链式深度必须至少为 1');
   }
 
   const ratioTotal = ['C', 'H', 'O'].reduce((sum, symbol) => sum + (config.spawn?.ratio?.[symbol] ?? 0), 0);
@@ -84,28 +76,27 @@ export function validateConfigAssets(config, assets = null) {
     return { errors, warnings, notes, analysis: null };
   }
 
-  const analysis = analyzeConfiguration(config, resolved.library, resolved.table);
+  const analysis = analyzeConfiguration(config, resolved.library);
   const pool = analysis.pool;
   if (pool.entries.length === 0) {
     errors.push('生成池为空，游戏无法生成新物质');
   }
-  if (analysis.summary.enabledRules === 0) {
-    errors.push('反应表中没有启用任何规则，棋盘无法推进');
-  }
-  if (!analysis.cycles.acyclic) {
-    errors.push(`反应表存在循环：${analysis.cycles.cycles.map((cycle) => cycle.join(' → ')).join('；')}`);
+  // Whether two substances can combine is decided by the library, so the only way a board can be
+  // unable to advance is that no pair of substances combines at all.
+  if (analysis.summary.pairs === 0) {
+    errors.push('物质库中没有任何两种物质可以合成，棋盘无法推进');
   }
   if (!analysis.family.reachable) {
-    warnings.push(`(CH2O)x 家族不可达：${analysis.family.message}`);
+    warnings.push(`目标态不可达：${analysis.family.message}`);
   }
   if (analysis.reachability.wasted.length > 0) {
     warnings.push(`有 ${analysis.reachability.wasted.length} 种物质既不在生成池中也不可被合成，它们只会占用哈希长度`);
   }
-  notes.push(`物质 ${analysis.summary.substances} 种，规则 ${analysis.summary.rules} 条（启用 ${analysis.summary.enabledRules} 条）`);
+  notes.push(`物质 ${analysis.summary.substances} 种，可合成组合 ${analysis.summary.pairs} 组`);
   notes.push(`可达物质 ${analysis.summary.reachable} 种，生成池 ${analysis.summary.seedSize} 项`);
   notes.push(analysis.family.message);
   if (analysis.family.witness.length > 0) {
-    notes.push(`(CH2O)x 合成链示例：${analysis.family.witness.join('；')}`);
+    notes.push(`目标态合成链示例：${analysis.family.witness.join('；')}`);
   }
 
   return { errors, warnings, notes, analysis };

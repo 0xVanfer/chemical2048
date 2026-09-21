@@ -8,14 +8,13 @@
  *
  * The order is not alphabetical and not grouped by key prefix: a step may only address what an
  * earlier step has already produced. The library build step has to precede every step that refers to
- * substances by index, the reaction table build has to precede the rule states, and the user
- * generated spawn rules have to come after everything that can change the library.
+ * substances by index, and the user generated spawn rules have to come after everything that can
+ * change the library.
  */
 
 import { FOUNDATION_ENTRIES } from './groups/foundation.js';
 import { GAMEPLAY_ENTRIES } from './groups/gameplay.js';
 import { LIBRARY_ENTRIES } from './groups/library.js';
-import { REACTION_ENTRIES } from './groups/reactions.js';
 import { SPAWN_ENTRIES } from './groups/spawn.js';
 import { SUBSTANCE_ENTRIES } from './groups/substances.js';
 import { SYSTEM_ENTRIES } from './groups/system.js';
@@ -26,7 +25,6 @@ export const REGISTRY = [
   ...LIBRARY_ENTRIES,
   ...SUBSTANCE_ENTRIES,
   ...SPAWN_ENTRIES,
-  ...REACTION_ENTRIES,
   ...GAMEPLAY_ENTRIES,
   ...SYSTEM_ENTRIES,
 ];
