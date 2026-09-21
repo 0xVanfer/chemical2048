@@ -59,7 +59,7 @@ export async function checkCountdown(client, ctx) {
   if (!await checkStatusControls(client, problems)) problems.push('物质库表格里没有找到状态下拉框');
   await clickButton(client, '返回设置');
 
-  await clickButton(client, '回到对局');
+  await clickButton(client, '进入对局');
   await new Promise((done) => setTimeout(done, 260));
 
   const before = await metas(client);
@@ -213,5 +213,5 @@ async function restoreDefaults(client, problems) {
   await setAtomStatuses(client, ATOMS, STABLE, problems);
   await setAtomReactions(client, true, problems);
   await clickButton(client, '返回设置');
-  await clickButton(client, '回到对局');
+  await clickButton(client, '进入对局');
 }

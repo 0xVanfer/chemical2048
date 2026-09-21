@@ -80,7 +80,7 @@ export async function checkSettingsIndex(client, ctx) {
     await clickButton(client, '返回设置');
   }
 
-  await clickButton(client, '回到对局');
+  await clickButton(client, '进入对局');
   const backToGame = await evaluate(client, `
     (() => ({
       playHidden: document.getElementById('view-play').hidden,

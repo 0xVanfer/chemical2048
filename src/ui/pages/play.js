@@ -45,6 +45,7 @@ const KEY_DIRECTIONS = Object.freeze({
  * @param {object} input Page input.
  * @param {object} input.api Application controller.
  * @param {() => void} input.onOpenSettings Navigates to the settings page.
+ * @param {() => void} input.onOpenHome Navigates back to the menu.
  * @returns {{ render: () => void, layout: () => void, activate: () => void, deactivate: () => void }} Page.
  */
 export function createPlayPage(input) {
@@ -70,6 +71,7 @@ export function createPlayPage(input) {
     getConfig: () => api.config,
     getPresetName: () => api.presetName,
     onOpenSettings: () => input.onOpenSettings(),
+    onOpenHome: () => input.onOpenHome(),
   });
 
   const board = createBoardView({
@@ -86,8 +88,16 @@ export function createPlayPage(input) {
    * @returns {void}
    */
   function buildToolbar() {
+    // Undo is disabled when there is nothing to undo, which is the normal state of a finite level:
+    // its configuration keeps no history, because undoing would hand back the atoms of a tile that
+    // ran out of steps, and that loss is the whole difficulty of the mode.
+    const undoable = api.game.history.length > 0;
     elements.toolbar.replaceChildren(
-      el('button', { text: '撤销', attrs: { type: 'button' }, on: { click: () => api.undo() } }),
+      el('button', {
+        text: '撤销',
+        attrs: { type: 'button', disabled: !undoable && 'disabled' },
+        on: { click: () => api.undo() },
+      }),
       el('button', { text: '重开', attrs: { type: 'button' }, on: { click: () => api.restart() } }),
       el('button', {
         text: '新的一局',
@@ -277,6 +287,7 @@ export function createPlayPage(input) {
    */
   function paint() {
     hud.render();
+    buildToolbar();
     board.render();
   }
 

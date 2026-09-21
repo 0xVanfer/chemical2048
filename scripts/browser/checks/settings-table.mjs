@@ -70,5 +70,5 @@ export async function checkSettingsTable(client, ctx) {
   } else {
     problems.push('桌面宽屏下打不开物质库分区');
   }
-  await clickButton(client, '回到对局');
+  await clickButton(client, '进入对局');
 }

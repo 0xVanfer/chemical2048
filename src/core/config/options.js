@@ -13,6 +13,18 @@ export const SPAWN_TIMINGS = Object.freeze([
   { key: 'manual', label: '不自动生成（调试面板手动生成）' },
 ]);
 
+/**
+ * How a round is supplied with atoms.
+ *
+ * The two modes are the same game with one difference: where the atoms come from. An endless round
+ * keeps placing single atoms for as long as it is played, while a finite round starts from a fixed
+ * stock and everything that leaves the board takes its atoms with it.
+ */
+export const WORLD_MODE_TABLE = Object.freeze([
+  { key: 'endless', label: '无尽玩法' },
+  { key: 'finite', label: '有限玩法' },
+]);
+
 /** How the generation pool picks the next substance. */
 export const SPAWN_POOL_MODES = Object.freeze([
   { key: 'bag', label: '严格袋抽' },

@@ -1,9 +1,9 @@
 /**
  * Router tests.
  *
- * The router is what keeps the game and the settings page from ever being on screen together, so
- * its parsing has to be total: anything that is not a settings route must land on the game, and a
- * section key must survive the round trip through the address bar.
+ * The router is what keeps the three surfaces from ever being on screen together, so its parsing has
+ * to be total: a play route and a settings route each land where they belong, anything else lands on
+ * the menu, and a section key must survive the round trip through the address bar.
  */
 
 import assert from 'node:assert/strict';
@@ -11,11 +11,17 @@ import { test } from 'node:test';
 
 import { createRouter, parseRoute, routeHash } from '../../src/ui/router.js';
 
-test('空地址与未知地址都落到游戏页', () => {
-  for (const hash of ['', '#', '#/', undefined, null, '#/play', '#/nonsense', '#/settings/a/b', '#play']) {
+test('空地址与未知地址都落到主页', () => {
+  for (const hash of ['', '#', '#/', undefined, null, '#/home', '#/nonsense', '#/settings/a/b', '#home']) {
     const route = parseRoute(hash);
-    assert.equal(route.name, 'play', `「${hash}」应当落到游戏页`);
+    assert.equal(route.name, 'home', `「${hash}」应当落到主页`);
     assert.equal(route.section, null);
+  }
+});
+
+test('对局地址可以解析', () => {
+  for (const hash of ['#/play', '#/play/']) {
+    assert.deepEqual(parseRoute(hash), { name: 'play', section: null });
   }
 });
 
@@ -33,9 +39,13 @@ test('分区键经过地址编码后可以还原', () => {
 });
 
 test('地址与路由可以互相转换', () => {
+  assert.equal(routeHash({ name: 'home' }), '#/home');
   assert.equal(routeHash({ name: 'play' }), '#/play');
   assert.equal(routeHash({ name: 'settings', section: null }), '#/settings');
   assert.equal(routeHash({ name: 'settings', section: 'ugc' }), '#/settings/ugc');
+  for (const route of [{ name: 'home' }, { name: 'play' }, { name: 'settings', section: 'io' }]) {
+    assert.deepEqual(parseRoute(routeHash(route)), { section: null, ...route }, '路由必须能往返');
+  }
 });
 
 test('路由每个地址只派发一次', () => {
@@ -57,10 +67,14 @@ test('路由每个地址只派发一次', () => {
     { name: 'play', section: null },
     { name: 'settings', section: 'substances' },
   ]);
+  router.go({ name: 'home', section: null });
+  assert.equal(emitted.at(-1).name, 'home');
+  router.go({ name: 'home', section: null });
+  assert.equal(emitted.filter((route) => route.name === 'home').length, 1, '同一个路由只派发一次');
 
   router.go({ name: 'settings', section: null });
-  assert.equal(emitted.length, 3);
-  assert.equal(emitted[2].section, null);
+  assert.equal(emitted.length, 4);
+  assert.equal(emitted[3].section, null);
 });
 
 test('可以直接按分区键跳转', () => {

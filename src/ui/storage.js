@@ -3,12 +3,14 @@
  *
  * Saved configurations are stored under one key per entry. Saving is always explicit: a game
  * in progress stores its snapshot separately so that reloading the page can continue the same
- * board, while saved presets keep whole configurations that can be re-imported later.
+ * board, saved presets keep whole configurations that can be re-imported later, and the best result
+ * of every finite level is kept so a player can see what their own record is.
  */
 
 const CONFIG_KEY = 'cho2048.config.current';
 const SNAPSHOT_KEY = 'cho2048.game.snapshot';
 const SAVED_KEY = 'cho2048.presets.saved';
+const RECORDS_KEY = 'cho2048.levels.records';
 
 /**
  * Check whether local storage is usable.
@@ -155,5 +157,43 @@ export function removeSaved(id) {
   return listSaved();
 }
 
+/**
+ * Read the recorded results of every finite level.
+ *
+ * The record of a level is the fewest steps it has been cleared in. It lives on this machine only,
+ * which is all a local record needs: it is a note to the player about their own best attempt.
+ *
+ * @returns {Record<string, {steps: number, clearedAt: string}>} Records keyed by preset key.
+ */
+export function readLevelRecords() {
+  const stored = readJson(RECORDS_KEY, {});
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  const records = {};
+  for (const [key, value] of Object.entries(stored)) {
+    if (!value || typeof value !== 'object') continue;
+    const steps = Number(value.steps);
+    if (!Number.isFinite(steps) || steps < 0) continue;
+    records[key] = { steps: Math.trunc(steps), clearedAt: String(value.clearedAt ?? '') };
+  }
+  return records;
+}
+
+/**
+ * Record a cleared level, keeping the fewest steps.
+ *
+ * @param {string} key Preset key of the level.
+ * @param {number} steps Steps the level was cleared in.
+ * @returns {{ best: number, improved: boolean }} Result after the write.
+ */
+export function writeLevelRecord(key, steps) {
+  const records = readLevelRecords();
+  const previous = records[key]?.steps;
+  const best = Number.isFinite(previous) ? Math.min(previous, steps) : steps;
+  const improved = !Number.isFinite(previous) || steps < previous;
+  records[key] = { steps: best, clearedAt: new Date().toISOString() };
+  writeJson(RECORDS_KEY, records);
+  return { best, improved };
+}
+
 /** Storage keys, exported for tests. */
-export const STORAGE_KEYS = Object.freeze({ CONFIG_KEY, SNAPSHOT_KEY, SAVED_KEY });
+export const STORAGE_KEYS = Object.freeze({ CONFIG_KEY, SNAPSHOT_KEY, SAVED_KEY, RECORDS_KEY });

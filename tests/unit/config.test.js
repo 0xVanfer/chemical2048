@@ -89,6 +89,9 @@ test('注册表顺序是哈希格式的一部分', () => {
     'display.highlightTarget',
     'display.targetGlow',
     'ugc.spawnRules',
+    'world.mode',
+    'world.stocks',
+    'world.targetX',
   ]);
 });
 

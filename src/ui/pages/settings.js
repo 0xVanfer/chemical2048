@@ -55,7 +55,7 @@ export function createSettingsPage(input) {
       ],
     }));
     children.push(el('button', {
-      text: '回到对局',
+      text: '进入对局',
       attrs: { type: 'button' },
       on: { click: () => input.navigate({ name: 'play', section: null }) },
     }));
@@ -88,7 +88,7 @@ export function createSettingsPage(input) {
       buildHeader({
         title: '设置',
         subtitle: '全部配置都在这里，改动立即写进配置 ID，不影响正在进行的对局',
-        backText: '回到对局',
+        backText: '进入对局',
         backRoute: null,
       }),
       summaryBlock([

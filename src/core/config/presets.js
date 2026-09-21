@@ -20,6 +20,9 @@ export const PRESET_INFO = Object.freeze([
   { key: 'atom', name: '原子', summary: '极小物质库，目标态优先排序，偏离目标配比的物质 3 步过期' },
   { key: 'sandbox', name: '沙盒', summary: '6×6 棋盘，允许非单原子生成，偏离目标配比的物质 3 步过期' },
   { key: 'ugcLab', name: 'UGC 实验', summary: '打开 UGC 与实验状态，允许扩展元素与特殊生成' },
+  { key: 'finiteIntro', name: '有限·入门', summary: '固定原料，合成出目标糖即通关，过期与多余都会浪费原料' },
+  { key: 'finiteStandard', name: '有限·进阶', summary: '更大的原料盘，目标更深，浪费的代价更高' },
+  { key: 'finiteChallenge', name: '有限·挑战', summary: '目标最深，且新块当步就开始倒计时' },
 ]);
 
 const configCache = new Map();

@@ -17,6 +17,9 @@ import { after, before, test } from 'node:test';
 import { el } from '../../src/ui/dom.js';
 import { STATUS } from '../../src/core/status.js';
 import { installDomShim } from '../support/dom-shim.js';
+import { buildAssets, exportSubstanceStates } from '../../src/core/config/assets.js';
+import { createBaseConfig } from '../../src/core/config/defaults.js';
+import { presetConfig } from '../../src/core/config/index.js';
 import { STORAGE_KEYS } from '../../src/ui/storage.js';
 
 let environment = null;
@@ -28,16 +31,53 @@ let bootCount = 0;
  *
  * @returns {Promise<{environment: object}>} Boot result.
  */
-async function bootApp() {
+async function bootApp(storedConfig = null) {
   bootCount += 1;
   environment = installDomShim();
+  if (storedConfig) {
+    // A configuration stored before boot is what the application loads, which is how a case can
+    // drive an exact level instead of whatever the last case left behind.
+    environment.window.localStorage.setItem(
+      STORAGE_KEYS.CONFIG_KEY,
+      JSON.stringify({ id: '', config: storedConfig }),
+    );
+  }
   // Bypass the module cache with a query string so every test gets a brand new application instance.
   uiModule = await import(`../../src/ui/app.js?boot=${bootCount}`);
   return { environment };
 }
 
+/**
+ * Build a finite level whose goal can be reached in one combination.
+ *
+ * The goal is CH2O, the shallowest sugar, and the generation pool is a custom sequence that puts
+ * carbon and water on the opening board. Both are substances the library holds, so the pair merges
+ * as soon as it is packed into one line: the target is produced deterministically, which is what
+ * makes the clear path testable at all.
+ *
+ * @returns {object} Configuration object.
+ */
+function tinyFiniteLevel() {
+  const config = createBaseConfig();
+  config.board = { rows: 3, cols: 3, cellScale: 'medium' };
+  config.initial = { tileCount: 2 };
+  config.library = { ...config.library, limits: { C: 2, H: 4, O: 2 }, maxAtoms: 8, familyMaxX: 1 };
+  config.statusPolicy = { ...config.statusPolicy, otherStatus: 'unstable3' };
+  config.spawn = {
+    ...config.spawn,
+    timing: 'manual',
+    poolMode: 'custom',
+    bagSequence: ['C', 'H2O'],
+  };
+  config.world = { mode: 'finite', stocks: { C: 8, H: 8, O: 8 }, targetX: 1 };
+  config.substances = exportSubstanceStates(buildAssets(config).library);
+  return config;
+}
+
 before(async () => {
   await bootApp();
+  // The application starts on the menu; the round the cases drive is entered once here.
+  enterEndless();
 });
 
 after(() => {
@@ -105,17 +145,37 @@ function buttonByLabel(container, label) {
 }
 
 /**
- * Assert that exactly one of the two surfaces is visible.
+ * Assert that exactly one of the three surfaces is visible.
  *
- * @param {'play'|'settings'} expected Visible surface.
+ * @param {'home'|'play'|'settings'} expected Visible surface.
  * @returns {object} The visible surface element.
  */
 function assertSurface(expected) {
-  const play = environment.byId.get('view-play');
-  const settings = environment.byId.get('settings-root');
-  assert.equal(play.hidden, expected !== 'play', '游戏视图的可见性不符合预期');
-  assert.equal(settings.hidden, expected !== 'settings', '设置视图的可见性不符合预期');
-  return expected === 'play' ? play : settings;
+  const views = {
+    home: environment.byId.get('view-home'),
+    play: environment.byId.get('view-play'),
+    settings: environment.byId.get('settings-root'),
+  };
+  for (const [name, node] of Object.entries(views)) {
+    assert.equal(node.hidden, name !== expected, `${name} 视图的可见性不符合预期`);
+  }
+  return views[expected];
+}
+
+/**
+ * Enter the endless round from the menu.
+ *
+ * The menu is the entry point of the application, so every case that drives a round starts here.
+ *
+ * @returns {object} Play view element.
+ */
+function enterEndless() {
+  const home = assertSurface('home');
+  const button = home.querySelectorAll('button')
+    .find((node) => node.textContent.includes('无尽'));
+  assert.ok(button, '主页应当提供无尽玩法入口');
+  button.click();
+  return assertSurface('play');
 }
 
 /**
@@ -165,7 +225,7 @@ function openSection(name) {
  */
 function backToGame() {
   const settings = environment.byId.get('settings-root');
-  buttonByLabel(settings, '回到对局').click();
+  buttonByLabel(settings, '进入对局').click();
   return assertSurface('play');
 }
 
@@ -176,6 +236,20 @@ test('类名里的多个类名会被拆成独立 token', () => {
   assert.equal(node.className, 'formula small');
   const composed = el('div.tile.flash', { class: ['target', 'glow'] });
   assert.equal(composed.className, 'tile flash target glow');
+});
+
+test('启动后停在主页，主页列出玩法与有限关卡', () => {
+  const home = environment.byId.get('view-home');
+  const text = home.collectText();
+  assert.match(text, /无尽玩法/, '主页应当有无尽玩法');
+  assert.match(text, /有限玩法/, '主页应当有有限玩法');
+  assert.match(text, /目标：合成出 C6H12O6/, '主页应当列出入门关卡的目标');
+  assert.match(text, /原料共 96 个原子/, '主页应当列出入门关卡的原料');
+  const levels = home.querySelectorAll('.level-card');
+  assert.equal(levels.length, 3, `有限关卡应当有 3 关，实际 ${levels.length}`);
+  for (const label of ['设置', '进入对局']) {
+    buttonByLabel(home, label);
+  }
 });
 
 test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', () => {
@@ -219,6 +293,13 @@ test('对局工具栏里不出现任何配置入口', () => {
     assert.equal(labels.includes(forbidden), false, `对局工具栏不得出现配置入口「${forbidden}」`);
   }
   assert.deepEqual(labels, ['撤销', '重开', '新的一局']);
+});
+
+test('对局信息区可以从主页与设置之外的地方退回主页', () => {
+  const hud = environment.byId.get('hud');
+  buttonByLabel(hud, '主页').click();
+  assertSurface('home');
+  enterEndless();
 });
 
 test('对局工具栏没有认输按钮', () => {
@@ -732,4 +813,88 @@ test('本地存档写入了当前配置', () => {
   // The configuration no longer carries goal or loss fields.
   assert.equal('goal' in parsed.config, false, '配置不得再保存目标字段');
   assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');
+});
+
+test('有限关卡：从主页进入后，信息区给出目标与原料，走一步就消耗原料', async () => {
+  await bootApp(presetConfig('finiteIntro'));
+  const home = assertSurface('home');
+  const card = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('入门'));
+  assert.ok(card, '主页应当有入门这一关');
+  card.click();
+  assertSurface('play');
+  assert.ok(liveTiles().length >= 1, '有限关卡开局也应当有方块');
+
+  const labels = environment.byId.get('hud').querySelectorAll('.stat .label')
+    .map((node) => node.collectText().trim());
+  assert.deepEqual(labels, ['步数', '目标', '原料 C/H/O'], '有限关卡要显示目标与原料');
+  assert.match(statValue('目标'), /C6H12O6/, '入门关的目标是 C6H12O6');
+  const before = statValue('原料');
+
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    environment.window.dispatch('keydown', { key });
+    if (stepCount() > 0) break;
+  }
+  assert.ok(stepCount() > 0, '至少有一个方向应当推进步数');
+  assert.notEqual(statValue('原料'), before, '走一步必须消耗原料');
+});
+
+test('有限关卡：合成出目标就弹出通关结算', async () => {
+  await bootApp(tinyFiniteLevel());
+  buttonByLabel(assertSurface('home'), '进入对局').click();
+  assertSurface('play');
+  assert.match(statValue('目标'), /CH2O/, '这一关的目标是 CH2O');
+
+  // The two opening tiles end up packed into one line, which combines them into the goal.
+  environment.window.dispatch('keydown', { key: 'ArrowLeft' });
+  environment.window.dispatch('keydown', { key: 'ArrowUp' });
+
+  const dialog = openDialogElement();
+  assert.ok(dialog, '合成出目标后必须给出通关结算');
+  const text = dialog.collectText();
+  assert.match(text, /通关/, '结算应当说明通关');
+  assert.match(text, /CH2O/, '结算应当说明合成了什么');
+  assert.match(text, /步/, '结算应当给出步数');
+  buttonByLabel(dialog, '继续玩').click();
+  assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+});
+
+test('主页显示已通关关卡的最佳步数', async () => {
+  await bootApp(presetConfig('finiteStandard'));
+  environment.window.localStorage.setItem(
+    STORAGE_KEYS.RECORDS_KEY,
+    JSON.stringify({ finiteStandard: { steps: 42, clearedAt: '2026-09-21T00:00:00.000Z' } }),
+  );
+  // The menu is redrawn on every route change, so leaving and coming back shows the record.
+  buttonByLabel(assertSurface('home'), '进入对局').click();
+  assertSurface('play');
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  const home = assertSurface('home');
+  const card = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('进阶'));
+  assert.ok(card, '主页应当有进阶这一关');
+  assert.match(card.collectText(), /最佳 42 步/, '已通关的关卡要显示最佳步数');
+  const unplayed = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('挑战'));
+  assert.match(unplayed.collectText(), /未通关/, '没有记录过的关卡标为未通关');
+});
+
+test('刷新后继续无尽：当前配置是自定义配置时也不能报错', async () => {
+  // A stored configuration comes back without a preset key, and the menu has no preset to look up for
+  // it: entering the round it belongs to has to work anyway.
+  const custom = createBaseConfig();
+  custom.substances = exportSubstanceStates(buildAssets(custom).library);
+  await bootApp(custom);
+  const home = assertSurface('home');
+  assert.match(home.collectText(), /继续无尽/, '当前配置本身就是无尽配置');
+  assert.match(home.collectText(), /自定义配置/, '主页应当说明当前配置是自定义的');
+  enterEndless();
+  assert.equal(environment.errors.length, 0, '继续无尽不该产生运行时错误');
+});
+
+test('有限关卡没有可撤销的步数，撤销按钮处于禁用状态', async () => {
+  await bootApp(presetConfig('finiteIntro'));
+  const card = assertSurface('home').querySelectorAll('.level-card')
+    .find((node) => node.collectText().includes('入门'));
+  card.click();
+  assertSurface('play');
+  const undo = buttonByLabel(environment.byId.get('toolbar'), '撤销');
+  assert.equal(undo.getAttribute('disabled'), 'disabled', '有限关卡不留历史，撤销必须是禁用的');
 });

@@ -12,7 +12,7 @@
  * 4. a tile whose countdown reached zero disappears from the board;
  * 5. a new substance is generated according to the configured timing.
  *
- * A round has no end: there is no victory target to reach and no defeat to suffer. A board that
+ * An endless round has no end: there is no victory target to reach and no defeat to suffer. A board that
  * cannot move, a full board and a countdown running out all leave the round running, so the engine
  * never stores an outcome and never refuses a move. A countdown that reaches zero means one tile
  * disappears and nothing else.
@@ -22,6 +22,7 @@ import { analyzeConfiguration } from '../core/analysis.js';
 import { buildAssets } from '../core/config/assets.js';
 import { combineOutcome } from '../core/combining.js';
 import { isTargetFamily, tryParseFormula } from '../core/formula.js';
+import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
 import { isConditionalStatus, statusTicks } from '../core/status.js';
 import { createSpawner } from './bag.js';
@@ -57,6 +58,7 @@ export function createGame(input) {
   const cols = config.board?.cols ?? 4;
   const rng = new Rng(seed);
   const spawner = createSpawner({ config, library: assets.library, rng });
+  const world = createWorld(config, assets.elements);
 
   const game = {
     config,
@@ -66,6 +68,7 @@ export function createGame(input) {
     spawner,
     seed,
     rng,
+    world,
     rows,
     cols,
     board: createBoard(rows, cols),
@@ -163,10 +166,12 @@ function placeInitialTiles(game) {
 export function spawnTile(game, options = {}) {
   const free = emptyCells(game.board);
   if (free.length === 0) return null;
-  const formula = options.formula ?? game.spawner.next(conditionalSpawnFlags(game));
+  const formula = options.formula ?? drawFormula(game);
   if (!formula) return null;
   const substanceIndex = game.library.index.get(formula);
   if (substanceIndex === undefined) return null;
+  // A finite world can only place what its stock still holds, and the atoms leave the stock here.
+  if (!takeFromStock(game.world, game.library.substances[substanceIndex].counts)) return null;
   const cell = free[game.rng.nextInt(0, free.length - 1)];
   const tile = makeTile(game, substanceIndex);
   setCell(game.board, cell.row, cell.col, tile);
@@ -176,6 +181,30 @@ export function spawnTile(game, options = {}) {
     game.events.push({ type: 'spawn', formula, row: cell.row, col: cell.col, tileId: tile.id });
   }
   return tile;
+}
+
+/**
+ * Draw the next substance to place.
+ *
+ * The generation pool decides what comes next, which keeps the configured ratio in charge. A finite
+ * world can refuse that draw when the element's supply is used up, so the following draws are asked
+ * for in turn: the ratio stays the preference and the stock stays the limit. A world that holds
+ * nothing at all places nothing, which is how a finite round runs out rather than ending.
+ *
+ * @param {object} game Game state.
+ * @returns {string|null} Formula to place, or null when nothing can be placed.
+ */
+function drawFormula(game) {
+  const finite = isFiniteWorld(game.world);
+  const attempts = finite ? game.library.elements.length : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const formula = game.spawner.next(conditionalSpawnFlags(game));
+    if (!formula) return null;
+    if (!finite) return formula;
+    const substance = game.library.byFormula.get(formula);
+    if (substance && canAfford(game.world, substance.counts)) return formula;
+  }
+  return null;
 }
 
 /**
@@ -236,6 +265,10 @@ export function move(game, direction) {
   for (const merge of merges) {
     game.events.push({ type: 'combine', ...merge, step: game.step });
     events.push({ type: 'combine', ...merge, step: game.step });
+    // Producing the target is what a finite round is about; it is recorded once per round.
+    if (game.world?.targetKey && merge.product === game.world.targetKey) {
+      markTargetProduced(game.world, game.step);
+    }
   }
 
   const timing = game.config.spawn?.timing ?? 'afterMove';
@@ -301,6 +334,10 @@ function tickCountdown(game, events) {
     tile.ticksLeft -= decay;
     if (tile.ticksLeft > 0) continue;
     setCell(game.board, row, col, null);
+    // The atoms leave with the tile: a substance that ran out of steps did not turn back into raw
+    // material, which is the whole cost of a finite round.
+    const substance = game.library.substances[tile.substance];
+    if (substance) recordWaste(game.world, substance.counts);
     events.push({ type: 'expired', formula: tile.key, row, col, action: 'disappear' });
   }
 }
@@ -498,6 +535,8 @@ export function snapshotState(game) {
     rngState: rngState(game.rng),
     spawnerState: game.spawner.snapshotState(),
     produced: [...game.produced],
+    // The supply is part of the round: an undone move has to give its atoms back.
+    world: structuredClone(game.world),
   };
 }
 
@@ -516,6 +555,7 @@ export function restoreState(game, snapshot) {
   game.rng = rngFromState(snapshot.rngState);
   game.spawner.restoreState(snapshot.spawnerState);
   game.produced = new Set(snapshot.produced ?? []);
+  if (snapshot.world) game.world = structuredClone(snapshot.world);
   game.events = [];
 }
 

@@ -52,5 +52,5 @@ export async function checkFeedback(client, ctx) {
     if (toast.pointerEvents !== 'none') problems.push(`通知会拦截指针事件（pointer-events: ${toast.pointerEvents}）`);
     steps.push(`配置反馈通知：${JSON.stringify(toast.box)}，指针事件 ${toast.pointerEvents}`);
   }
-  await clickButton(client, '回到对局');
+  await clickButton(client, '进入对局');
 }

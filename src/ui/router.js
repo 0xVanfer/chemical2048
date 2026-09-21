@@ -1,34 +1,44 @@
 /**
  * Hash router.
  *
- * The interface has exactly two top level surfaces and they are mutually exclusive:
- * `#/play` is the game and `#/settings` is everything that configures it. Settings used to be
- * layered over the running board, which hid the board and made the two impossible to tell apart;
- * routing them as separate pages makes it structurally impossible for the two to share the
- * screen, and it gives the browser back button the behaviour a player expects on a phone.
+ * The interface has exactly three top level surfaces and they are mutually exclusive: `#/home` picks
+ * the mode and the level, `#/play` is the round itself, and `#/settings` is everything that
+ * configures it. Settings used to be layered over the running board, which hid the board and made
+ * the two impossible to tell apart; routing them as separate pages makes it structurally impossible
+ * for any two of them to share the screen, and it gives the browser back button the behaviour a
+ * player expects on a phone.
+ *
+ * The address a fresh visit carries has no route at all, and that lands on the menu: a round is
+ * something a player starts by choosing it.
  *
  * The router is a pure parser plus a small shell: `parseRoute` and `routeHash` are total
  * functions that can be tested without a document, and `createRouter` only deals with emitting a
  * route once per hash change.
  */
 
-/** Route used when the address carries no usable route. */
-const PLAY_ROUTE = Object.freeze({ name: 'play', section: null });
+/** Routes of the three surfaces. */
+const ROUTES = Object.freeze({
+  home: Object.freeze({ name: 'home', section: null }),
+  play: Object.freeze({ name: 'play', section: null }),
+  settings: Object.freeze({ name: 'settings', section: null }),
+});
 
 /**
  * Parse a location hash into a route.
  *
  * @param {string} hash Location hash such as "#/settings/substances".
- * @returns {{ name: 'play'|'settings', section: string|null }} Parsed route.
+ * @returns {{ name: 'home'|'play'|'settings', section: string|null }} Parsed route.
  */
 export function parseRoute(hash) {
   const text = String(hash ?? '')
     .replace(/^#/, '')
     .replace(/^\/+/, '')
     .replace(/\/+$/, '');
-  if (text === '') return { ...PLAY_ROUTE };
+  if (text === '') return { ...ROUTES.home };
   const [head, tail, ...rest] = text.split('/');
-  if (head !== 'settings' || rest.length > 0) return { ...PLAY_ROUTE };
+  if (rest.length > 0) return { ...ROUTES.home };
+  if (head === 'play') return { ...ROUTES.play };
+  if (head !== 'settings') return { ...ROUTES.home };
   let section = null;
   if (tail) {
     try {
@@ -50,7 +60,8 @@ export function routeHash(route) {
   if (route?.name === 'settings') {
     return route.section ? `#/settings/${encodeURIComponent(route.section)}` : '#/settings';
   }
-  return '#/play';
+  if (route?.name === 'play') return '#/play';
+  return '#/home';
 }
 
 /**

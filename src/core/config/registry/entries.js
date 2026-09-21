@@ -18,6 +18,7 @@ import { LIBRARY_ENTRIES } from './groups/library.js';
 import { SPAWN_ENTRIES } from './groups/spawn.js';
 import { SUBSTANCE_ENTRIES } from './groups/substances.js';
 import { SYSTEM_ENTRIES } from './groups/system.js';
+import { WORLD_ENTRIES } from './groups/world.js';
 
 /** Ordered registry. The order is part of the hash format and must not change casually. */
 export const REGISTRY = [
@@ -27,4 +28,5 @@ export const REGISTRY = [
   ...SPAWN_ENTRIES,
   ...GAMEPLAY_ENTRIES,
   ...SYSTEM_ENTRIES,
+  ...WORLD_ENTRIES,
 ];

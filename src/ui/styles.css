@@ -204,6 +204,21 @@ textarea.mono {
   max-width: 1180px;
 }
 
+.view-home {
+  /* The menu is a page of choices rather than the board, so it scrolls on its own the way the
+     settings page does, and never shares the screen with either of them. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  gap: 14px;
+  padding-bottom: 14px;
+  align-items: center;
+}
+.view-home > * {
+  width: 100%;
+  max-width: 720px;
+}
+
 /* ---------- Top info area ---------- */
 
 .hud {
@@ -249,6 +264,19 @@ textarea.mono {
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+/* Both entries in the head are the same control; the settings one keeps its own hook so the
+   check scripts can find it by name. */
+.hud-button {
+  font-size: 13px;
+  padding: 0 10px;
 }
 
 .stat {
@@ -568,6 +596,104 @@ textarea.mono {
   color: var(--text-dim);
   line-height: 1.5;
   white-space: normal;
+}
+
+/* Home: the mode blocks explain a way to play, the level cards state what the level asks for and
+   what has already been achieved on it. */
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.page-head h1 {
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: 0.2px;
+}
+.page-head p {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 13px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+.mode-card .name,
+.level-card .name {
+  font-size: 15px;
+  font-weight: 650;
+}
+.mode-card .summary,
+.level-card .summary {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  white-space: normal;
+}
+.level-list {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+.level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  padding: 13px 14px;
+  min-height: var(--tap);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+.level-card:hover {
+  border-color: var(--accent);
+}
+.level-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.level-head .tag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--bg-inset);
+  color: var(--text-dim);
+}
+.level-head .tag.best {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.level-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-line {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.stat-line.current {
+  color: var(--success);
+}
+.hint-inline {
+  font-size: 12px;
+  color: var(--text-dim);
+  align-self: center;
 }
 
 .section-body {

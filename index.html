@@ -6,12 +6,14 @@
     <meta name="color-scheme" content="light dark" />
     <title>CHO-2048 · (CH2O)x 合成游戏</title>
     <meta name="description" content="2048 变体合成游戏：全部玩法由可编码为超长哈希的配置与 UGC 决定。" />
-    <link rel="stylesheet" href="./src/ui/styles.css?v=20260921-2" />
+    <link rel="stylesheet" href="./src/ui/styles.css?v=20260921-3" />
   </head>
   <body>
     <div class="app">
+      <!-- 主页视图：选择玩法与关卡。三个顶层视图通过 hidden 属性互斥，任何时刻只有一个参与布局。 -->
+      <section class="view view-home" id="view-home" hidden></section>
       <!-- 游戏视图：与设置视图通过 hidden 属性互斥，任何时刻只有一个参与布局。 -->
-      <section class="view view-play" id="view-play">
+      <section class="view view-play" id="view-play" hidden>
         <header class="hud" id="hud"></header>
         <main class="stage" id="stage">
           <!-- 载入提示：脚本正常启动后由应用移除。脚本没有加载成功时它会留在页面上，
@@ -31,6 +33,6 @@
     <!-- 入口与样式表带版本查询串。发布是异步的，线上副本可能在一段时间内继续提供这两个路径的
          旧文件；查询串会改变缓存键，迫使每个副本取当前文件。改动这两个文件后必须同步递增版本号，
          否则旧副本会继续命中。 -->
-    <script type="module" src="./src/ui/app.js?v=20260921-2"></script>
+    <script type="module" src="./src/ui/app.js?v=20260921-3"></script>
   </body>
 </html>

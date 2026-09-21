@@ -44,10 +44,11 @@ import { closeDialogs, confirmDialog } from './dialog.js';
 import { copyText } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
+import { createHomePage } from './pages/home.js';
 import { createPlayPage } from './pages/play.js';
 import { createSettingsPage } from './pages/settings.js';
 import { createRouter } from './router.js';
-import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot } from './storage.js';
+import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot, writeLevelRecord } from './storage.js';
 
 /** Mutable application state. */
 const app = {
@@ -56,7 +57,11 @@ const app = {
   game: null,
   configId: '',
   presetKey: 'custom',
-  pages: {},
+  pages: {
+    home: null,
+    play: null,
+    settings: null,
+  },
   router: null,
 };
 
@@ -307,6 +312,7 @@ function slide(direction) {
   if (!result.moved) return;
   persist();
   render();
+  reportClear();
 }
 
 /**
@@ -405,26 +411,114 @@ const api = {
 };
 
 /**
- * Show one of the two pages and hide the other.
+ * Show one of the three pages and hide the others.
  *
  * @param {{ name: string, section: string|null }} route Route to display.
  * @returns {void}
  */
 function showRoute(route) {
+  const homeView = document.getElementById('view-home');
   const settingsRoot = document.getElementById('settings-root');
   const playView = document.getElementById('view-play');
-  const showSettings = route.name === 'settings';
   closeDialogs();
-  if (showSettings) {
+
+  if (route.name === 'home') {
+    app.pages.settings.clear();
+    settingsRoot.hidden = true;
+    playView.hidden = true;
+    homeView.hidden = false;
+    app.pages.home.render();
+    return;
+  }
+  homeView.hidden = true;
+
+  if (route.name === 'settings') {
     playView.hidden = true;
     settingsRoot.hidden = false;
     app.pages.settings.render(route);
     return;
   }
+
   app.pages.settings.clear();
   settingsRoot.hidden = true;
   playView.hidden = false;
   app.pages.play.activate();
+}
+
+/**
+ * Continue the stored round when it belongs to the current configuration.
+ *
+ * The stored round is tied to the configuration it was played with, so it is only continued when the
+ * configuration IDs match. A tile that stores the index of its substance is realigned on the way in,
+ * which is what keeps a ladder member that is not enumerated.
+ *
+ * @returns {boolean} True when a stored round was restored.
+ */
+function restoreStoredRound() {
+  const snapshot = loadSnapshot();
+  if (snapshot?.configId !== app.configId || !Array.isArray(snapshot.state?.cells)) return false;
+  try {
+    restoreState(app.game, snapshot.state);
+    app.game.library = app.assets.library;
+    relinkTiles(app.game, (counts) => materializeSubstance(app.assets.library, counts));
+    render();
+    return true;
+  } catch (error) {
+    notifyError('本地对局无法继续', error);
+    clearSnapshot();
+    return false;
+  }
+}
+
+/**
+ * Enter a mode or a level.
+ *
+ * Loading the configuration of a preset starts a round for it. When that configuration is already the
+ * one being played, the round in progress is kept and its stored snapshot is continued instead, so
+ * pressing the card of the current level resumes rather than restarts.
+ *
+ * @param {string} presetKey Preset key of the level.
+ * @returns {void}
+ */
+function startLevel(presetKey) {
+  // The current configuration can be a custom one, which has no preset to look up: entering it again
+  // only means showing the round that belongs to it.
+  const info = presetByKey(presetKey);
+  const wanted = info ? encodeConfig(presetConfig(presetKey)).id : app.configId;
+  if (wanted !== app.configId) loadPreset(presetKey);
+  else restoreStoredRound();
+  app.router.go({ name: 'play', section: null });
+  // Entering a level is its own feedback: the board and the header already say which level is
+  // running, so the notifications that loading the configuration produced are dropped before the
+  // board is seen. A round never raises a message of its own.
+  clearNotifications();
+}
+
+/**
+ * Report a cleared finite level.
+ *
+ * The record is the fewest steps the level has been cleared in, kept on this machine. A dialog is
+ * the one place a round states a result, because a finite level has one and the player has to decide
+ * what to do next.
+ *
+ * @returns {void}
+ */
+function reportClear() {
+  const world = app.game.world;
+  if (!world?.clearedStep || world.clearedStep !== app.game.step) return;
+  const remaining = world.stock.reduce((sum, amount) => sum + amount, 0);
+  const wasted = world.wasted.reduce((sum, amount) => sum + amount, 0);
+  const record = presetByKey(app.presetKey) ? writeLevelRecord(app.presetKey, app.game.step) : null;
+  const best = record ? record.best : app.game.step;
+  confirmDialog({
+    title: '通关',
+    message: `用 ${app.game.step} 步合成出了 ${world.targetKey}。`
+      + `剩余原料 ${remaining} 个原子，消失带走 ${wasted} 个原子，本机最佳 ${best} 步。`,
+    confirmText: '再来一局',
+    cancelText: '继续玩',
+  }).then((again) => {
+    if (again) newGame();
+  });
 }
 
 /**
@@ -489,10 +583,17 @@ function boot() {
     app.pages.play = createPlayPage({
       api,
       onOpenSettings: () => app.router.go({ name: 'settings', section: null }),
+      onOpenHome: () => app.router.go({ name: 'home', section: null }),
     });
     app.pages.settings = createSettingsPage({
       api,
       element: document.getElementById('settings-root'),
+      navigate: (route) => app.router.go(route),
+    });
+    app.pages.home = createHomePage({
+      api,
+      element: document.getElementById('view-home'),
+      startLevel,
       navigate: (route) => app.router.go(route),
     });
 
@@ -503,20 +604,9 @@ function boot() {
     const staleConfig = Boolean(stored?.config) && !restored;
     if (staleConfig) clearSnapshot();
 
-    const snapshot = loadSnapshot();
-    if (!staleConfig && snapshot?.configId === app.configId && Array.isArray(snapshot.state?.cells)) {
-      try {
-        restoreState(app.game, snapshot.state);
-        // A restored tile stores the index it had in the library of the previous session, and a
-        // ladder member that came into being during that session is not enumerated, so the indexes
-        // are brought back in line before the board is drawn.
-        app.game.library = app.assets.library;
-        relinkTiles(app.game, (counts) => materializeSubstance(app.assets.library, counts));
-      } catch (error) {
-        notifyError('本地对局无法继续', error);
-        clearSnapshot();
-      }
-    }
+    // The round that was stored for this configuration is continued, so the board is already the one
+    // the player left when the menu appears.
+    if (!staleConfig) restoreStoredRound();
 
     // The notice is dropped before the first paint so it never takes vertical space away from the
     // board; a failure later in this block puts it back.

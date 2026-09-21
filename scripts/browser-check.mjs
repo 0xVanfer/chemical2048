@@ -28,6 +28,7 @@ import { evaluate } from './browser/actions.mjs';
 import { connectToPage, findHeadlessShell, resolveBrowser, spawnBrowser } from './browser/cdp.mjs';
 import { VIEWPORTS, outputDir, parseArgs, readAiPort, waitFor } from './browser/config.mjs';
 import { checkCountdown } from './browser/checks/countdown.mjs';
+import { checkLevels } from './browser/checks/levels.mjs';
 import { checkFeedback } from './browser/checks/feedback.mjs';
 import { checkGameplay } from './browser/checks/gameplay.mjs';
 import { checkRotation } from './browser/checks/rotation.mjs';
@@ -93,8 +94,26 @@ async function main() {
     await client.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await client.send('Page.navigate', { url: baseUrl });
 
+    // The application starts on the menu, so the round every other pass drives is entered from it.
+    await waitFor(
+      async () => (await evaluate(client, 'document.querySelectorAll("#view-home .level-card").length')) > 0,
+      15000,
+      '主页渲染',
+    );
+    steps.push(`页面已加载并渲染主页：${baseUrl}`);
+    const entered = await evaluate(client, `
+      (() => {
+        const button = [...document.querySelectorAll('#view-home button')]
+          .find((node) => node.textContent.includes('无尽'));
+        if (!button) return 'missing';
+        button.click();
+        return document.getElementById('view-play').hidden ? 'stayed' : 'ok';
+      })()
+    `);
+    if (entered !== 'ok') problems.push(`主页上打不开无尽玩法：${entered}`);
+
     await waitFor(async () => (await evaluate(client, 'document.querySelectorAll(".tile").length')) > 0, 15000, '棋盘渲染');
-    steps.push(`页面已加载并渲染棋盘：${baseUrl}`);
+    steps.push('已从主页进入无尽玩法并渲染棋盘');
 
     await checkViewports(client, ctx);
     await checkGameplay(client, ctx);
@@ -105,6 +124,7 @@ async function main() {
       await checkFeedback(client, ctx);
       await checkSettingsTable(client, ctx);
       await checkRotation(client, ctx);
+      await checkLevels(client, ctx);
     }
 
     await client.send('Emulation.clearDeviceMetricsOverride');

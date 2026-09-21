@@ -16,6 +16,7 @@ import { analyzeConfiguration } from '../../src/core/analysis.js';
 import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
 import { materializeSubstance } from '../../src/core/library.js';
+import { describeWorld } from '../../src/core/world.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
 import { createSpawner } from '../../src/game/bag.js';
@@ -483,6 +484,76 @@ test('超出枚举范围的阶梯成员在重新装配后保留下来', () => {
     'C12H24O12',
     '恢复之后下标同样必须对齐',
   );
+});
+
+test('有限玩法：原料从库存里出，消失的方块带走原子', () => {
+  const { game } = gameWith('finiteIntro', {}, 'finite');
+  const boardAtoms = () => game.board.cells.filter(Boolean)
+    .reduce((sum, tile) => sum + game.library.substances[tile.substance].atoms, 0);
+  const book = (counts) => counts.reduce((sum, amount) => sum + amount, 0);
+  const start = describeWorld(game.world);
+  assert.equal(start.remaining + book(start.placed), 96, '库存加已放置等于整关原料');
+  assert.equal(boardAtoms(), book(start.placed), '开局棋盘上的原子数等于已放置的原子数');
+
+  for (let index = 0; index < 60; index += 1) {
+    const options = legalMoves(game);
+    if (options.length === 0) break;
+    move(game, options[index % options.length]);
+  }
+
+  const report = describeWorld(game.world);
+  assert.ok(report.remaining < start.remaining, '走子会消耗原料');
+  assert.equal(book(report.stock) + book(report.placed), 96, '原料总量守恒，不会凭空多出');
+  assert.equal(
+    book(report.placed) - book(report.wasted),
+    boardAtoms(),
+    '记账不变式：放置减去浪费，正是棋盘上留下的一切',
+  );
+});
+
+test('有限玩法：原料耗尽后不再生成，棋盘照旧可以操作', () => {
+  const { game } = gameWith('finiteIntro', { spawn: { timing: 'afterMove' } }, 'finite-dry');
+  game.world.stock = [0, 0, 0];
+  const before = occupiedCount(game.board);
+  for (let index = 0; index < 8; index += 1) {
+    const options = legalMoves(game);
+    if (options.length === 0) break;
+    move(game, options[index % options.length]);
+  }
+  assert.ok(occupiedCount(game.board) <= before + 1, '没有原料时不会再出现方块');
+  assert.equal(describeWorld(game.world).remaining, 0);
+});
+
+test('有限玩法：合成出目标即通关，步数只记第一次', () => {
+  const { game } = gameWith('finiteIntro', { spawn: { timing: 'manual' } }, 'finite-target');
+  // The level asks for C6H12O6, so the two intermediates that make it are placed directly.
+  setBoard(game, [['CH2O', 'C5H10O5', null, null]]);
+  assert.equal(game.world.clearedStep, null);
+  assert.equal(move(game, 'left').moved, true);
+  assert.equal(game.world.clearedStep, 1, '合成出目标的那一步就是通关步数');
+  assert.ok(game.board.cells.some((tile) => tile?.key === 'C6H12O6'));
+
+  setBoard(game, [['CH2O', null, null, null]]);
+  move(game, 'left');
+  assert.equal(game.world.clearedStep, 1, '再次合成不会改写通关步数');
+});
+
+test('重开会把原料补满，并重新开始计通关', () => {
+  const { game } = gameWith('finiteIntro', {}, 'finite-restart');
+  const book = (counts) => counts.reduce((sum, amount) => sum + amount, 0);
+  const before = describeWorld(game.world);
+  for (let index = 0; index < 20; index += 1) {
+    const options = legalMoves(game);
+    if (options.length === 0) break;
+    move(game, options[index % options.length]);
+  }
+  assert.ok(describeWorld(game.world).remaining < before.remaining, '这一局已经花掉了一些原料');
+
+  restart(game, 'finite-restart');
+  const after = describeWorld(game.world);
+  assert.equal(after.remaining + book(after.placed), 96, '重开后原料回到整关数量');
+  assert.equal(game.world.clearedStep, null, '重开后重新开始计通关');
+  assert.equal(game.step, 0);
 });
 
 test('快照与恢复可以精确还原对局', () => {

@@ -23,6 +23,9 @@ export const PRESET_KEYS = Object.freeze([
   'atom',
   'sandbox',
   'ugcLab',
+  'finiteIntro',
+  'finiteStandard',
+  'finiteChallenge',
 ]);
 
 /**
@@ -32,7 +35,7 @@ export const PRESET_KEYS = Object.freeze([
  */
 export function createBaseConfig() {
   return {
-    version: 2,
+    version: 3,
     board: { rows: 4, cols: 4, cellScale: 'medium' },
     initial: { tileCount: 2 },
     library: {
@@ -91,6 +94,11 @@ export function createBaseConfig() {
       allowExtendedElements: false,
       substances: [],
       spawnRules: [],
+    },
+    world: {
+      mode: 'endless',
+      stocks: { C: 0, H: 0, O: 0 },
+      targetX: 6,
     },
     substances: {},
   };
@@ -205,6 +213,40 @@ const PRESET_PATCHES = Object.freeze({
     countdown: { decayPerStep: 1 },
     system: { undoLimit: 8, debugPanel: true, hints: false, archiveMode: 'all' },
     display: { animationSpeed: 'fast', colorMode: 'substance' },
+  },
+  // Finite rounds. The supply is the whole level: the ratio matches the generation ratio, and the
+  // multiple over the target is what the player is allowed to waste.
+  finiteIntro: {
+    initial: { tileCount: 2 },
+    library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
+    statusPolicy: { otherStatus: 'unstable3' },
+    spawn: { variation: 0, bagCycleLength: 4, ratio: { C: 1, H: 2, O: 1 } },
+    countdown: { decayPerStep: 1, newTileImmune: true, marking: 'inherit' },
+    world: { mode: 'finite', stocks: { C: 24, H: 48, O: 24 }, targetX: 6 },
+    system: { undoLimit: 0, saveMode: 'local' },
+    display: { animationSpeed: 'normal' },
+  },
+  finiteStandard: {
+    board: { rows: 5, cols: 5 },
+    initial: { tileCount: 2 },
+    library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
+    statusPolicy: { otherStatus: 'unstable3' },
+    spawn: { variation: 0, bagCycleLength: 4, ratio: { C: 1, H: 2, O: 1 } },
+    countdown: { decayPerStep: 1, newTileImmune: true, marking: 'inherit' },
+    world: { mode: 'finite', stocks: { C: 96, H: 192, O: 96 }, targetX: 12 },
+    system: { undoLimit: 0, saveMode: 'local' },
+    display: { animationSpeed: 'normal' },
+  },
+  finiteChallenge: {
+    board: { rows: 5, cols: 5 },
+    initial: { tileCount: 2 },
+    library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
+    statusPolicy: { otherStatus: 'unstable1' },
+    spawn: { variation: 0, bagCycleLength: 4, ratio: { C: 1, H: 2, O: 1 } },
+    countdown: { decayPerStep: 1, newTileImmune: false, marking: 'inherit' },
+    world: { mode: 'finite', stocks: { C: 96, H: 192, O: 96 }, targetX: 18 },
+    system: { undoLimit: 0, saveMode: 'local' },
+    display: { animationSpeed: 'normal' },
   },
   ugcLab: {
     library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
