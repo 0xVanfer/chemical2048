@@ -1,11 +1,13 @@
 /**
- * Menu and level check: the application starts on a menu, and a finite level is a different game.
+ * Level page check: the menu leads to the level catalogue, and a finite level is a different game.
  *
- * Two things are verified here that nothing else can. The menu is the entry point, so it has to be
- * usable on a phone — the modes explain themselves, every level card is readable and big enough to
- * hit — and a finite level has to show the two numbers the mode is played against: the sugar it asks
- * for and how much of the supply is left. Playing a finite round to its end is out of reach for a
- * check like this, so the supply is verified by spending a little of it and watching it drop.
+ * Three surfaces are involved and each has one job. The menu is the entry point: it has to be usable
+ * on a phone — the two modes explain themselves, the resume action is big enough to hit — and it must
+ * not carry the level list any more, because choosing a level is a page of its own. That page is
+ * checked as a page: every level card is readable, big enough to hit, and the progress of this machine
+ * is stated. Finally a finite level has to show the two numbers the mode is played against: the sugar
+ * it asks for and how much of the supply is left. Playing a finite round to its end is out of reach
+ * for a check like this, so the supply is verified by spending a little of it and watching it drop.
  */
 
 import { clickButton, evaluate, pressKey, readStep, screenshot } from '../actions.mjs';
@@ -21,7 +23,7 @@ const DIRECTIONS = Object.freeze([
 ]);
 
 /**
- * Check the menu, then enter a finite level and spend some of its supply.
+ * Check the menu, then the level page, then a finite level and its supply.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
  * @param {{problems: string[], steps: string[]}} ctx Check context.
@@ -35,29 +37,73 @@ export async function checkLevels(client, ctx) {
   const menu = await evaluate(client, `
     (() => {
       const home = document.getElementById('view-home');
-      const levels = [...home.querySelectorAll('.level-card')];
+      const bar = document.getElementById('app-bar');
+      const cta = home.querySelector('[data-home="play"]');
       return {
         visible: !home.hidden,
         modes: [...home.querySelectorAll('.mode-card')].length,
-        levels: levels.length,
-        small: levels
-          .filter((node) => node.getBoundingClientRect().height < ${MIN_TAP})
-          .map((node) => node.textContent.trim().slice(0, 12)),
+        levels: home.querySelectorAll('.level-card').length,
+        ctaHeight: cta ? Math.round(cta.getBoundingClientRect().height) : 0,
+        barButtons: [...bar.querySelectorAll('button')].map((node) => node.textContent.trim()),
         text: home.innerText.replace(/\\s+/g, ' ').trim().slice(0, 160),
       };
     })()
   `);
   if (!menu.visible) problems.push('打不开主页');
   if (menu.modes !== 2) problems.push(`主页应当列出 2 种玩法，实际 ${menu.modes}`);
-  if (menu.levels < 3) problems.push(`主页应当列出至少 3 个有限关卡，实际 ${menu.levels}`);
-  for (const label of menu.small) problems.push(`主页关卡卡片高度不足 ${MIN_TAP}px：${label}`);
-  steps.push(`主页：玩法 ${menu.modes} 种，关卡 ${menu.levels} 个 → ${menu.text.slice(0, 80)}…`);
+  if (menu.levels !== 0) problems.push(`主页不应再列出关卡，实际 ${menu.levels} 个`);
+  if (menu.ctaHeight < MIN_TAP) problems.push(`主页的继续对局按钮只有 ${menu.ctaHeight}px 高`);
+  for (const label of ['设置']) {
+    if (!menu.barButtons.includes(label)) problems.push(`主页的应用栏缺少「${label}」`);
+  }
+  steps.push(`主页：玩法 ${menu.modes} 种，继续对局按钮 ${menu.ctaHeight}px → ${menu.text.slice(0, 80)}…`);
   await screenshot(client, 'phone-home');
 
-  // Enter the first level. It is the lightest one, which is what the menu offers as a starting point.
+  // The menu leads to the level catalogue rather than starting level one itself.
+  const opened = await evaluate(client, `
+    (() => {
+      const entry = document.querySelector('#view-home [data-mode="finite"]');
+      if (!entry) return 'missing';
+      entry.click();
+      return document.getElementById('view-levels').hidden ? 'stayed' : 'ok';
+    })()
+  `);
+  if (opened !== 'ok') {
+    problems.push(`打不开关卡页：${opened}`);
+    return;
+  }
+  await new Promise((done) => setTimeout(done, 260));
+
+  const page = await evaluate(client, `
+    (() => {
+      const levels = [...document.querySelectorAll('#view-levels .level-card')];
+      const bar = document.getElementById('app-bar');
+      return {
+        visible: !document.getElementById('view-levels').hidden,
+        homeHidden: document.getElementById('view-home').hidden,
+        count: levels.length,
+        small: levels
+          .filter((node) => node.getBoundingClientRect().height < ${MIN_TAP})
+          .map((node) => node.textContent.trim().slice(0, 12)),
+        barButtons: [...bar.querySelectorAll('button')].map((node) => node.textContent.trim()),
+        text: document.getElementById('view-levels').innerText.replace(/\\s+/g, ' ').trim().slice(0, 200),
+      };
+    })()
+  `);
+  if (!page.visible) problems.push('关卡页没有显示');
+  if (!page.homeHidden) problems.push('进入关卡页后主页仍然参与显示');
+  if (page.count < 3) problems.push(`关卡页应当列出至少 3 个有限关卡，实际 ${page.count}`);
+  for (const label of page.small) problems.push(`关卡卡片高度不足 ${MIN_TAP}px：${label}`);
+  for (const label of ['主页', '设置']) {
+    if (!page.barButtons.includes(label)) problems.push(`关卡页的应用栏缺少「${label}」`);
+  }
+  steps.push(`关卡页：关卡 ${page.count} 个，应用栏 ${page.barButtons.join('、')} → ${page.text.slice(0, 90)}…`);
+  await screenshot(client, 'phone-levels');
+
+  // Enter the first level. It is the lightest one, which is what the page offers as a starting point.
   const entered = await evaluate(client, `
     (() => {
-      const card = document.querySelector('#view-home .level-card');
+      const card = document.querySelector('#view-levels .level-card');
       if (!card) return 'missing';
       card.click();
       return document.getElementById('view-play').hidden ? 'stayed' : 'ok';
@@ -77,7 +123,12 @@ export async function checkLevels(client, ctx) {
           label: node.querySelector('.label')?.textContent.trim() ?? '',
           value: node.querySelector('.value')?.textContent.trim() ?? '',
         }));
-      return { stats, tiles: document.querySelectorAll('.tile').length };
+      const bar = document.getElementById('app-bar');
+      return {
+        stats,
+        tiles: document.querySelectorAll('.tile').length,
+        barChildren: bar.children.length,
+      };
     })()
   `);
   const target = hud.stats.find((stat) => stat.label === '目标');
@@ -86,6 +137,7 @@ export async function checkLevels(client, ctx) {
   else if (!/^C\d+H\d+O\d+$/.test(target.value)) problems.push(`目标不是糖类化学式：${target.value}`);
   if (!supply) problems.push('有限关卡的信息区没有给出原料');
   if (hud.tiles === 0) problems.push('有限关卡开局棋盘上没有方块');
+  if (hud.barChildren !== 0) problems.push('对局进行中应用栏应当为空');
 
   const before = supply?.value ?? '';
   let moved = false;

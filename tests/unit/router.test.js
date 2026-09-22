@@ -1,9 +1,9 @@
 /**
  * Router tests.
  *
- * The router is what keeps the three surfaces from ever being on screen together, so its parsing has
- * to be total: a play route and a settings route each land where they belong, anything else lands on
- * the menu, and a section key must survive the round trip through the address bar.
+ * The router is what keeps the four surfaces from ever being on screen together, so its parsing has
+ * to be total: a level route, a play route and a settings route each land where they belong, anything
+ * else lands on the menu, and a section key must survive the round trip through the address bar.
  */
 
 import assert from 'node:assert/strict';
@@ -25,6 +25,15 @@ test('对局地址可以解析', () => {
   }
 });
 
+test('关卡目录地址可以解析', () => {
+  for (const hash of ['#/levels', '#/levels/']) {
+    assert.deepEqual(parseRoute(hash), { name: 'levels', section: null });
+  }
+  // The level page takes no section, so anything trailing it still lands on the level page rather than
+  // being folded back into the menu.
+  assert.equal(parseRoute('#/levels/extra').name, 'levels');
+});
+
 test('设置页与设置分区可以解析', () => {
   assert.deepEqual(parseRoute('#/settings'), { name: 'settings', section: null });
   assert.deepEqual(parseRoute('#/settings/'), { name: 'settings', section: null });
@@ -40,10 +49,11 @@ test('分区键经过地址编码后可以还原', () => {
 
 test('地址与路由可以互相转换', () => {
   assert.equal(routeHash({ name: 'home' }), '#/home');
+  assert.equal(routeHash({ name: 'levels' }), '#/levels');
   assert.equal(routeHash({ name: 'play' }), '#/play');
   assert.equal(routeHash({ name: 'settings', section: null }), '#/settings');
   assert.equal(routeHash({ name: 'settings', section: 'ugc' }), '#/settings/ugc');
-  for (const route of [{ name: 'home' }, { name: 'play' }, { name: 'settings', section: 'io' }]) {
+  for (const route of [{ name: 'home' }, { name: 'levels' }, { name: 'play' }, { name: 'settings', section: 'io' }]) {
     assert.deepEqual(parseRoute(routeHash(route)), { section: null, ...route }, '路由必须能往返');
   }
 });

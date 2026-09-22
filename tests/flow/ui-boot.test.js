@@ -144,14 +144,60 @@ function buttonByLabel(container, label) {
 }
 
 /**
- * Assert that exactly one of the three surfaces is visible.
+ * Read the application bar.
  *
- * @param {'home'|'play'|'settings'} expected Visible surface.
+ * The bar is shared by every surface but the round, so the controls that describe where the player is
+ * and how to leave are found there rather than inside a page.
+ *
+ * @returns {object} Bar element.
+ */
+function bar() {
+  return environment.byId.get('app-bar');
+}
+
+/**
+ * Read a button of the application bar by its label.
+ *
+ * @param {string} label Button label.
+ * @returns {object} Button element.
+ */
+function barButton(label) {
+  return buttonByLabel(bar(), label);
+}
+
+/**
+ * Return to the menu from wherever the application is.
+ *
+ * @returns {object} Home view element.
+ */
+function openMenu() {
+  const hud = environment.byId.get('hud');
+  const button = hud.querySelectorAll('button')
+    .find((node) => node.textContent.trim() === '主页');
+  if (button) button.click();
+  return assertSurface('home');
+}
+
+/**
+ * Open the level page from the menu.
+ *
+ * @returns {object} Level view element.
+ */
+function openLevels() {
+  buttonByLabel(assertSurface('home'), '选择关卡').click();
+  return assertSurface('levels');
+}
+
+/**
+ * Assert that exactly one of the four surfaces is visible.
+ *
+ * @param {'home'|'levels'|'play'|'settings'} expected Visible surface.
  * @returns {object} The visible surface element.
  */
 function assertSurface(expected) {
   const views = {
     home: environment.byId.get('view-home'),
+    levels: environment.byId.get('view-levels'),
     play: environment.byId.get('view-play'),
     settings: environment.byId.get('settings-root'),
   };
@@ -193,8 +239,9 @@ function openSettings() {
  * @returns {object} Settings view element.
  */
 function openSettingsIndex() {
-  const settings = environment.byId.get('settings-root');
-  const back = settings.querySelectorAll('button')
+  // The way back lives in the application bar, which every settings depth shares, rather than inside
+  // the settings view where each depth used to draw its own control.
+  const back = bar().querySelectorAll('button')
     .find((node) => node.textContent.trim() === '返回设置');
   if (back) back.click();
   return assertSurface('settings');
@@ -223,8 +270,7 @@ function openSection(name) {
  * @returns {object} Play view element.
  */
 function backToGame() {
-  const settings = environment.byId.get('settings-root');
-  buttonByLabel(settings, '进入对局').click();
+  barButton('进入对局').click();
   return assertSurface('play');
 }
 
@@ -237,18 +283,35 @@ test('类名里的多个类名会被拆成独立 token', () => {
   assert.equal(composed.className, 'tile flash target glow');
 });
 
-test('启动后停在主页，主页列出玩法与有限关卡', () => {
-  const home = environment.byId.get('view-home');
+test('启动后停在主页，主页给出继续对局与两种玩法', () => {
+  const home = openMenu();
   const text = home.collectText();
   assert.match(text, /无尽玩法/, '主页应当有无尽玩法');
   assert.match(text, /有限玩法/, '主页应当有有限玩法');
-  assert.match(text, /目标：合成出 C6H12O6/, '主页应当列出入门关卡的目标');
-  assert.match(text, /原料共 96 个原子/, '主页应当列出入门关卡的原料');
-  const levels = home.querySelectorAll('.level-card');
-  assert.equal(levels.length, 3, `有限关卡应当有 3 关，实际 ${levels.length}`);
-  for (const label of ['设置', '进入对局']) {
-    buttonByLabel(home, label);
-  }
+  const modes = home.querySelectorAll('.mode-card');
+  assert.equal(modes.length, 2, `主页应当列出两种玩法，实际 ${modes.length}`);
+  // The action the menu exists for is resuming the round; leaving for the settings lives in the bar.
+  buttonByLabel(home, '继续对局');
+  barButton('设置');
+  // Choosing a level is a page of its own, so the menu no longer carries the level list at all.
+  assert.equal(home.querySelectorAll('.level-card').length, 0, '关卡列表不属于主页');
+  assert.match(text, /配置 ID/, '主页底部应当给出当前配置 ID');
+  assert.match(text, /小课堂/, '主页底部应当能直接进入小课堂');
+});
+
+test('关卡页列出全部有限关卡及其原料与目标', () => {
+  const levels = openLevels();
+  const text = levels.collectText();
+  assert.match(text, /目标：合成出 C6H12O6/, '关卡页应当列出入门关卡的目标');
+  assert.match(text, /原料共 96 个原子/, '关卡页应当列出入门关卡的原料');
+  assert.match(text, /已通关/, '关卡页应当给出通关进度');
+  const cards = levels.querySelectorAll('.level-card');
+  assert.equal(cards.length, 3, `有限关卡应当有 3 关，实际 ${cards.length}`);
+  barButton('主页');
+  barButton('设置');
+  // Back to the menu and into the round, which is the starting point the cases below expect.
+  barButton('主页').click();
+  enterEndless();
 });
 
 test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', () => {
@@ -292,6 +355,20 @@ test('对局工具栏里不出现任何配置入口', () => {
     assert.equal(labels.includes(forbidden), false, `对局工具栏不得出现配置入口「${forbidden}」`);
   }
   assert.deepEqual(labels, ['撤销', '重开', '新的一局']);
+});
+
+test('对局进行中应用栏保持为空，导航控件不会出现在棋盘上方', () => {
+  assertSurface('play');
+  assert.equal(bar().children.length, 0, '对局中应用栏不得绘制任何内容');
+  assert.equal(bar().hidden, true, '对局中应用栏必须隐藏');
+  // Every surface but the round shares the same bar: leaving the game shows the way back to it, and a
+  // section adds the way back to the index.
+  buttonByLabel(environment.byId.get('hud'), '设置').click();
+  assertSurface('settings');
+  barButton('进入对局');
+  openSection('小课堂');
+  barButton('返回设置');
+  backToGame();
 });
 
 test('对局信息区可以从主页与设置之外的地方退回主页', () => {
@@ -630,6 +707,26 @@ test('设置入口进入独立的设置页，游戏视图同时隐藏', () => {
   }
 });
 
+test('设置索引按玩家的问题分组，侧边导航指向同一批分区', () => {
+  const settings = openSettingsIndex();
+  const text = settings.collectText();
+  for (const name of ['玩与学', '我的游戏', '数据与维护']) {
+    assert.ok(text.includes(name), `设置索引应当有「${name}」分组`);
+  }
+  assert.equal(settings.querySelectorAll('.settings-group').length, 3, '设置索引应当恰好有三个分组');
+  // The rail and the index describe the same destinations, which is why the rail is the index itself
+  // and not a second menu: six sections plus the index entry.
+  const rail = settings.querySelectorAll('.settings-rail .rail-item');
+  assert.equal(rail.length, 7, `侧边导航应当有 7 项，实际 ${rail.length}`);
+  const substances = rail.find((node) => node.textContent.trim() === '物质库');
+  assert.ok(substances, '侧边导航应当有「物质库」');
+  substances.click();
+  const section = assertSurface('settings');
+  assert.ok(section.querySelectorAll('.section-body').length > 0, '侧边导航应当能打开分区');
+  // The section names itself once, in the bar, rather than repeating the heading inside the page.
+  assert.match(bar().querySelectorAll('.bar-title')[0]?.collectText() ?? '', /物质库/, '分区名应当出现在应用栏');
+});
+
 test('小课堂分区列出当前配置的稳定结构与讲解', () => {
   const section = openSection('小课堂');
   const text = section.collectText();
@@ -837,9 +934,9 @@ test('本地存档写入了当前配置', () => {
 
 test('有限关卡：从主页进入后，信息区给出目标与原料，走一步就消耗原料', async () => {
   await bootApp(presetConfig('finiteIntro'));
-  const home = assertSurface('home');
-  const card = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('入门'));
-  assert.ok(card, '主页应当有入门这一关');
+  const card = openLevels().querySelectorAll('.level-card')
+    .find((node) => node.collectText().includes('入门'));
+  assert.ok(card, '关卡页应当有入门这一关');
   card.click();
   assertSurface('play');
   assert.ok(liveTiles().length >= 1, '有限关卡开局也应当有方块');
@@ -860,7 +957,7 @@ test('有限关卡：从主页进入后，信息区给出目标与原料，走�
 
 test('有限关卡：合成出目标就弹出通关结算', async () => {
   await bootApp(tinyFiniteLevel());
-  buttonByLabel(assertSurface('home'), '进入对局').click();
+  buttonByLabel(assertSurface('home'), '继续对局').click();
   assertSurface('play');
   assert.match(statValue('目标'), /CH2O/, '这一关的目标是 CH2O');
 
@@ -884,15 +981,16 @@ test('主页显示已通关关卡的最佳步数', async () => {
     STORAGE_KEYS.RECORDS_KEY,
     JSON.stringify({ finiteStandard: { steps: 42, clearedAt: '2026-09-21T00:00:00.000Z' } }),
   );
-  // The menu is redrawn on every route change, so leaving and coming back shows the record.
-  buttonByLabel(assertSurface('home'), '进入对局').click();
+  // The level page is redrawn on every visit, so leaving and coming back shows the record.
+  buttonByLabel(assertSurface('home'), '继续对局').click();
   assertSurface('play');
   buttonByLabel(environment.byId.get('hud'), '主页').click();
-  const home = assertSurface('home');
-  const card = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('进阶'));
-  assert.ok(card, '主页应当有进阶这一关');
+  const levels = openLevels();
+  const card = levels.querySelectorAll('.level-card').find((node) => node.collectText().includes('进阶'));
+  assert.ok(card, '关卡页应当有进阶这一关');
   assert.match(card.collectText(), /最佳 42 步/, '已通关的关卡要显示最佳步数');
-  const unplayed = home.querySelectorAll('.level-card').find((node) => node.collectText().includes('挑战'));
+  assert.match(levels.collectText(), /已通关 1 \/ 3 关/, '关卡页应当统计已通关的关数');
+  const unplayed = levels.querySelectorAll('.level-card').find((node) => node.collectText().includes('挑战'));
   assert.match(unplayed.collectText(), /未通关/, '没有记录过的关卡标为未通关');
 });
 
@@ -911,7 +1009,7 @@ test('刷新后继续无尽：当前配置是自定义配置时也不能报错',
 
 test('有限关卡没有可撤销的步数，撤销按钮处于禁用状态', async () => {
   await bootApp(presetConfig('finiteIntro'));
-  const card = assertSurface('home').querySelectorAll('.level-card')
+  const card = openLevels().querySelectorAll('.level-card')
     .find((node) => node.collectText().includes('入门'));
   card.click();
   assertSurface('play');

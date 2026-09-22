@@ -109,6 +109,27 @@ class StubElement {  /**
     return this._className ?? '';
   }
 
+  /**
+   * Text of the node and everything below it, the way the DOM defines it.
+   *
+   * A control whose label sits in a child span (an icon followed by text, which is how the shell and
+   * the pages build buttons) has no text of its own. Reading only the own text would report such a
+   * button as unlabelled and make the flow tests disagree with a real browser, so the subtree is
+   * concatenated here exactly as `Node.textContent` does.
+   *
+   * @returns {string} Concatenated text.
+   */
+  get textContent() {
+    return [this._text ?? '', ...this.children.map((child) => child.textContent)].join('');
+  }
+
+  set textContent(value) {
+    // Setting the text replaces the children, as it does in the DOM.
+    for (const child of this.children) child.isConnected = false;
+    this.children = [];
+    this._text = String(value ?? '');
+  }
+
   /** @returns {number} Child count. */
   get childElementCount() {
     return this.children.length;
@@ -124,18 +145,21 @@ class StubElement {  /**
     return this.children[this.children.length - 1] ?? null;
   }
 
-  /** @returns {string} Concatenated text of the subtree. */
+  /** @returns {string} Concatenated text of the subtree, one line per child. */
   get innerText() {
     return this.collectText();
   }
 
   /**
-   * Collect text of the subtree.
+   * Collect text of the subtree with a line break between children.
+   *
+   * The application's tests read a subtree the way a player sees it, line by line, so this keeps the
+   * separators that `textContent` deliberately leaves out.
    *
    * @returns {string} Text with newlines between children.
    */
   collectText() {
-    const own = this.textContent ?? '';
+    const own = this._text ?? '';
     const inner = this.children.map((child) => child.collectText()).join('\n');
     return [own, inner].filter(Boolean).join('\n');
   }

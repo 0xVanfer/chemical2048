@@ -1,29 +1,50 @@
 /**
  * Home page.
  *
- * The menu the game starts on. It answers one question — what am I about to play — and offers
- * exactly two kinds of answer.
+ * The menu the game starts on, built as three layers of decreasing weight instead of one column of
+ * equally loud cards.
  *
- * An endless round is the game the board has always been: atoms keep coming, the ladder has no
- * depth limit, and there is nothing to finish. A finite round starts from a fixed stock instead, and
- * its goal is a specific sugar; the supply is the whole level, so every atom that leaves the board
- * before it is part of the goal is lost. The levels differ in the size of the supply and in how deep
- * the goal sits, which is the difficulty.
+ * The first layer is the identity of the game: the brand, one line of what it is about, and the
+ * molecule mark. The second layer is the single action that matters — going back to the round that is
+ * already in progress, with the numbers of that round quoted next to it — because a player who has
+ * been here before wants to play, not to choose. Only the third layer offers the choices: the two
+ * modes, and behind them the catalogue of levels.
  *
- * The page reads its numbers from the configurations themselves rather than from a list written
- * here: a level is a configuration with a stock and a goal, so the rules that encode a level are
- * also the rules that display it.
+ * Choosing a level is a page of its own (`#/levels`) rather than a list at the bottom of the menu, so
+ * this file stays about *how* the game is played and the level page stays about *which* level.
+ *
+ * The hero art is inline SVG and CSS only: the menu then has no image asset to wait for, and the
+ * decoration pauses itself under reduced motion.
  */
 
 import { boardSizeText } from '../../core/board-shape.js';
-import { createWorld, isFiniteWorld } from '../../core/world.js';
-import { listPresets, presetByKey, presetConfig } from '../../core/config/index.js';
+import { CONFIG_FORMAT_VERSION } from '../../core/config/codec.js';
 import { el } from '../dom.js';
-import { summaryBlock } from '../panels/shared.js';
-import { readLevelRecords } from '../storage.js';
+import { icon } from '../icons.js';
+import { isFiniteConfig, levelProgress, readFiniteLevels } from '../level-catalog.js';
 
-/** Preset the endless mode starts from when the current configuration is not endless itself. */
+/** Preset the endless mode falls back to when the current configuration is a finite level. */
 const ENDLESS_PRESET = 'standard';
+
+/**
+ * Molecule mark of the hero block: one carbon, one oxygen and two hydrogens.
+ *
+ * The letters are part of the artwork, so they are painted as text inside the atoms rather than
+ * left to fonts the surrounding page uses; the stylesheet colours the atoms through the classes.
+ */
+const HERO_MOLECULE = '<svg class="hero-molecule" viewBox="0 0 132 132" aria-hidden="true" focusable="false">'
+  + '<line class="bond" x1="66" y1="66" x2="104" y2="44"/>'
+  + '<line class="bond" x1="66" y1="66" x2="34" y2="40"/>'
+  + '<line class="bond" x1="66" y1="66" x2="68" y2="106"/>'
+  + '<circle class="atom atom-c" cx="66" cy="66" r="20"/>'
+  + '<circle class="atom atom-o" cx="104" cy="44" r="13"/>'
+  + '<circle class="atom atom-h" cx="34" cy="40" r="9"/>'
+  + '<circle class="atom atom-h2" cx="68" cy="106" r="9"/>'
+  + '<text class="symbol" x="66" y="72" text-anchor="middle">C</text>'
+  + '<text class="symbol small" x="104" y="49" text-anchor="middle">O</text>'
+  + '<text class="symbol tiny" x="34" y="44" text-anchor="middle">H</text>'
+  + '<text class="symbol tiny" x="68" y="110" text-anchor="middle">H</text>'
+  + '</svg>';
 
 /**
  * Create the home page.
@@ -31,6 +52,7 @@ const ENDLESS_PRESET = 'standard';
  * @param {object} input Page input.
  * @param {object} input.api Application controller.
  * @param {HTMLElement} input.element Mount point.
+ * @param {object} input.shell Application shell.
  * @param {() => void} input.startLevel Enters a preset as a round.
  * @param {(route: object) => void} input.navigate Router navigation.
  * @returns {{ render: () => void, clear: () => void }} Page.
@@ -38,174 +60,217 @@ const ENDLESS_PRESET = 'standard';
 export function createHomePage(input) {
   const api = input.api;
   const element = input.element;
+  const shell = input.shell;
+
+  /** Route of the settings index. */
+  const SETTINGS_ROUTE = { name: 'settings', section: null };
 
   /**
-   * Read the level a preset describes.
+   * Build the settings entry shown in the bar.
    *
-   * @param {object} preset Preset metadata.
-   * @returns {object|null} Level row, or null when the preset is not a finite level.
+   * @returns {object} Action description.
    */
-  const readLevel = (preset) => {
-    const config = presetConfig(preset.key);
-    const world = createWorld(config, config.library?.elements ?? []);
-    if (!isFiniteWorld(world)) return null;
-    const supply = Object.entries(config.world?.stocks ?? {})
-      .filter(([, amount]) => amount > 0)
-      .map(([symbol, amount]) => `${symbol} ${amount}`)
-      .join(' · ');
-    const record = readLevelRecords()[preset.key];
-    return {
-      key: preset.key,
-      preset,
-      name: preset.name,
-      summary: preset.summary,
-      total: world.stock.reduce((sum, amount) => sum + amount, 0),
-      supply,
-      target: world.targetKey,
-      best: Number.isFinite(record?.steps) ? record.steps : null,
-      current: api.configId === preset.id,
-    };
-  };
-
-  /**
-   * Build one level card.
-   *
-   * @param {object} level Level row.
-   * @returns {HTMLElement} Card element.
-   */
-  const levelCard = (level) => el('button.level-card', {
-    attrs: { type: 'button', 'data-level': level.key },
-    children: [
-      el('div.level-head', {
-        children: [
-          el('span.name', { text: level.name }),
-          level.best === null
-            ? el('span.tag', { text: '未通关' })
-            : el('span.tag.best', { text: `最佳 ${level.best} 步` }),
-        ],
-      }),
-      el('span.summary', { text: level.summary }),
-      el('div.level-stats', {
-        children: [
-          el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}）` }),
-          el('span.stat-line', { text: `目标：合成出 ${level.target}` }),
-          level.current ? el('span.stat-line.current', { text: '当前配置' }) : null,
-        ].filter(Boolean),
-      }),
-    ],
-    on: { click: () => input.startLevel(level.key) },
+  const settingsAction = () => ({
+    label: '设置',
+    icon: 'gear',
+    attrs: { 'data-home': 'settings' },
+    onClick: () => input.navigate(SETTINGS_ROUTE),
   });
 
   /**
-   * Build the mode block.
+   * Build the hero block.
    *
-   * @param {object[]} levels Finite levels.
-   * @returns {HTMLElement} Mode field.
+   * @returns {HTMLElement} Hero element.
    */
-  const modeBlock = (levels) => {
-    // The endless card continues the configuration the player is already on; when that
-    // configuration is a finite level, there is no endless round to continue and the standard
-    // configuration is loaded instead.
-    const currentIsFinite = isFiniteWorld(createWorld(api.config, api.config.library?.elements ?? []));
+  function heroBlock() {
+    return el('header.hero', {
+      children: [
+        el('div.hero-art', { html: HERO_MOLECULE }),
+        el('div.hero-copy', {
+          children: [
+            el('span.hero-badge', { text: '化学合成 · 2048 变体' }),
+            el('h1', { text: 'CHO-2048' }),
+            el('p.hero-tagline', {
+              text: '按原子守恒合成物质。两种反应物相加得到新物质，糖类家族 (CH2O)x 合成得越深越好。',
+            }),
+          ],
+        }),
+        el('span.hero-dot.d1'),
+        el('span.hero-dot.d2'),
+        el('span.hero-dot.d3'),
+      ],
+    });
+  }
+
+  /**
+   * Describe the round that is in progress.
+   *
+   * @returns {string} One line of numbers.
+   */
+  function roundMeta() {
+    const game = api.game;
+    if (!game) return '还没有对局';
+    if (isFiniteConfig(api.config)) {
+      const world = game.world;
+      const left = world.stock.reduce((sum, amount) => sum + amount, 0);
+      return `目标 ${world.targetKey} · 剩余原料 ${left} 个原子 · 已走 ${game.step} 步`;
+    }
+    return `已走 ${game.step} 步 · 最高产物 ${game.stats.maxProduct || '—'}`;
+  }
+
+  /**
+   * Build the resume panel: the one action that matters, with the state of the round beside it.
+   *
+   * @returns {HTMLElement} Panel element.
+   */
+  function resumeBlock() {
+    return el('section.home-cta', {
+      children: [
+        el('div.cta-copy', {
+          children: [
+            el('span.cta-kicker', { text: '当前对局' }),
+            el('strong.cta-title', { text: api.presetName }),
+            el('span.cta-meta', { text: roundMeta() }),
+          ],
+        }),
+        el('button.primary.cta-go', {
+          attrs: { type: 'button', 'data-home': 'play' },
+          children: [icon('play', 'cta-icon'), el('span', { text: '继续对局' })],
+          on: { click: () => input.navigate({ name: 'play', section: null }) },
+        }),
+      ],
+    });
+  }
+
+  /**
+   * Build one mode card.
+   *
+   * @param {object} mode Mode description.
+   * @param {string} mode.iconName Icon of the mode.
+   * @param {string} mode.name Mode name.
+   * @param {string} mode.summary What the mode is.
+   * @param {HTMLElement} mode.action The control that enters the mode.
+   * @param {string} mode.hint Note next to the action.
+   * @returns {HTMLElement} Mode card.
+   */
+  function modeCard(mode) {
+    return el('div.mode-card', {
+      children: [
+        el('div.mode-title', {
+          children: [
+            icon(mode.iconName, 'mode-icon'),
+            el('span.name', { text: mode.name }),
+          ],
+        }),
+        el('span.summary', { text: mode.summary }),
+        el('div.mode-actions', {
+          children: [mode.action, el('span.hint-inline', { text: mode.hint })],
+        }),
+      ],
+    });
+  }
+
+  /**
+   * Build the mode block: the two ways this game is played.
+   *
+   * @param {Array<object>} levels Finite levels, for the counts on the finite card.
+   * @returns {HTMLElement} Field element.
+   */
+  function modeBlock(levels) {
+    // The endless card continues the configuration the player is already on; when that configuration
+    // is a finite level there is no endless round to continue and the standard one is loaded instead.
+    const currentIsFinite = isFiniteConfig(api.config);
+    const progress = levelProgress(levels);
     return el('div.field', {
       children: [
         el('span.label', { text: '玩法' }),
-        el('div.settings-list', {
+        el('div.mode-grid', {
           children: [
-            el('div.mode-card', {
-              children: [
-                el('span.name', { text: '无尽玩法' }),
-                el('span.summary', {
-                  text: '原子不断出现，阶梯没有上限，对局没有终点。多余的物体会过期消失，留着一条链往上长就行。',
-                }),
-                el('div.row', {
-                  children: [
-                    el('button.primary', {
-                      text: currentIsFinite ? '开始无尽' : '继续无尽',
-                      attrs: { type: 'button', 'data-mode': 'endless' },
-                      on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
-                    }),
-                    el('span.hint-inline', {
-                      text: currentIsFinite
-                        ? `将载入${presetByKey(ENDLESS_PRESET)?.name ?? ENDLESS_PRESET}配置（当前是有限关卡）`
-                        : `当前配置：${api.presetName}`,
-                    }),
-                  ],
-                }),
-              ],
+            modeCard({
+              iconName: 'infinity',
+              name: '无尽玩法',
+              summary: '原子不断出现，阶梯没有上限，对局没有终点。多余的物体会过期消失，留着一条链往上长就行。',
+              action: el('button.primary', {
+                text: currentIsFinite ? '开始无尽' : '继续无尽',
+                attrs: { type: 'button', 'data-mode': 'endless' },
+                on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
+              }),
+              hint: currentIsFinite ? '当前配置是有限关卡，将载入标准预设' : `当前配置：${api.presetName}`,
             }),
-            el('div.mode-card', {
-              children: [
-                el('span.name', { text: '有限玩法' }),
-                el('span.summary', {
-                  text: '只发一份固定原料。原料取完不再补，方块消失会带走它的原子，浪费越多越难通关。',
-                }),
-                el('div.row', {
-                  children: [
-                    el('button', {
-                      text: '从第一关开始',
-                      attrs: { type: 'button', 'data-mode': 'finite' },
-                      on: { click: () => input.startLevel(levels[0]?.key ?? ENDLESS_PRESET) },
-                    }),
-                    el('span.hint-inline', { text: `共 ${levels.length} 关，越往下原料越多、目标越深` }),
-                  ],
-                }),
-              ],
+            modeCard({
+              iconName: 'target',
+              name: '有限玩法',
+              summary: '只发一份固定原料。原料取完不再补，方块消失会带走它的原子，浪费越多越难通关。',
+              action: el('button', {
+                text: '选择关卡',
+                attrs: { type: 'button', 'data-mode': 'finite' },
+                on: { click: () => input.navigate({ name: 'levels', section: null }) },
+              }),
+              hint: `共 ${progress.total} 关，已通关 ${progress.cleared} 关`,
             }),
           ],
         }),
       ],
     });
-  };
+  }
+
+  /**
+   * Build the footer strip.
+   *
+   * The configuration ID and the format version live here rather than on a settings page of their own:
+   * they are the two facts that identify what is being played, and a player who wants to report a
+   * problem should not have to go looking for them.
+   *
+   * @returns {HTMLElement} Footer element.
+   */
+  function footerBlock() {
+    const elements = (api.config.library?.elements ?? []).join(' ') || '—';
+    return el('footer.home-foot', {
+      children: [
+        el('div.foot-facts', {
+          children: [
+            el('span.foot-fact', { text: `棋盘 ${boardSizeText()}` }),
+            el('span.foot-fact', { text: `元素 ${elements}` }),
+            el('span.foot-fact', { text: `物质 ${Object.keys(api.config.substances ?? {}).length} 种` }),
+          ],
+        }),
+        el('div.foot-links', {
+          children: [
+            el('button.link-button', {
+              text: '小课堂',
+              attrs: { type: 'button', 'data-home': 'lessons' },
+              on: { click: () => input.navigate({ name: 'settings', section: 'lessons' }) },
+            }),
+            el('span.foot-version', {
+              text: `配置格式 v${CONFIG_FORMAT_VERSION} · 配置 ID ${api.configId.length} 字符`,
+            }),
+          ],
+        }),
+      ],
+    });
+  }
 
   /**
    * Render the page.
    *
    * @returns {void}
    */
-  const render = () => {
-    const levels = listPresets().map(readLevel).filter(Boolean);
-
+  function render() {
+    const levels = readFiniteLevels(api.configId);
+    shell.render({
+      view: element,
+      brand: true,
+      title: 'CHO-2048',
+      subtitle: `${api.presetName} · ${boardSizeText()}`,
+      actions: [settingsAction()],
+    });
     element.replaceChildren(
-      el('header.page-head', {
-        children: [
-          el('h1', { text: 'CHO-2048' }),
-          el('p', { text: '按原子守恒合成物质。糖类家族 (CH2O)x 合成得越深越好。' }),
-        ],
-      }),
+      heroBlock(),
+      resumeBlock(),
       modeBlock(levels),
-      el('div.field', {
-        attrs: { id: 'home-levels' },
-        children: [
-          el('span.label', { text: '有限关卡' }),
-          el('div.level-list', { children: levels.map(levelCard) }),
-          el('p.hint', {
-            text: '原料只发一次，方块到期消失会把原子一起带走，所以越省越容易通关。通关步数只记在本机。',
-          }),
-        ],
-      }),
-      summaryBlock([
-        { label: '当前配置', value: api.presetName },
-        { label: '棋盘', value: boardSizeText() },
-        { label: '元素', value: (api.config.library?.elements ?? []).join(' ') || '—' },
-        { label: '物质', value: `${Object.keys(api.config.substances ?? {}).length} 种` },
-      ]),
-      el('div.row', {
-        children: [
-          el('button', {
-            text: '设置',
-            attrs: { type: 'button', 'data-home': 'settings' },
-            on: { click: () => input.navigate({ name: 'settings', section: null }) },
-          }),
-          el('button', {
-            text: '进入对局',
-            attrs: { type: 'button', 'data-home': 'play' },
-            on: { click: () => input.navigate({ name: 'play', section: null }) },
-          }),
-        ],
-      }),
+      footerBlock(),
     );
-  };
+  }
 
   return {
     render,

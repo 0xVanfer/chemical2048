@@ -1,24 +1,29 @@
 /**
  * Hash router.
  *
- * The interface has exactly three top level surfaces and they are mutually exclusive: `#/home` picks
- * the mode and the level, `#/play` is the round itself, and `#/settings` is everything that
- * configures it. Settings used to be layered over the running board, which hid the board and made
- * the two impossible to tell apart; routing them as separate pages makes it structurally impossible
- * for any two of them to share the screen, and it gives the browser back button the behaviour a
- * player expects on a phone.
+ * The interface has exactly four top level surfaces and they are mutually exclusive: `#/home` is the
+ * menu, `#/levels` picks a finite level, `#/play` is the round itself, and `#/settings` is everything
+ * that configures it. Settings used to be layered over the running board, which hid the board and
+ * made the two impossible to tell apart; routing them as separate pages makes it structurally
+ * impossible for any two of them to share the screen, and it gives the browser back button the
+ * behaviour a player expects on a phone.
+ *
+ * Choosing a level has an address of its own because it is a real decision rather than a menu item:
+ * it has its own depth (a level is described by its supply, its goal and its record), it is reached
+ * from the menu and left back to it, and the menu stays a menu while the catalogue grows.
  *
  * The address a fresh visit carries has no route at all, and that lands on the menu: a round is
  * something a player starts by choosing it.
  *
- * The router is a pure parser plus a small shell: `parseRoute` and `routeHash` are total
- * functions that can be tested without a document, and `createRouter` only deals with emitting a
- * route once per hash change.
+ * The router is a pure parser plus a small shell: `parseRoute`, `routeHash` and `parentRoute` are
+ * total functions that can be tested without a document, and `createRouter` only deals with emitting
+ * a route once per hash change.
  */
 
-/** Routes of the three surfaces. */
+/** Routes of the four surfaces. */
 const ROUTES = Object.freeze({
   home: Object.freeze({ name: 'home', section: null }),
+  levels: Object.freeze({ name: 'levels', section: null }),
   play: Object.freeze({ name: 'play', section: null }),
   settings: Object.freeze({ name: 'settings', section: null }),
 });
@@ -27,7 +32,7 @@ const ROUTES = Object.freeze({
  * Parse a location hash into a route.
  *
  * @param {string} hash Location hash such as "#/settings/substances".
- * @returns {{ name: 'home'|'play'|'settings', section: string|null }} Parsed route.
+ * @returns {{ name: 'home'|'levels'|'play'|'settings', section: string|null }} Parsed route.
  */
 export function parseRoute(hash) {
   const text = String(hash ?? '')
@@ -37,6 +42,7 @@ export function parseRoute(hash) {
   if (text === '') return { ...ROUTES.home };
   const [head, tail, ...rest] = text.split('/');
   if (rest.length > 0) return { ...ROUTES.home };
+  if (head === 'levels') return { ...ROUTES.levels };
   if (head === 'play') return { ...ROUTES.play };
   if (head !== 'settings') return { ...ROUTES.home };
   let section = null;
@@ -60,6 +66,7 @@ export function routeHash(route) {
   if (route?.name === 'settings') {
     return route.section ? `#/settings/${encodeURIComponent(route.section)}` : '#/settings';
   }
+  if (route?.name === 'levels') return '#/levels';
   if (route?.name === 'play') return '#/play';
   return '#/home';
 }

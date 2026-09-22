@@ -44,10 +44,12 @@ import { closeDialogs, confirmDialog } from './dialog.js';
 import { copyText } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
-import { createHomePage } from './pages/home.js';
+import { createHomePage } from './pages/home.js?v=20260922-4';
+import { createLevelsPage } from './pages/levels.js?v=20260922-4';
 import { createPlayPage } from './pages/play.js?v=20260922-2';
-import { createSettingsPage } from './pages/settings.js';
+import { createSettingsPage } from './pages/settings.js?v=20260922-4';
 import { createRouter } from './router.js';
+import { createShell } from './shell.js?v=20260922-4';
 import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot, writeLevelRecord } from './storage.js';
 
 /** Mutable application state. */
@@ -57,8 +59,10 @@ const app = {
   game: null,
   configId: '',
   presetKey: 'custom',
+  shell: null,
   pages: {
     home: null,
+    levels: null,
     play: null,
     settings: null,
   },
@@ -411,38 +415,59 @@ const api = {
 };
 
 /**
- * Show one of the three pages and hide the others.
+ * Show one of the four surfaces and hide the others.
+ *
+ * Only the surface being shown keeps its markup: the others are emptied, so a stale page can never
+ * be brought back by a route change, and a section that was being edited cannot reappear with the
+ * values it had before the configuration changed underneath it. The playing surface is the exception
+ * — it owns the board, which is rebuilt by a round rather than by a route.
+ *
+ * The bar is emptied for a round, because the playing surface draws its own information area and
+ * nothing that navigates may sit over the board.
  *
  * @param {{ name: string, section: string|null }} route Route to display.
  * @returns {void}
  */
 function showRoute(route) {
-  const homeView = document.getElementById('view-home');
-  const settingsRoot = document.getElementById('settings-root');
-  const playView = document.getElementById('view-play');
+  const views = {
+    home: document.getElementById('view-home'),
+    levels: document.getElementById('view-levels'),
+    settings: document.getElementById('settings-root'),
+    play: document.getElementById('view-play'),
+  };
+  const pages = {
+    home: app.pages.home,
+    levels: app.pages.levels,
+    settings: app.pages.settings,
+  };
   closeDialogs();
 
-  if (route.name === 'home') {
-    app.pages.settings.clear();
-    settingsRoot.hidden = true;
-    playView.hidden = true;
-    homeView.hidden = false;
-    app.pages.home.render();
-    return;
-  }
-  homeView.hidden = true;
-
-  if (route.name === 'settings') {
-    playView.hidden = true;
-    settingsRoot.hidden = false;
-    app.pages.settings.render(route);
+  if (route.name === 'play') {
+    for (const page of Object.values(pages)) page.clear();
+    views.home.hidden = true;
+    views.levels.hidden = true;
+    views.settings.hidden = true;
+    views.play.hidden = false;
+    app.shell.clear();
+    app.pages.play.activate();
     return;
   }
 
-  app.pages.settings.clear();
-  settingsRoot.hidden = true;
-  playView.hidden = false;
-  app.pages.play.activate();
+  // Leaving a round stops its pending gesture, so the first tap on a menu is never read as the
+  // second half of a double tap that belonged to the board.
+  app.pages.play.deactivate();
+  views.play.hidden = true;
+
+  const active = route.name;
+  for (const [name, node] of Object.entries(views)) {
+    if (name !== 'play') node.hidden = name !== active;
+  }
+  for (const [name, page] of Object.entries(pages)) {
+    if (name !== active) page.clear();
+  }
+  if (active === 'home') app.pages.home.render();
+  else if (active === 'levels') app.pages.levels.render();
+  else app.pages.settings.render(route);
 }
 
 /**
@@ -580,6 +605,7 @@ function boot() {
     app.configId = encodeConfig(app.config).id;
     app.game = createGame({ config: app.config, assets: app.assets, seed: makeSeed() });
 
+    app.shell = createShell({ element: document.getElementById('app-bar') });
     app.pages.play = createPlayPage({
       api,
       onOpenSettings: () => app.router.go({ name: 'settings', section: null }),
@@ -588,11 +614,20 @@ function boot() {
     app.pages.settings = createSettingsPage({
       api,
       element: document.getElementById('settings-root'),
+      shell: app.shell,
+      navigate: (route) => app.router.go(route),
+    });
+    app.pages.levels = createLevelsPage({
+      api,
+      element: document.getElementById('view-levels'),
+      shell: app.shell,
+      startLevel,
       navigate: (route) => app.router.go(route),
     });
     app.pages.home = createHomePage({
       api,
       element: document.getElementById('view-home'),
+      shell: app.shell,
       startLevel,
       navigate: (route) => app.router.go(route),
     });

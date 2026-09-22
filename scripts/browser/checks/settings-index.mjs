@@ -68,6 +68,9 @@ export async function checkSettingsIndex(client, ctx) {
           // block in front of the content used to push the checked phrase out of a 600 character
           // slice, which made the check report a healthy section as broken.
           text: settings.innerText.slice(0, 4000),
+          // The panel has to render a body of its own: a section whose description is shown but whose
+          // content is missing would otherwise pass on the description alone.
+          bodyText: (settings.querySelector('.section-body')?.innerText ?? '').replace(/\s+/g, ' ').trim().length,
           rows: settings.querySelectorAll('table.grid tbody tr').length,
           boardHeight: Math.round(board),
           playHidden: document.getElementById('view-play').hidden,
@@ -75,6 +78,7 @@ export async function checkSettingsIndex(client, ctx) {
       })()
     `);
     if (!section.text.includes(expected)) problems.push(`「${name}」分区内容异常，未包含「${expected}」`);
+    if (section.bodyText < 40) problems.push(`「${name}」分区的正文为空（${section.bodyText} 字）`);
     if (section.boardHeight !== 0) problems.push(`「${name}」分区下棋盘仍然占据 ${section.boardHeight}px`);
     if (!section.playHidden) problems.push(`「${name}」分区下游戏视图仍然显示`);
     steps.push(`${name}：表格 ${section.rows} 行`);

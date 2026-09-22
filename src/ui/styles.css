@@ -1,47 +1,103 @@
 /* CHO-2048 interface styles.
  *
- * Mobile first: the defaults target phones in portrait, wide screens only add incremental relaxations. Two hard requirements
- * live here rather than in someone's memory: 1) the board area is never covered by any overlay, so no scrim or blur effect over
- * the board exists here; 2) settings is a separate page shown exclusively against the game view, never stacked on the board.
- * The page itself does not scroll; scrolling happens only inside the settings page and dialogs, avoiding address-bar jitter on phones.
+ * The file is a design system followed by its surfaces, in that order. The token block below is the
+ * only place a colour, a size or a duration is written down; everything after it refers to a token,
+ * so the look of the application can be changed from one place instead of from two hundred rules.
+ *
+ * Two hard requirements live here rather than in someone's memory: 1) the board area is never covered
+ * by any overlay, so no scrim or blur effect over the board exists here; 2) settings is a separate
+ * page shown exclusively against the game view, never stacked on the board. The page itself does not
+ * scroll; scrolling happens only inside a menu surface or a dialog, which avoids address-bar jitter
+ * on phones.
+ *
+ * Mobile first: the defaults target phones in portrait, and wide screens only add relaxations. The
+ * playing surface deliberately stays quiet — the board is the content there — while the identity
+ * lives on the menu surfaces: the accent gradient, soft elevated cards and the molecule mark.
  */
 
 :root {
-  --bg: #f5f5f7;
+  color-scheme: light;
+
+  /* Palette */
+  --bg: #f4f5f8;
   --bg-elevated: #ffffff;
-  --bg-inset: #e6e6eb;
-  --text: #1d1d1f;
-  --text-dim: #6e6e73;
-  --line: rgba(0, 0, 0, 0.1);
-  --accent: #0a84ff;
-  --accent-soft: rgba(10, 132, 255, 0.12);
-  --success: #248a3d;
-  --warn: #b25000;
-  --danger: #d70015;
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
-  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.07);
+  --bg-inset: #e8e9ef;
+  --text: #15171d;
+  --text-dim: #63687a;
+  --line: rgba(18, 22, 34, 0.1);
+  --accent: #0a63ff;
+  --accent-2: #6d4bf0;
+  --accent-soft: rgba(10, 99, 255, 0.1);
+  --accent-ring: rgba(10, 99, 255, 0.3);
+  --accent-grad: linear-gradient(135deg, #0a63ff 0%, #6d4bf0 100%);
+  --success: #1c7c3c;
+  --success-soft: rgba(28, 124, 60, 0.13);
+  --warn: #a85500;
+  --warn-soft: rgba(168, 85, 0, 0.14);
+  --danger: #cc0b25;
+  --danger-soft: rgba(204, 11, 37, 0.13);
+
+  /* Elevation */
+  --shadow-soft: 0 1px 2px rgba(16, 20, 32, 0.06), 0 2px 8px rgba(16, 20, 32, 0.05);
+  --shadow-lift: 0 2px 6px rgba(16, 20, 32, 0.07), 0 12px 26px rgba(16, 20, 32, 0.1);
+  --shadow: 0 16px 44px rgba(16, 20, 32, 0.22);
+
+  /* Shape */
+  --radius-xl: 22px;
   --radius-lg: 18px;
   --radius-md: 13px;
   --radius-sm: 9px;
+  --radius-pill: 999px;
   --tile-radius: 11px;
+
+  /* Typography */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 28px;
+  --fs-3xl: 38px;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --space-6: 30px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 350ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --tile-transition: 110ms;
+
   --tap: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f11;
-    --bg-elevated: #1c1c1e;
-    --bg-inset: #2c2c2e;
-    --text: #f5f5f7;
-    --text-dim: #98989d;
-    --line: rgba(255, 255, 255, 0.14);
-    --accent-soft: rgba(10, 132, 255, 0.22);
-    --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-    --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.36);
+    color-scheme: dark;
+    --bg: #0e0f12;
+    --bg-elevated: #1a1c21;
+    --bg-inset: #26292f;
+    --text: #f2f3f6;
+    --text-dim: #969aa8;
+    --line: rgba(255, 255, 255, 0.13);
+    --accent-soft: rgba(10, 99, 255, 0.22);
+    --accent-ring: rgba(10, 99, 255, 0.42);
+    --success-soft: rgba(28, 124, 60, 0.24);
+    --warn-soft: rgba(168, 85, 0, 0.26);
+    --danger-soft: rgba(204, 11, 37, 0.24);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 10px rgba(0, 0, 0, 0.34);
+    --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.44), 0 14px 30px rgba(0, 0, 0, 0.44);
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -65,32 +121,43 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: var(--fs-base);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
+/* ---------- Controls ---------- */
+
 button {
   font-family: inherit;
   font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--text);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 0 12px;
+  padding: 0 14px;
   min-height: var(--tap);
   min-width: var(--tap);
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 120ms ease, transform 120ms ease;
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease, transform var(--dur-fast) ease;
 }
 
 button:hover:not(:disabled) {
   background: var(--bg-inset);
+  border-color: var(--accent-ring);
 }
 
 button:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -98,26 +165,54 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* The primary action of a surface carries the identity gradient; the white label stays readable
+   in both colour schemes because the gradient endpoints are dark enough on their own. */
 button.primary {
-  background: var(--accent);
+  background: var(--accent-grad);
   border-color: transparent;
   color: #fff;
+  box-shadow: 0 4px 14px var(--accent-ring);
 }
 
 button.primary:hover:not(:disabled) {
-  background: #0071e3;
+  background: linear-gradient(135deg, #0a56da 0%, #5a38d8 100%);
+  border-color: transparent;
+  box-shadow: 0 6px 18px var(--accent-ring);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
 }
 
 button.danger {
   color: var(--danger);
-  border-color: rgba(215, 0, 21, 0.4);
+  border-color: var(--danger-soft);
+}
+
+/* A control that reads as a link: used for the one sentence level entries inside a page of text. */
+button.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--space-2);
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 620;
+}
+
+button.link-button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: transparent;
 }
 
 input,
 select,
 textarea {
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--fs-base);
   color: var(--text);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
@@ -127,12 +222,37 @@ textarea {
   width: 100%;
 }
 
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 input.mono,
 textarea.mono {
   font-family: var(--mono);
 }
 
-/* ---------- Shell and views ---------- */
+/* Inline SVG pictograms: the wrapper is sized by the context, the glyph fills it. */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.icon.flip {
+  transform: scaleX(-1);
+}
+
+/* ---------- Application shell ---------- */
 
 .app {
   position: fixed;
@@ -146,19 +266,140 @@ textarea.mono {
     max(10px, env(safe-area-inset-left));
 }
 
+/* The bar is shared by every surface but the round: it keeps its position and its height across a
+   route change, so only what it says changes. */
+.app-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 2px 0 var(--space-2);
+}
+
+.bar-logo {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+}
+
+.bar-logo-mark {
+  width: 100%;
+  height: 100%;
+}
+
+.bar-logo-mark .bond {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.bar-logo-mark .ball {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+
+.bar-logo-mark .ball-c {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.bar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px 0 6px;
+  flex: 0 0 auto;
+}
+
+.bar-back .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.bar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.bar-title strong {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-title span {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.bar-action-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Views ---------- */
+
 .view {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
+}
+
+/* One short animation replays on the surface that becomes visible, which is what makes a navigation
+   read as a change of place rather than a silent repaint. */
+.route-enter {
+  animation: view-enter var(--dur-base) var(--ease);
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter {
+    animation: none;
+  }
 }
 
 .view-play {
   /* A grid rather than a single-column flow: landscape phones can put the board on the left and the info
-     plus controls on the right, so the board gets the full height instead of being squeezed flat between
-     two stacked blocks of UI. Tracks are written as minmax(0, 1fr): the default auto minimum gets pushed
-     open by long non-wrapping text in the info area, the whole grid then exceeds the container width, and the right side of the board gets clipped off. */
+    plus controls on the right, so the board gets the full height instead of being squeezed flat between
+    two stacked blocks of UI. Tracks are written as minmax(0, 1fr): the default auto minimum gets pushed
+    open by long non-wrapping text in the info area, the whole grid then exceeds the container width, and the right side of the board gets clipped off. */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -188,38 +429,542 @@ textarea.mono {
   grid-area: toolbar;
 }
 
+/* Menu surfaces: a page of choices that scrolls on its own, never sharing the screen with the board.
+   The two radial glows are part of the identity: they sit on the scroll container itself, so they stay
+   put while the content moves, and their colour follows the accent of the current colour scheme. */
+.view-home,
+.view-levels,
 .view-settings {
-  /* Settings view: a separate page that scrolls on its own, never sharing the screen with the board. */
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  gap: 12px;
-  padding-bottom: 12px;
-  /* On wide screens the content is pulled back to a readable width: when table columns stretch across the whole row, the excessive line length makes rows hard to compare. */
   align-items: center;
+  padding-bottom: var(--space-4);
+}
+
+.view-home {
+  gap: var(--space-5);
+  background:
+    radial-gradient(620px 320px at 88% -80px, var(--accent-soft), rgba(0, 0, 0, 0) 72%),
+    radial-gradient(540px 300px at -12% 34%, var(--accent-soft), rgba(0, 0, 0, 0) 70%);
+}
+
+.view-levels {
+  gap: var(--space-4);
+}
+
+.view-settings {
+  gap: var(--space-4);
+}
+
+.view-home > *,
+.view-levels > * {
+  /* No shrink: a flex child whose own overflow is not visible (the hero clips its drifting atoms)
+     reports an automatic minimum height of zero and would be squeezed down to its padding, cutting
+     its content off instead of letting the page scroll. */
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 880px;
 }
 
 .view-settings > * {
+  flex: 0 0 auto;
   width: 100%;
   max-width: 1180px;
 }
 
-.view-home {
-  /* The menu is a page of choices rather than the board, so it scrolls on its own the way the
-     settings page does, and never shares the screen with either of them. */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  gap: 14px;
-  padding-bottom: 14px;
+/* ---------- Home: hero ---------- */
+
+.hero {
+  position: relative;
+  display: flex;
   align-items: center;
-}
-.view-home > * {
-  width: 100%;
-  max-width: 720px;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  background: var(--accent-grad);
+  color: #fff;
+  box-shadow: 0 18px 40px var(--accent-ring);
+  overflow: hidden;
 }
 
-/* ---------- Top info area ---------- */
+.hero-art {
+  flex: 0 0 auto;
+  width: 82px;
+  height: 82px;
+}
+
+.hero-molecule {
+  width: 100%;
+  height: 100%;
+  animation: hero-drift 7s ease-in-out infinite;
+}
+
+.hero-molecule .bond {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.hero-molecule .atom {
+  fill: rgba(255, 255, 255, 0.16);
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.6;
+}
+
+.hero-molecule .atom-c {
+  fill: rgba(255, 255, 255, 0.22);
+}
+
+.hero-molecule .symbol {
+  fill: #fff;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hero-molecule .symbol.small {
+  font-size: 11px;
+}
+
+.hero-molecule .symbol.tiny {
+  font-size: 8.5px;
+}
+
+/* Ambient sparks that drift through the hero; three is enough, more reads as noise. */
+.hero-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  animation: hero-float 9s ease-in-out infinite;
+}
+
+.hero-dot.d1 {
+  right: 18%;
+  top: 22%;
+}
+
+.hero-dot.d2 {
+  right: 9%;
+  top: 58%;
+  width: 5px;
+  height: 5px;
+  animation-delay: -3s;
+}
+
+.hero-dot.d3 {
+  right: 26%;
+  bottom: 12%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -6s;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hero-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+
+.hero-tagline {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+@keyframes hero-drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(4deg);
+  }
+}
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(-9px);
+    opacity: 0.95;
+  }
+}
+
+/* Decoration honours reduced motion; the tile animations of the game itself are left alone. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-molecule,
+  .hero-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Home: resume panel ---------- */
+
+.home-cta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+
+.cta-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cta-kicker {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.cta-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cta-meta {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cta-go {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+
+.cta-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Home: modes ---------- */
+
+.mode-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: 1fr;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.mode-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mode-icon {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mode-card .name,
+.level-card .name {
+  font-size: var(--fs-base);
+  font-weight: 650;
+}
+
+.mode-card .summary,
+.level-card .summary {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.mode-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.mode-actions button {
+  flex: 0 0 auto;
+}
+
+.hint-inline {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  align-self: center;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field .label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Home: footer strip ---------- */
+
+.home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.foot-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.foot-fact {
+  font-variant-numeric: tabular-nums;
+}
+
+.foot-fact + .foot-fact::before {
+  content: "·";
+  margin-right: var(--space-3);
+}
+
+.foot-links {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.foot-version {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- Levels ---------- */
+
+.levels-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+
+.progress-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.progress-copy strong {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.progress-note {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.55;
+}
+
+.progress-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-grad);
+  transition: width var(--dur-slow) var(--ease);
+}
+
+.level-list {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: 1fr;
+}
+
+.level-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  padding: 14px 40px 14px 14px;
+  min-height: var(--tap);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.level-card.cleared {
+  border-left: 3px solid var(--success);
+}
+
+.level-card:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-1px);
+}
+
+.level-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.level-no {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.level-head .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level-head .tag {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  background: var(--bg-inset);
+  color: var(--text-dim);
+}
+
+.level-head .tag.best {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.level-head .tag-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.level-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-line {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-line.current {
+  color: var(--success);
+}
+
+.level-go {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  color: var(--text-dim);
+}
+
+/* ---------- Top information area (playing surface) ---------- */
 
 .hud {
   flex: 0 0 auto;
@@ -313,10 +1058,11 @@ textarea.mono {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 8px 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
 }
 
 .hash-row .hash {
@@ -339,7 +1085,7 @@ textarea.mono {
 .hash-row button {
   min-height: var(--tap);
   font-size: 12px;
-  padding: 0 10px;
+  padding: 0 12px;
 }
 
 /* ---------- Board ---------- */
@@ -357,7 +1103,7 @@ textarea.mono {
 
 .board-shell {
   /* Touch gestures belong to the board alone: the browser no longer reads vertical swipes as page scrolling,
-     and long-press text selection or native dragging is disallowed, otherwise quick flicks get taken over by the system. */
+    and long-press text selection or native dragging is disallowed, otherwise quick flicks get taken over by the system. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -471,7 +1217,7 @@ textarea.mono {
   flex: 0 0 auto;
   margin: 0;
   max-width: 30em;
-  font-size: 13px;
+  font-size: var(--fs-md);
   line-height: 1.55;
   color: var(--text-dim);
   text-align: center;
@@ -519,10 +1265,6 @@ textarea.mono {
   padding-top: 2px;
 }
 
-.toolbar .spacer {
-  flex: 1 1 auto;
-}
-
 .toolbar button {
   flex: 1 1 0;
 }
@@ -531,169 +1273,138 @@ textarea.mono {
   flex: 1.4 1 0;
 }
 
-/* ---------- Settings page ---------- */
+/* ---------- Settings ---------- */
 
-.settings-head {
-  flex: 0 0 auto;
+.settings-layout {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding: 4px 0 8px;
-  background: var(--bg);
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
 }
 
-.settings-head button {
-  flex: 0 0 auto;
+/* On a phone the index itself is the navigation, so the rail only exists on a wide screen; below it
+   the same six destinations are the cards, which is why the two can never describe different sets. */
+.settings-rail {
+  display: none;
 }
 
-.settings-head .title {
+.settings-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
-  flex: 1 1 auto;
 }
 
-.settings-head .title h2 {
+.settings-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.group-head h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
-.settings-head .title p {
-  margin: 2px 0 0;
-  font-size: 12px;
+.group-note {
+  margin: 3px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
   color: var(--text-dim);
 }
 
 .settings-list {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   grid-template-columns: 1fr;
 }
 
 .settings-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  text-align: left;
-  padding: 13px 14px;
-  min-height: var(--tap);
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-}
-
-.settings-card .name {
-  font-size: 15px;
-  font-weight: 650;
-}
-
-.settings-card .summary {
-  font-size: 12px;
-  color: var(--text-dim);
-  line-height: 1.5;
-  white-space: normal;
-}
-
-/* Home: the mode blocks explain a way to play, the level cards state what the level asks for and
-   what has already been achieved on it. */
-.page-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.page-head h1 {
-  font-size: 20px;
-  font-weight: 680;
-  letter-spacing: 0.2px;
-}
-.page-head p {
-  font-size: 12px;
-  color: var(--text-dim);
-  line-height: 1.5;
-}
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 13px 14px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-}
-.mode-card .name,
-.level-card .name {
-  font-size: 15px;
-  font-weight: 650;
-}
-.mode-card .summary,
-.level-card .summary {
-  font-size: 12px;
-  color: var(--text-dim);
-  line-height: 1.5;
-  white-space: normal;
-}
-.level-list {
   display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr;
-}
-.level-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
   text-align: left;
-  padding: 13px 14px;
+  padding: var(--space-3) var(--space-4);
   min-height: var(--tap);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
 }
-.level-card:hover {
+
+.settings-card:hover:not(:disabled) {
+  background: var(--bg-elevated);
   border-color: var(--accent);
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-1px);
 }
-.level-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-.level-head .tag {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  background: var(--bg-inset);
-  color: var(--text-dim);
-}
-.level-head .tag.best {
+
+.settings-card .card-icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
 }
-.level-stats {
+
+.settings-card .card-body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
-.stat-line {
-  font-size: 12px;
+
+.settings-card .card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.settings-card .name {
+  font-size: var(--fs-base);
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-card .summary {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.settings-card .card-badge {
+  flex: 0 1 auto;
+  max-width: 60%;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  background: var(--bg-inset);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.stat-line.current {
-  color: var(--success);
-}
-.hint-inline {
-  font-size: 12px;
+
+.settings-card .card-go {
+  width: 18px;
+  height: 18px;
   color: var(--text-dim);
-  align-self: center;
 }
 
 .section-body {
@@ -868,7 +1579,7 @@ textarea.mono {
   overflow: hidden;
   animation: toast-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
   /* The notification itself takes no pointer events: it may hover above the board, and swipes must
-     still pass through to the board. Only the close button is clickable. */
+    still pass through to the board. Only the close button is clickable. */
   pointer-events: none;
 }
 
@@ -1051,6 +1762,7 @@ textarea.mono {
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  background: var(--bg-elevated);
 }
 
 table.grid {
@@ -1161,18 +1873,6 @@ table.grid td label {
   }
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.field .label {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
 .row {
   display: flex;
   gap: 10px;
@@ -1195,24 +1895,24 @@ table.grid td label {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   background: var(--bg-inset);
   color: var(--text-dim);
 }
 
 .chip.ok {
-  background: rgba(36, 138, 61, 0.16);
+  background: var(--success-soft);
   color: var(--success);
 }
 
 .chip.warn {
-  background: rgba(178, 80, 0, 0.16);
+  background: var(--warn-soft);
   color: var(--warn);
 }
 
 .chip.error {
-  background: rgba(215, 0, 21, 0.16);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1232,7 +1932,7 @@ table.grid td label {
   line-height: 1.5;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-elevated);
 }
 
 .list .item .grow {
@@ -1291,17 +1991,19 @@ textarea.code {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--bg-elevated);
   cursor: pointer;
   text-align: left;
   display: flex;
   flex-direction: column;
   gap: 5px;
   align-items: flex-start;
+  box-shadow: var(--shadow-soft);
 }
 
 .preset-card:hover {
   border-color: var(--accent);
+  box-shadow: var(--shadow-lift);
 }
 
 .preset-card .name {
@@ -1368,6 +2070,38 @@ textarea.code {
   .toolbar button {
     font-size: 15px;
   }
+
+  .hero {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .hero-art {
+    width: 66px;
+    height: 66px;
+  }
+
+  .hero h1 {
+    font-size: 24px;
+  }
+
+  /* The resume panel stacks on a phone: the action is worth a full width row of its own, while side by
+     side the label would be squeezed and the button would end up narrower than the mode cards below it. */
+  .home-cta {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .cta-go {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .foot-links {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 
 /* ---------- Wide-screen increments ----------
@@ -1388,7 +2122,24 @@ textarea.code {
     padding: 18px clamp(18px, 3vw, 48px) 14px;
   }
 
+  /* The bar keeps the column of the surface below it, so the two are read as one page. */
+  .app-bar {
+    width: 100%;
+    max-width: 940px;
+    margin-inline: auto;
+  }
+
+  .app-bar.bar-wide {
+    max-width: 1180px;
+  }
+
+  /* The playing surface keeps to one column on a wide screen. The information, the board and the
+     actions then share the same left and right edges, instead of drifting into the corners of a very
+     wide viewport while the board sits alone in the middle of it. */
   .view-play {
+    width: 100%;
+    max-width: 1180px;
+    margin-inline: auto;
     gap: 14px;
   }
 
@@ -1399,18 +2150,100 @@ textarea.code {
     gap: 22px;
   }
 
-  .stage .banner {
-    width: min(320px, 30vw);
-    max-width: none;
-    align-self: center;
+  .view-home > *,
+  .view-levels > * {
+    max-width: 940px;
+  }
+
+  .hud-stats .stat {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+
+  .hero {
+    padding: var(--space-6) var(--space-5);
+    gap: var(--space-5);
+  }
+
+  .hero-art {
+    width: 104px;
+    height: 104px;
+  }
+
+  .hero h1 {
+    font-size: var(--fs-3xl);
+  }
+
+  .hero-tagline {
+    font-size: 14px;
+  }
+
+  .home-cta {
+    padding: var(--space-5);
+  }
+
+  .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .level-list {
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  }
+
+  /* Settings becomes two columns: the six destinations stay visible beside the content, so moving
+     between sections no longer means walking back to the index every time. */
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .settings-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    position: sticky;
+    top: 0;
+  }
+
+  .rail-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rail-group-name {
+    padding: 0 var(--space-2) var(--space-1);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .rail-item {
+    justify-content: flex-start;
+    text-align: left;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-dim);
+    font-size: var(--fs-md);
+  }
+
+  .rail-item:hover:not(:disabled) {
+    background: var(--bg-inset);
+    border-color: transparent;
+  }
+
+  .rail-item.active {
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent);
+    font-weight: 640;
   }
 
   .settings-list {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  }
-
-  .settings-head {
-    position: static;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
 
   .dialog-scrim {
@@ -1445,7 +2278,11 @@ textarea.code {
     padding: 0 13px;
   }
 
-  .toolbar button {
+  /* On a wide screen the three actions are a row of their own size at the left edge: a stretched
+     primary button across a thousand pixels reads as a banner rather than as a control. The primary
+     rule is repeated because it carries one more class than the rule above it. */
+  .toolbar button,
+  .toolbar button.primary {
     flex: 0 0 auto;
   }
 }
@@ -1457,7 +2294,7 @@ textarea.code {
 @media (orientation: landscape) and (max-height: 600px) {
   .view-play {
     /* The right column is bounded by both a pixel cap and a ratio: with only the pixel cap, the width
-       left for the board on a 568px-wide landscape phone is not enough for cells to reach 44px. */
+      left for the board on a 568px-wide landscape phone is not enough for cells to reach 44px. */
     grid-template-columns: minmax(0, 1fr) minmax(0, min(300px, 42%));
     grid-template-rows: auto 1fr;
     grid-template-areas:

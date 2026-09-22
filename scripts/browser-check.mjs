@@ -96,7 +96,7 @@ async function main() {
 
     // The application starts on the menu, so the round every other pass drives is entered from it.
     await waitFor(
-      async () => (await evaluate(client, 'document.querySelectorAll("#view-home .level-card").length')) > 0,
+      async () => (await evaluate(client, 'document.querySelectorAll("#view-home .mode-card").length')) >= 2,
       15000,
       '主页渲染',
     );

@@ -48,13 +48,19 @@ export const MIN_CELL = Object.freeze({ mobile: 44, desktop: 40 });
 /** Minimum touch target demanded on a phone, in pixels. */
 export const MIN_TAP = 44;
 
-/** Settings sections and a phrase each is expected to show. */
+/**
+ * Settings sections and a phrase each is expected to show inside its own body.
+ *
+ * The phrase has to come from the panel the section opens, not from the line that describes the
+ * section: that description is drawn in the application bar, which is not part of the settings view,
+ * so a phrase taken from it would pass even when the section rendered nothing at all.
+ */
 export const SECTIONS = Object.freeze([
   ['小课堂', '糖类家族'],
   ['默认配置与预设', '内置预设'],
   ['导入与导出', '导入配置'],
   ['物质库', '物质'],
-  ['UGC 内容', '新物质'],
+  ['UGC 内容', '自定义物质'],
   ['调试面板', '三进制位数'],
 ]);
 
