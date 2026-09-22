@@ -11,22 +11,16 @@
  * so a swipe is never mistaken for a page scroll on a phone.
  */
 
-import { listCombinations, listProducerPairs } from '../../core/combining.js';
-import { lessonFor, unknownLesson } from '../../core/lesson.js';
-import { STATUS_TABLE } from '../../core/status.js';
+import { lessonFor } from '../../core/lessons/index.js';
 import { createBoardView } from '../board-view.js?v=20260921-1';
 import { contentDialog } from '../dialog.js';
 import { el } from '../dom.js';
 import { createDoubleTapDetector } from '../double-tap.js';
 import { createHud } from '../hud.js';
-import { lessonBlock } from '../lesson-block.js';
+import { lessonBlock } from '../lesson-block.js?v=20260922-2';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;
-/** How many ways of building a substance a lesson lists before it stops. */
-const MAX_PATHS = 3;
-/** How many follow-up products a lesson lists before it stops. */
-const MAX_USES = 2;
 /** Key to direction map shared by arrows and WASD. */
 const KEY_DIRECTIONS = Object.freeze({
   ArrowLeft: 'left',
@@ -68,7 +62,6 @@ export function createPlayPage(input) {
   const hud = createHud({
     element: elements.hud,
     getGame: () => api.game,
-    getConfig: () => api.config,
     getPresetName: () => api.presetName,
     onOpenSettings: () => input.onOpenSettings(),
     onOpenHome: () => input.onOpenHome(),
@@ -145,33 +138,12 @@ export function createPlayPage(input) {
   }
 
   /**
-   * Describe how a substance is built and what it can be turned into.
-   *
-   * The product of a combination is computed, not stored, so both directions are found by asking
-   * the library: which pairs add up to this substance, and which partners it adds up with. Both
-   * lists are capped, because a substance in a large library has far more partners than a lesson
-   * can show.
-   *
-   * @param {number} substanceIndex Index of the substance in the library.
-   * @returns {{ paths: Array<{text: string}>, uses: Array<{text: string}> }} Combination lines.
-   */
-  function describeCombinations(substanceIndex) {
-    const library = api.assets.library;
-    const substance = library.substances[substanceIndex];
-    const paths = listProducerPairs(library, substanceIndex, { limit: MAX_PATHS })
-      .map(([first, second]) => ({ text: `${library.substances[first].key} + ${library.substances[second].key} → ${substance.key}` }));
-    const uses = listCombinations(library, substanceIndex, { limit: MAX_USES })
-      .map(({ partner, product }) => ({
-        text: `${substance.key} + ${library.substances[partner].key} → ${library.substances[product].key}`,
-      }));
-    return { paths, uses };
-  }
-
-  /**
    * Open the mini lesson of one tile.
    *
-   * A stable structure gets its authored lesson; everything else gets the text that explains why
-   * it is a transient instead, so the gesture always answers the question it was asked.
+   * Every substance the library holds has a lesson: the elements, the sugar ladder, the known
+   * structures, and - for the compositions chemistry does not recognise - the text that explains
+   * whether such a molecule exists at all. The dialog shows chemistry and nothing else, exactly the
+   * same text the mini lesson section lists: the rules of this round are played, not read.
    *
    * @param {object} tile Tile record.
    * @returns {boolean} True when a lesson was shown.
@@ -179,13 +151,16 @@ export function createPlayPage(input) {
   function openLesson(tile) {
     const substance = api.assets.library.substances[tile.substance];
     if (!substance) return false;
-    const statusLabel = STATUS_TABLE[tile.status]?.label ?? '';
-    const lesson = lessonFor(substance.key, substance.familyX) ?? unknownLesson(substance, statusLabel);
-    const { paths, uses } = describeCombinations(tile.substance);
+    const lesson = lessonFor(substance.key, substance.familyX);
+    if (!lesson) return false;
     contentDialog({
       title: lesson.name,
-      subtitle: `${substance.key} · ${statusLabel}`,
-      body: [lessonBlock(lesson, { statusLabel, paths, uses })],
+      subtitle: substance.key,
+      body: [lessonBlock(lesson, {
+        formula: substance.key,
+        // The dialog heading already carries the name.
+        showName: false,
+      })],
     });
     return true;
   }

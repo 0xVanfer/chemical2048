@@ -11,9 +11,30 @@
 import { describeConfig, measureConfig } from '../../core/config/registry/index.js';
 import { describeSpawnPool } from '../../core/spawn-pool.js';
 import { analyzeConfiguration } from '../../core/analysis.js';
+import { isFiniteWorld } from '../../core/world.js';
 import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';
 import { copyText, el, shortHash } from '../dom.js';
 import { notify, notifyError } from '../notifications.js?v=20260921-1';
+
+/**
+ * Describe where the next substance comes from.
+ *
+ * The two worlds draw differently, so the description differs too: an endless world is described by
+ * its pool mode and bag, a finite world by the supply it spends, because the ratio and the bag play no
+ * part there.
+ *
+ * @param {object} game Game state.
+ * @returns {string} Text summary.
+ */
+function poolHint(game) {
+  const pool = describeSpawnPool(game.spawner.pool);
+  if (isFiniteWorld(game.world)) {
+    const symbols = game.world.elements.join('/');
+    const stock = game.world.stock.join('/');
+    return `生成池：${pool}；有限玩法按剩余原料抽取，权重就是还能取出的份数，因此当前概率正比于 ${symbols} = ${stock}。`;
+  }
+  return `生成池：${pool}；模式 ${game.spawner.mode}，袋抽周期 ${game.spawner.cycleLength}，剩余袋内容 ${game.spawner.peekCycle().length} 项。`;
+}
 
 /**
  * Build the debug section.
@@ -36,7 +57,6 @@ export function createDebugPanel(app, context) {
     const rows = describeConfig(config);
     const measure = measureConfig(config);
     const analysis = analyzeConfiguration(config, app.assets.library);
-    const pool = analysis.pool;
 
     const hashBlock = el('div', { style: { display: 'flex', 'flex-direction': 'column', gap: '8px' } });
     const hashArea = el('textarea.code', { attrs: { readonly: 'readonly' } });
@@ -164,7 +184,7 @@ export function createDebugPanel(app, context) {
           ]),
           analysisBlock(analysis),
           el('p.hint', {
-            text: `生成池：${describeSpawnPool(pool)}；模式 ${app.game.spawner.mode}，袋抽周期 ${app.game.spawner.cycleLength}，剩余袋内容 ${app.game.spawner.peekCycle().length} 项。`,
+            text: poolHint(app.game),
           }),
         ],
       }),

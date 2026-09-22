@@ -1,8 +1,11 @@
 /**
  * Generation sources.
  *
- * The spawner decides which single substance appears after a valid move. Four modes share
- * one weight vector computed by the core pool module:
+ * The spawner decides which single substance appears after a valid move, and it answers differently
+ * depending on where the atoms come from.
+ *
+ * An endless world never runs out, so the ratio is the only thing that matters. Four modes share one
+ * weight vector computed by the core pool module:
  * - `bag` keeps the documented long run ratio exact by cycling a shuffled multiset, and
  *   keeps optional intermediates rare by drawing them as an occasional replacement;
  * - `weighted` draws by weight on every spawn;
@@ -13,6 +16,12 @@
  * Local fluctuation is allowed on purpose: the ratio governs the long run, while a short
  * run may contain more oxygen or more hydrogen than the target stoichiometry, which is what
  * produces off ratio substances such as CHO2 or CH4O.
+ *
+ * A finite world is a supply instead of a ratio, so the draw follows the supply: a substance is as
+ * likely as the number of copies the remaining stock can still pay for. For the single atoms that
+ * weight is exactly the remaining count of their element, so a stock of two carbon, five hydrogen and
+ * four oxygen draws them at two to five to four. Nothing is retried and nothing is rescaled: the
+ * stock is the probability, and a stock that cannot pay for anything draws nothing at all.
  */
 
 import { Rng } from '../core/rng.js';
@@ -56,13 +65,22 @@ export function createSpawner(input) {
    * @param {object} [flags] Optional board flags used by conditional spawn rules.
    * @param {boolean} [flags.sparse] True when the board is mostly empty.
    * @param {boolean} [flags.stalled] True when no legal reaction is available.
-   * @returns {string} Substance formula, or an empty string when the pool is empty.
+   * @param {object|null} [supply] Remaining supply of a finite world, absent in an endless one.
+   * @param {string[]} [supply.elements] Active element set, in the order the stock uses.
+   * @param {number[]} [supply.stock] Atoms left per element.
+   * @returns {string} Substance formula, or an empty string when the pool is empty or the supply cannot
+   *   pay for anything.
    */
-  const next = (flags = {}) => {
+  const next = (flags = {}, supply = null) => {
+    // An explicit bag sequence is a statement about which substances appear, not about how likely they
+    // are, so it keeps its meaning in a finite world too: a level that hands out a named opening board
+    // still gets that opening board. The supply stays the limit, because placing a tile the stock cannot
+    // pay for is refused further down.
     if (mode === 'custom' && customSequence.length > 0) {
       if (cycle.length === 0) cycle = rng.shuffle(customSequence.slice());
       return cycle.pop() ?? '';
     }
+    if (supply) return drawFromSupply(flags, supply);
     if (mode === 'uniform') {
       const entries = eligible(pool.entries, flags);
       if (entries.length === 0) return '';
@@ -74,6 +92,37 @@ export function createSpawner(input) {
       return index >= 0 ? entries[index].formula : '';
     }
     return drawFromBag(flags);
+  };
+
+  /**
+   * Draw from the remaining supply of a finite world.
+   *
+   * The weight of an entry is how many copies the stock can still pay for, which is the smallest
+   * remaining count divided by the atoms the substance needs. For a single atom that is its own
+   * remaining count, so the draw is uniform over the atoms that are actually left; for a larger
+   * substance it is the number of copies that still fit. Entries the stock can no longer pay for are
+   * dropped instead of refused, because a refused draw would only have to be asked again.
+   *
+   * @param {object} flags Board flags.
+   * @param {object} supply Remaining supply.
+   * @returns {string} Substance formula, or an empty string when nothing can be paid for.
+   */
+  const drawFromSupply = (flags, supply) => {
+    const elements = supply.elements ?? [];
+    const stock = supply.stock ?? [];
+    const entries = [];
+    const weights = [];
+    for (const entry of eligible(pool.entries, flags)) {
+      const substance = library.substances[entry.index];
+      if (!substance) continue;
+      const copies = affordableCopies(substance.counts, elements, stock);
+      if (copies <= 0) continue;
+      entries.push(entry);
+      weights.push(copies);
+    }
+    if (entries.length === 0) return '';
+    const index = rng.pickWeightedIndex(weights);
+    return index >= 0 ? entries[index].formula : '';
   };
 
   /**
@@ -153,6 +202,32 @@ export function createSpawner(input) {
       cycle = Array.isArray(state?.cycle) ? state.cycle.slice() : [];
     },
   };
+}
+
+/**
+ * Count how many copies of a composition a remaining supply can still pay for.
+ *
+ * The answer is the smallest whole number of copies any element allows, so a substance that needs an
+ * element the supply no longer holds can never be drawn. A composition with no atoms at all would
+ * divide by nothing, and is reported as unavailable rather than as infinite.
+ *
+ * @param {number[]} counts Atom counts of the substance.
+ * @param {string[]} elements Active element set.
+ * @param {number[]} stock Atoms left per element.
+ * @returns {number} Copies that fit, 0 when the supply cannot pay for one.
+ */
+function affordableCopies(counts, elements, stock) {
+  let best = Number.MAX_SAFE_INTEGER;
+  let needed = false;
+  elements.forEach((symbol, position) => {
+    const amount = counts[position] ?? 0;
+    if (amount <= 0) return;
+    needed = true;
+    const left = stock[position] ?? 0;
+    best = Math.min(best, Math.floor(left / amount));
+  });
+  if (!needed) return 0;
+  return best > 0 ? best : 0;
 }
 
 /**

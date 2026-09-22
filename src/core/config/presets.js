@@ -1,29 +1,15 @@
 /**
  * Built in configurations.
  *
- * A preset is exposed as a name plus the configuration ID it produces. The underlying
- * definitions live in defaults.js as parameters, so nothing here lists substances or
- * reactions. The IDs are computed once, lazily, from those parameters, and the tests assert
- * that the computation stays stable across runs.
+ * A preset is exposed as a name plus the configuration ID it produces. The definitions live in
+ * defaults.js, one record per preset, so nothing here lists substances, combinations or parameters:
+ * this module only adds the computed ID and keeps the derived values cached.
  */
 
-import { createPresetConfig, PRESET_KEYS } from './defaults.js';
+import { createPresetConfig, PRESET_INFO, PRESET_KEYS } from './defaults.js';
 import { decodeConfig, encodeConfig } from './hash.js';
 
-/** Preset metadata: key, display name and a one line summary. */
-export const PRESET_INFO = Object.freeze([
-  { key: 'tutorial', name: '入门', summary: '小物质库，偏离目标配比的物质 5 步过期' },
-  { key: 'standard', name: '标准', summary: '4×4 棋盘，C3H6O3 物质库，偏离目标配比的物质 3 步过期' },
-  { key: 'hard', name: '困难', summary: '更大物质库，生成波动更大，偏离目标配比的物质 3 步过期' },
-  { key: 'chaos', name: '混沌', summary: '5×5 棋盘，允许不稳定生成，偏离目标配比的物质 1 步就过期' },
-  { key: 'zen', name: '禅', summary: '5×5 棋盘，偏离目标配比的物质 5 步过期后消失' },
-  { key: 'atom', name: '原子', summary: '极小物质库，目标态优先排序，偏离目标配比的物质 3 步过期' },
-  { key: 'sandbox', name: '沙盒', summary: '6×6 棋盘，允许非单原子生成，偏离目标配比的物质 3 步过期' },
-  { key: 'ugcLab', name: 'UGC 实验', summary: '打开 UGC 与实验状态，允许扩展元素与特殊生成' },
-  { key: 'finiteIntro', name: '有限·入门', summary: '固定原料，合成出目标糖即通关，过期与多余都会浪费原料' },
-  { key: 'finiteStandard', name: '有限·进阶', summary: '更大的原料盘，目标更深，浪费的代价更高' },
-  { key: 'finiteChallenge', name: '有限·挑战', summary: '目标最深，且新块当步就开始倒计时' },
-]);
+export { PRESET_INFO };
 
 const configCache = new Map();
 const idCache = new Map();

@@ -19,10 +19,11 @@
  */
 
 import { analyzeConfiguration } from '../core/analysis.js';
+import { boardSize } from '../core/board-shape.js';
 import { buildAssets } from '../core/config/assets.js';
 import { combineOutcome } from '../core/combining.js';
 import { isTargetFamily, tryParseFormula } from '../core/formula.js';
-import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
+import { createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
 import { isConditionalStatus, statusTicks } from '../core/status.js';
 import { createSpawner } from './bag.js';
@@ -54,8 +55,7 @@ export function createGame(input) {
   const config = input.config;
   const assets = input.assets ?? buildAssets(config);
   const seed = input.seed ?? 'chemical-2048';
-  const rows = config.board?.rows ?? 4;
-  const cols = config.board?.cols ?? 4;
+  const { rows, cols } = boardSize();
   const rng = new Rng(seed);
   const spawner = createSpawner({ config, library: assets.library, rng });
   const world = createWorld(config, assets.elements);
@@ -102,11 +102,17 @@ export function createGame(input) {
  * it has left and has to leave the board when they run out. Only the conditional statuses
  * ("stable until marked unstable") wait for a marking rule, which is what distinguishes them.
  *
+ * The birth step decides whether the tile counts down in the step it appears in, so a caller that
+ * creates a tile before the step counter advances has to say which step the tile belongs to.
+ * Otherwise a product built by a move would be older than the step that produced it and would lose one
+ * of its steps the moment it appeared.
+ *
  * @param {object} game Game state.
  * @param {number} substanceIndex Index of the substance in the library.
  * @param {object} [extras] Tile extras.
  * @param {boolean} [extras.markInherited] True when a reactant was actively unstable.
  * @param {number[]} [extras.reactants] Ids of the tiles this one was built from.
+ * @param {number} [extras.bornStep] Step the tile belongs to, the current step by default.
  * @returns {object} Tile.
  */
 export function makeTile(game, substanceIndex, extras = {}) {
@@ -133,7 +139,7 @@ export function makeTile(game, substanceIndex, extras = {}) {
     color: substance.color,
     ticksLeft,
     marked: ticksLeft !== null,
-    bornStep: game.step,
+    bornStep: extras.bornStep ?? game.step,
     reactants: extras.reactants ?? [],
   };
 }
@@ -186,25 +192,22 @@ export function spawnTile(game, options = {}) {
 /**
  * Draw the next substance to place.
  *
- * The generation pool decides what comes next, which keeps the configured ratio in charge. A finite
- * world can refuse that draw when the element's supply is used up, so the following draws are asked
- * for in turn: the ratio stays the preference and the stock stays the limit. A world that holds
- * nothing at all places nothing, which is how a finite round runs out rather than ending.
+ * An endless world takes the next draw from the generation pool, which keeps the configured ratio in
+ * charge. A finite world hands the remaining supply to the spawner instead, so the draw follows the
+ * atoms that are actually left: every substance is as likely as the number of copies the stock can
+ * still pay for, which for the single atoms is exactly their remaining counts.
+ *
+ * Nothing is retried here. The supply aware draw never returns something the stock cannot pay for, so
+ * a round that has run out simply places nothing, which is how a finite round runs out rather than
+ * ending.
  *
  * @param {object} game Game state.
  * @returns {string|null} Formula to place, or null when nothing can be placed.
  */
 function drawFormula(game) {
-  const finite = isFiniteWorld(game.world);
-  const attempts = finite ? game.library.elements.length : 1;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const formula = game.spawner.next(conditionalSpawnFlags(game));
-    if (!formula) return null;
-    if (!finite) return formula;
-    const substance = game.library.byFormula.get(formula);
-    if (substance && canAfford(game.world, substance.counts)) return formula;
-  }
-  return null;
+  const flags = conditionalSpawnFlags(game);
+  if (!isFiniteWorld(game.world)) return game.spawner.next(flags) || null;
+  return game.spawner.next(flags, { elements: game.elements, stock: game.world.stock }) || null;
 }
 
 /**
@@ -239,7 +242,13 @@ export function move(game, direction) {
   const merges = [];
   const context = {
     library: game.library,
-    makeTile: (substanceIndex, extras) => makeTile(game, substanceIndex, extras),
+    // The lines are resolved before the step counter advances, because a move that changes nothing must
+    // not consume a step. A product therefore has to be told which step it was born in: it belongs to the
+    // step this move produces, and that is what keeps it from being counted down in it.
+    makeTile: (substanceIndex, extras) => makeTile(game, substanceIndex, {
+      ...extras,
+      bornStep: extras?.bornStep ?? game.step + 1,
+    }),
   };
 
   for (const line of lineCoords(game.board, direction)) {
@@ -265,9 +274,13 @@ export function move(game, direction) {
   for (const merge of merges) {
     game.events.push({ type: 'combine', ...merge, step: game.step });
     events.push({ type: 'combine', ...merge, step: game.step });
-    // Producing the target is what a finite round is about; it is recorded once per round.
-    if (game.world?.targetKey && merge.product === game.world.targetKey) {
-      markTargetProduced(game.world, game.step);
+    // Reaching the target depth is what a finite round is about, and any member at least as deep
+    // counts: the ladder only grows upwards, so building past the requirement is strictly more work
+    // than meeting it. The composition that actually cleared the level is recorded, which is why the
+    // summary can name what was built instead of what was asked for. It is recorded once per round.
+    const produced = game.library.substances[merge.productIndex];
+    if (game.world?.targetX > 0 && produced && produced.familyX >= game.world.targetX) {
+      markTargetProduced(game.world, game.step, produced.key);
     }
   }
 
@@ -383,15 +396,21 @@ export function legalMoves(game) {
 /**
  * Check whether a direction changes the board, without mutating the game.
  *
+ * Two things can change a board: cells move because a gap sits closer to the sliding edge, or two
+ * adjacent cells of a line combine. The second question goes through `combineOutcome`, which reports
+ * a combination without performing it, so asking about a direction never brings a deeper ladder member
+ * into being. Running the real resolver here instead used to add substances to the library as a side
+ * effect of a legality check, which made a dry run change the round it was asked about.
+ *
+ * A merge happens exactly when two neighbouring cells of the packed line combine: the resolver tries
+ * the longest run first but always folds it from its first cell outwards, so a failed longer run falls
+ * back to the pair at the same position.
+ *
  * @param {object} game Game state.
  * @param {string} direction Slide direction.
  * @returns {boolean} True when the direction is legal.
  */
 export function wouldMove(game, direction) {
-  const context = {
-    library: game.library,
-    makeTile: (substanceIndex) => ({ id: -1, substance: substanceIndex, key: '', ticksLeft: null }),
-  };
   for (const line of lineCoords(game.board, direction)) {
     const tiles = line.map(({ row, col }) => getCell(game.board, row, col));
     let sawEmpty = false;
@@ -402,8 +421,12 @@ export function wouldMove(game, direction) {
       }
       if (sawEmpty) return true;
     }
-    const result = resolveLine(tiles.filter(Boolean), context);
-    if (result.merges.length > 0) return true;
+    const packed = tiles.filter(Boolean);
+    for (let position = 0; position + 1 < packed.length; position += 1) {
+      if (combineOutcome(game.library, packed[position].substance, packed[position + 1].substance)) {
+        return true;
+      }
+    }
   }
   return false;
 }

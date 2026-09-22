@@ -83,6 +83,10 @@ function browserArgs({ shell, debugPort, profileDir }) {
     '--no-service-autorun',
     '--no-pings',
     '--disable-default-apps',
+    // The check always talks to a server on 127.0.0.1, so a proxy inherited from the environment
+    // (CI runners and sandboxes often export HTTP_PROXY) must never be used: through a proxy the
+    // local page does not load at all and every pass reports a blank document.
+    '--no-proxy-server',
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`,
     '--window-size=1680,1050',

@@ -21,8 +21,15 @@
 /** Marker every configuration ID starts with. */
 export const CONFIG_ID_PREFIX = 'CHO-';
 
-/** Configuration format version understood by this build. */
-export const CONFIG_FORMAT_VERSION = 3;
+/**
+ * Configuration format version understood by this build.
+ *
+ * The registry layout is the format, so a version is raised whenever an entry is added, removed or
+ * reordered — the digit stream of an older configuration would otherwise be read with the wrong field
+ * boundaries. Version 4 dropped the board row and column entries: every configuration now plays on the
+ * same four by four grid, and the two digits those entries occupied are gone.
+ */
+export const CONFIG_FORMAT_VERSION = 4;
 
 /** Sentinel digit prepended before packing, see the module comment. */
 const SENTINEL_DIGIT = 1;

@@ -6,8 +6,9 @@
  * so that callers do not need to know how the parts fit together.
  */
 
+import { boardSizeText } from '../board-shape.js';
 import { buildAssets, exportSubstanceStates } from './assets.js';
-import { createBaseConfig, createPresetConfig, mergeDeep, PRESET_KEYS } from './defaults.js';
+import { createBaseConfig, createPresetConfig, mergeDeep, presetDefinition, PRESET_KEYS } from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
 import { PRESET_INFO, listPresets, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
 import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
@@ -27,6 +28,7 @@ export {
   mergeDeep,
   presetByKey,
   presetConfig,
+  presetDefinition,
   presetId,
   PRESET_KEYS,
   PRESET_INFO,
@@ -132,7 +134,7 @@ export function mergeConfig(base, incoming, strategy = 'merge') {
 export function summarizeConfig(config) {
   const substances = Object.values(config.substances ?? {});
   return {
-    board: `${config.board?.rows ?? 0}×${config.board?.cols ?? 0}`,
+    board: boardSizeText(),
     elements: (config.library?.elements ?? []).join(''),
     substanceTotal: substances.length,
     substanceSpawnable: substances.filter((state) => state.canSpawn).length,

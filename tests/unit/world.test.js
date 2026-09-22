@@ -96,10 +96,21 @@ test('消失带走原子，且原子不会回到库存', () => {
 test('目标只记一次，且只在有限世界里记', () => {
   const world = finiteWorld({ C: 24, H: 48, O: 24 }, 6);
   assert.equal(world.clearedStep, null);
-  assert.equal(markTargetProduced(world, 12), true, '第一次合成出目标就是通关');
+  assert.equal(world.clearedKey, '', '开局没有通关组成');
+  // The level asks for depth six, and the composition that reached it is what gets recorded: with a
+  // target expressed as a depth, the sugar that cleared the level need not be the one asked for.
+  assert.equal(markTargetProduced(world, 12, 'C7H14O7'), true, '第一次达到目标深度就是通关');
   assert.equal(world.clearedStep, 12);
+  assert.equal(world.clearedKey, 'C7H14O7', '记录实际达到的那一级糖');
   assert.equal(markTargetProduced(world, 30), false, '同一局不会记第二次');
   assert.equal(world.clearedStep, 12, '通关步数保持第一次的取值');
+  assert.equal(world.clearedKey, 'C7H14O7', '通关组成同样保持第一次的取值');
+
+  // Without a composition the helper falls back to what the level asked for, which is what a caller
+  // that only knows the depth can rely on.
+  const plain = finiteWorld({ C: 24, H: 48, O: 24 }, 6);
+  assert.equal(markTargetProduced(plain, 9), true);
+  assert.equal(plain.clearedKey, 'C6H12O6');
 
   const endless = createWorld(createBaseConfig(), ELEMENTS);
   assert.equal(markTargetProduced(endless, 5), false, '无尽玩法没有通关');

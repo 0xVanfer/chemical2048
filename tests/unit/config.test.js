@@ -21,23 +21,26 @@ import {
   measureConfig,
   mergeConfig,
   presetConfig,
+  presetDefinition,
+  PRESET_INFO,
+  PRESET_KEYS,
   summarizeConfig,
   validateConfig,
   validateConfigAssets,
   verifyAllPresets,
 } from '../../src/core/config/index.js';
+import { boardSize } from '../../src/core/board-shape.js';
 import { REGISTRY } from '../../src/core/config/registry/index.js';
 import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
-import { combineProduct } from '../../src/core/combining.js';
+import { combineForPlay, combineProduct } from '../../src/core/combining.js';
+import { familyCounts, materializeSubstance } from '../../src/core/library.js';
 
 test('注册表顺序是哈希格式的一部分', () => {
   const keys = REGISTRY.map((entry) => entry.key);
   assert.equal(new Set(keys).size, keys.length, '配置项键必须唯一');
   assert.deepEqual(keys, [
     'version',
-    'board.rows',
-    'board.cols',
     'board.cellScale',
     'initial.tileCount',
     'library.elementCount',
@@ -124,9 +127,11 @@ test('配置改动会改变哈希，未改动则保持稳定', () => {
   const base = encodeConfig(config).id;
   assert.equal(encodeConfig(presetConfig('atom')).id, base, '同样参数必须得到同样的哈希');
 
+  // The board shape is not a configuration dimension any more, so the board related change that can
+  // still move the hash is how the cells are drawn.
   const changed = structuredClone(config);
-  changed.board.rows = 5;
-  assert.notEqual(encodeConfig(changed).id, base, '棋盘尺寸改变必须改变哈希');
+  changed.board.cellScale = 'small';
+  assert.notEqual(encodeConfig(changed).id, base, '棋盘显示改动必须改变哈希');
 
   const statusChanged = structuredClone(config);
   statusChanged.substances.C.status = 0;
@@ -230,7 +235,12 @@ test('校验器报告目标态不可达与无合成路径', () => {
 
 test('基础配置本身合法且默认值符合文档', () => {
   const base = createBaseConfig();
-  assert.equal(base.board.rows, 4);
+  // The board is the same grid in every configuration, so the shape is asserted here as a constant
+  // rather than as a default value a configuration could override.
+  assert.deepEqual(boardSize(), { rows: 4, cols: 4 });
+  assert.equal('rows' in base.board, false, '棋盘行数不再是配置项');
+  assert.equal('cols' in base.board, false, '棋盘列数不再是配置项');
+  assert.equal(base.board.cellScale, 'medium');
   assert.equal(base.spawn.ratio.H, 2);
   assert.equal(base.version, CONFIG_FORMAT_VERSION);
   assert.equal(base.library.familyMaxX, 6);
@@ -240,14 +250,43 @@ test('基础配置本身合法且默认值符合文档', () => {
   assert.deepEqual(validation.errors, []);
 });
 
+test('每个预设只有一条定义，参数与元信息不会走散', () => {
+  // A preset used to be described by two tables keyed by the same strings, so a level could be added
+  // to one of them and never appear in the menu. The list below is the only source of truth.
+  assert.deepEqual(PRESET_INFO.map((info) => info.key), [...PRESET_KEYS]);
+  for (const info of PRESET_INFO) {
+    assert.ok(info.name, `${info.key} 必须有名称`);
+    assert.ok(info.summary, `${info.key} 必须有说明`);
+    assert.ok(presetDefinition(info.key)?.patch, `${info.key} 必须带参数定义`);
+  }
+  assert.equal(presetDefinition('不存在的预设'), null);
+  assert.throws(() => presetConfig('不存在的预设'), /未知的默认配置/);
+  assert.equal(new Set(PRESET_KEYS).size, PRESET_KEYS.length, '预设键必须唯一');
+});
+
+test('有限关卡之间只有配置不同，没有单独实现', () => {
+  const levels = PRESET_KEYS
+    .map((key) => ({ key, config: presetConfig(key) }))
+    .filter(({ config }) => config.world?.mode === 'finite');
+  assert.ok(levels.length >= 3, '至少要有三个有限关卡');
+  for (const { key, config } of levels) {
+    assert.ok(config.world.targetX >= 1, `${key} 必须给出目标糖`);
+    assert.ok(Object.values(config.world.stocks).some((amount) => amount > 0), `${key} 必须给出原料`);
+    assert.equal(config.system.undoLimit, 0, `${key} 不留撤销历史，否则浪费不成代价`);
+  }
+  // The countdown tier is what separates the levels; a deeper goal only takes more steps.
+  const tiers = levels.map(({ config }) => config.statusPolicy.otherStatus);
+  assert.equal(new Set(tiers).size, tiers.length, '各关的无结构物质状态必须不同');
+});
+
 test('导入冲突策略按文档处理', () => {
   const local = presetConfig('atom');
   const incoming = presetConfig('tutorial');
-  assert.equal(mergeConfig(local, incoming, 'overwrite').config.board.rows, incoming.board.rows);
-  assert.equal(mergeConfig(local, incoming, 'reject').config.board.rows, local.board.rows);
+  assert.equal(mergeConfig(local, incoming, 'overwrite').config.board.cellScale, incoming.board.cellScale);
+  assert.equal(mergeConfig(local, incoming, 'reject').config.board.cellScale, local.board.cellScale);
   assert.equal(mergeConfig(local, incoming, 'ask').pending, true);
   const merged = mergeConfig(local, incoming, 'merge').config;
-  assert.equal(merged.board.cols, incoming.board.cols);
+  assert.equal(merged.board.cellScale, incoming.board.cellScale);
   assert.equal(merged.spawn.ratio.H, incoming.spawn.ratio.H);
 });
 
@@ -281,6 +320,30 @@ test('每份内置预设的目标态阶梯都完整可合成', () => {
   }
 });
 
+test('任意两个 x 都能合成，包括物质库未列出的更深一级', () => {
+  // The ladder has no depth limit, so a pair whose sum is deeper than the enumerated range still
+  // combines: the product comes into being at that moment. This is checked from the deepest member the
+  // library lists, where a rule list built from the library's contents could not have helped.
+  const config = presetConfig('standard');
+  const library = assetsOf(config).library;
+  assert.equal(library.familyMaxX, 6, '标准预设把阶梯枚举到 x=6');
+  assert.ok(!library.index.has('C12H24O12'), 'x=12 不在枚举范围内');
+
+  const pairs = [[1, 1], [2, 2], [4, 2], [6, 6], [8, 4], [12, 12]];
+  for (const [leftX, rightX] of pairs) {
+    const left = materializeSubstance(library, familyCounts(library.elements, leftX).at(-1));
+    const right = materializeSubstance(library, familyCounts(library.elements, rightX).at(-1));
+    const expected = materializeSubstance(library, familyCounts(library.elements, leftX + rightX).at(-1));
+    const product = combineForPlay(library, left, right);
+    assert.equal(
+      product,
+      expected,
+      `x=${leftX} + x=${rightX} 必须得到 x=${leftX + rightX}（${library.substances[expected].key}）`,
+    );
+    assert.equal(library.substances[product].status, 1, '阶梯成员一律稳定');
+  }
+});
+
 test('元素计数式相加就决定产物，不需要任何规则表', () => {
   const assets = assetsOf(presetConfig('standard'));
   const library = assets.library;
@@ -296,8 +359,10 @@ test('元素计数式相加就决定产物，不需要任何规则表', () => {
   );
   // A product is computed, so a pair combines exactly when the sum exists and may be produced.
   assert.equal(combineProduct(library, index('C'), index('H2O')), index('CH2O'));
-  // Two of the deepest substance in the library add up to a composition the library does not hold,
-  // and there is nothing to fall back on: no rule list can invent a substance that does not exist.
+  // Two of the deepest listed substance add up to a composition the library does not hold. The reading
+  // here is only about the library: `combineProduct` speaks about substances that already exist, so it
+  // reports nothing. The pair does combine during play, which the ladder test above covers, because a
+  // deeper ladder member comes into being at that moment.
   assert.equal(combineProduct(library, index('C6H12O6'), index('C6H12O6')), null);
 });
 

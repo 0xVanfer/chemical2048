@@ -18,6 +18,7 @@
  * configures the game lives behind the second one, never over the board.
  */
 
+import { boardSizeText } from '../core/board-shape.js';
 import { isFiniteWorld } from '../core/world.js';
 import { el, formatNumber } from './dom.js';
 
@@ -27,7 +28,6 @@ import { el, formatNumber } from './dom.js';
  * @param {object} input View input.
  * @param {HTMLElement} input.element Header container.
  * @param {() => object} input.getGame Returns the current game state.
- * @param {() => object} input.getConfig Returns the current configuration.
  * @param {() => string} input.getPresetName Returns the active preset name.
  * @param {() => void} input.onOpenSettings Opens the settings view.
  * @param {() => void} input.onOpenHome Opens the menu.
@@ -43,7 +43,6 @@ export function createHud(input) {
    */
   function render() {
     const game = input.getGame();
-    const config = input.getConfig();
     const finite = isFiniteWorld(game.world);
 
     element.replaceChildren(
@@ -53,7 +52,7 @@ export function createHud(input) {
             children: [
               'CHO-2048',
               el('small', {
-                text: `${input.getPresetName()} · ${config.board?.rows ?? 0}×${config.board?.cols ?? 0}`,
+                text: `${input.getPresetName()} · ${boardSizeText()}`,
               }),
             ],
           }),

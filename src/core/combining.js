@@ -148,32 +148,10 @@ export function foldRun(library, indexes, combine = combineForPlay) {
 }
 
 /**
- * List every substance a given substance can combine with.
- *
- * Used by the lesson texts and the debug panel, where the point is to show which routes exist
- * rather than to resolve a move.
- *
- * @param {object} library Library object.
- * @param {number} index Substance index.
- * @param {object} [options] Listing options.
- * @param {number} [options.limit] Maximum number of partners.
- * @returns {Array<{partner: number, product: number}>} Combinations, partner ascending.
- */
-export function listCombinations(library, index, options = {}) {
-  const limit = options.limit ?? Number.MAX_SAFE_INTEGER;
-  const results = [];
-  for (let other = 0; other < library.substances.length; other += 1) {
-    if (results.length >= limit) break;
-    const product = combineProduct(library, index, other);
-    if (product === null) continue;
-    results.push({ partner: other, product });
-  }
-  return results;
-}
-
-/**
  * List the pairs that produce a given substance.
  *
+ * This is the model's query entry: it answers how a substance could be built without changing
+ * anything, which is what a caller needs when it is asking a question rather than resolving a move.
  * The product of a combination is computed rather than stored, so its producers are found by
  * scanning the compositions below it: for every substance small enough to be a reactant, the
  * complement is subtracted and looked up.

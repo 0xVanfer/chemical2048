@@ -45,7 +45,7 @@ import { copyText } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
 import { createHomePage } from './pages/home.js';
-import { createPlayPage } from './pages/play.js';
+import { createPlayPage } from './pages/play.js?v=20260922-2';
 import { createSettingsPage } from './pages/settings.js';
 import { createRouter } from './router.js';
 import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot, writeLevelRecord } from './storage.js';
@@ -512,7 +512,7 @@ function reportClear() {
   const best = record ? record.best : app.game.step;
   confirmDialog({
     title: '通关',
-    message: `用 ${app.game.step} 步合成出了 ${world.targetKey}。`
+    message: `用 ${app.game.step} 步合成出了 ${world.clearedKey || world.targetKey}。`
       + `剩余原料 ${remaining} 个原子，消失带走 ${wasted} 个原子，本机最佳 ${best} 步。`,
     confirmText: '再来一局',
     cancelText: '继续玩',

@@ -47,6 +47,8 @@ export function createWorld(config, elements) {
       stock[position] = Number.isFinite(amount) ? Math.max(0, Math.trunc(amount)) : 0;
     });
   }
+  // The target is a minimum depth rather than an exact composition: a sugar deeper than the one the
+  // level asks for is harder to build, so it clears the level as well.
   const targetX = mode === WORLD_MODES.FINITE
     ? Math.max(1, Math.trunc(Number(settings.targetX) || 1))
     : 0;
@@ -59,6 +61,7 @@ export function createWorld(config, elements) {
     targetX,
     targetKey: targetX > 0 ? familyFormula(elements, targetX) : '',
     clearedStep: null,
+    clearedKey: '',
   };
 }
 
@@ -130,15 +133,17 @@ export function recordWaste(world, counts) {
 }
 
 /**
- * Note that the target has been produced.
+ * Note that the target depth has been reached.
  *
  * @param {object} world World state.
- * @param {number} step Step the target appeared on.
- * @returns {boolean} True when this is the first time the target appeared in this round.
+ * @param {number} step Step the substance appeared on.
+ * @param {string} [key] Element count notation of the substance that cleared the level.
+ * @returns {boolean} True when this is the first time the target depth was reached in this round.
  */
-export function markTargetProduced(world, step) {
+export function markTargetProduced(world, step, key = '') {
   if (!isFiniteWorld(world) || world.clearedStep !== null) return false;
   world.clearedStep = step;
+  world.clearedKey = key || world.targetKey;
   return true;
 }
 
@@ -147,7 +152,7 @@ export function markTargetProduced(world, step) {
  *
  * @param {object} world World state.
  * @returns {{ stock: number[], placed: number[], wasted: number[], remaining: number,
- *   target: string, cleared: boolean }} Supply report.
+ *   target: string, cleared: boolean, clearedKey: string }} Supply report.
  */
 export function describeWorld(world) {
   return {
@@ -157,5 +162,6 @@ export function describeWorld(world) {
     remaining: totalAtoms(world.stock),
     target: world.targetKey,
     cleared: world.clearedStep !== null,
+    clearedKey: world.clearedKey,
   };
 }

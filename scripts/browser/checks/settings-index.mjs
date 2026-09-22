@@ -64,7 +64,10 @@ export async function checkSettingsIndex(client, ctx) {
         const settings = document.getElementById('settings-root');
         const board = document.querySelector('.board-shell').getBoundingClientRect().height;
         return {
-          text: settings.innerText.slice(0, 600),
+          // The window is large enough to reach past the section's own introduction: a long hint
+          // block in front of the content used to push the checked phrase out of a 600 character
+          // slice, which made the check report a healthy section as broken.
+          text: settings.innerText.slice(0, 4000),
           rows: settings.querySelectorAll('table.grid tbody tr').length,
           boardHeight: Math.round(board),
           playHidden: document.getElementById('view-play').hidden,

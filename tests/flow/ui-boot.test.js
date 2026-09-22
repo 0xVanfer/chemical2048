@@ -19,7 +19,7 @@ import { STATUS } from '../../src/core/status.js';
 import { installDomShim } from '../support/dom-shim.js';
 import { buildAssets, exportSubstanceStates } from '../../src/core/config/assets.js';
 import { createBaseConfig } from '../../src/core/config/defaults.js';
-import { presetConfig } from '../../src/core/config/index.js';
+import { listPresets, presetConfig } from '../../src/core/config/index.js';
 import { STORAGE_KEYS } from '../../src/ui/storage.js';
 
 let environment = null;
@@ -59,7 +59,6 @@ async function bootApp(storedConfig = null) {
  */
 function tinyFiniteLevel() {
   const config = createBaseConfig();
-  config.board = { rows: 3, cols: 3, cellScale: 'medium' };
   config.initial = { tileCount: 2 };
   config.library = { ...config.library, limits: { C: 2, H: 4, O: 2 }, maxAtoms: 8, familyMaxX: 1 };
   config.statusPolicy = { ...config.statusPolicy, otherStatus: 'unstable3' };
@@ -548,9 +547,12 @@ test('双击棋盘上的方块打开小课堂讲解', () => {
   // Counting the atoms of the substance used to be part of the subtitle. Lesson prose may well
   // mention atoms in prose, so the pattern looks for a number followed by that unit.
   assert.equal(/\d+\s*个原子/.test(text), false, '讲解不应统计该物质的原子数');
-  // A single atom has no combination that produces it, only things it can become; at least one of
-  // the two must appear.
-  assert.match(text, /怎么合成|还能变成/, '讲解应当给出合成线索');
+  // The dialog is chemistry and nothing else: the fields are the lesson's own, and no rule of this
+  // round is mixed in. Both entry points - this dialog and the settings section - show the same text.
+  assert.match(text, /结构要点/, '讲解应当给出结构要点');
+  assert.match(text, /真实路径/, '讲解应当给出真实路径');
+  assert.match(text, /化学事实/, '讲解应当给出化学事实');
+  assert.equal(/怎么合成|还能变成|游戏规则|倒计时/.test(text), false, '讲解不应包含局内规则');
 
   buttonByLabel(dialog, '知道了').click();
   assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
@@ -635,11 +637,21 @@ test('小课堂分区列出当前配置的稳定结构与讲解', () => {
   assert.match(text, /元素单质/, '小课堂应当列出元素单质');
   assert.match(text, /糖类家族/, '小课堂应当列出糖类家族');
   assert.match(text, /已知稳定结构/, '小课堂应当列出已知稳定结构');
+  // Compositions chemistry does not recognise are grouped separately and explained rather than
+  // hidden: "why is there no such molecule" is chemistry too.
+  assert.match(text, /不成立的组成/, '小课堂应当单独列出不成立的组成');
   const cards = section.querySelectorAll('.lesson');
   assert.ok(cards.length >= 8, `小课堂应当给出若干篇讲解，实际 ${cards.length}`);
-  // The lesson must cover stable real structures, not every combination in the library.
   assert.ok(text.includes('水'), '小课堂应当讲解水');
-  assert.equal(text.includes('HO3'), false, '未命名组合不应出现在小课堂列表里');
+  assert.ok(text.includes('HO3'), '不成立的组成里应当有 HO₃ 的讲解');
+  // The lesson body is chemistry: real routes, and none of the vocabulary of this round. The panel's
+  // own hints may explain how the two notations correspond, but a card must not.
+  assert.ok(/真实路径/.test(text), '讲解应当给出真实路径');
+  for (const card of cards) {
+    assert.equal(/棋盘|方块|倒计时/.test(card.collectText()), false, '讲解卡片不应出现游戏用语');
+  }
+  // Combinations without an authored lesson are not listed; only the notable ones are.
+  assert.equal(text.includes('CH6O2'), false, '没有专门讲解的组合不应出现在小课堂列表里');
 });
 
 test('设置索引展示配置 ID 并可复制', () => {
@@ -719,8 +731,13 @@ test('默认配置分区可以切换预设并重建棋盘', () => {
   const before = configIdText();
   const section = openSection('默认配置与预设');
   const cards = section.querySelectorAll('.preset-card');
-  assert.ok(cards.length >= 8, `内置预设应当有 8 个，实际 ${cards.length}`);
-  cards.find((node) => node.collectText().includes('原子')).click();
+  assert.equal(cards.length, listPresets().length, `内置预设应当全部列出，实际 ${cards.length} 个`);
+  // Cards are picked by their name, not by their text: a summary of another preset may well mention the
+  // word a text search is looking for, which is how this case used to load the wrong preset.
+  const nameOf = (node) => node.querySelectorAll('.name')[0]?.collectText().trim() ?? '';
+  const card = cards.find((node) => nameOf(node) === '原子');
+  assert.ok(card, `默认配置分区里应当有「原子」这一项，实际 ${cards.map(nameOf).join('、')}`);
+  card.click();
   assert.notEqual(configIdText(), before, '切换预设必须改变配置 ID');
   const title = environment.byId.get('hud').querySelectorAll('.hud-title')[0].collectText();
   assert.match(title, /原子/, '顶部标题应当显示当前预设名称');
@@ -809,7 +826,10 @@ test('本地存档写入了当前配置', () => {
   assert.ok(stored, '应当写入本地配置存档');
   const parsed = JSON.parse(stored);
   assert.ok(parsed.id.startsWith('CHO-'));
-  assert.ok(parsed.config.board.rows >= 3);
+  // The board shape is not part of a configuration any more: every round plays on the same 4×4 grid.
+  assert.ok(parsed.config.board.cellScale);
+  assert.equal('rows' in parsed.config.board, false, '配置不得再保存棋盘行数');
+  assert.equal('cols' in parsed.config.board, false, '配置不得再保存棋盘列数');
   // The configuration no longer carries goal or loss fields.
   assert.equal('goal' in parsed.config, false, '配置不得再保存目标字段');
   assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');

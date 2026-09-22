@@ -8,7 +8,7 @@
 
 import { createDebugPanel } from '../panels/debug-panel.js';
 import { createImportExportPanel } from '../panels/import-export.js';
-import { createLessonPanel } from '../panels/lesson-panel.js';
+import { createLessonPanel } from '../panels/lesson-panel.js?v=20260922-2';
 import { createPresetPanel } from '../panels/presets.js';
 import { createSubstanceEditor } from '../panels/substance-editor.js?v=20260921-1';
 import { createUgcEditor } from '../panels/ugc-editor.js';
@@ -18,7 +18,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     key: 'lessons',
     name: '小课堂',
-    summary: '每个稳定结构的名称、讲解与合成方式；对局中双击方块也能看到。',
+    summary: '每个物质的化学身份、结构要点、真实路径与化学事实；对局中双击方块也能看到。',
     create: createLessonPanel,
   },
   {

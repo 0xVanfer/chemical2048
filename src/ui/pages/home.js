@@ -15,6 +15,7 @@
  * also the rules that display it.
  */
 
+import { boardSizeText } from '../../core/board-shape.js';
 import { createWorld, isFiniteWorld } from '../../core/world.js';
 import { listPresets, presetByKey, presetConfig } from '../../core/config/index.js';
 import { el } from '../dom.js';
@@ -185,7 +186,7 @@ export function createHomePage(input) {
       }),
       summaryBlock([
         { label: '当前配置', value: api.presetName },
-        { label: '棋盘', value: `${api.config.board?.rows ?? 0}×${api.config.board?.cols ?? 0}` },
+        { label: '棋盘', value: boardSizeText() },
         { label: '元素', value: (api.config.library?.elements ?? []).join(' ') || '—' },
         { label: '物质', value: `${Object.keys(api.config.substances ?? {}).length} 种` },
       ]),

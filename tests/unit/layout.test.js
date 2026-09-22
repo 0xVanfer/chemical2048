@@ -22,7 +22,13 @@ const VIEWPORTS = Object.freeze([
   { name: '桌面宽屏', width: 1680, height: 1050 },
 ]);
 
-/** Board shapes the configuration can produce. */
+/**
+ * Board shapes to measure.
+ *
+ * The board is fixed at four by four, so only the second entry is a shape a configuration can produce;
+ * the rest exercise the calculation itself, which takes a row and a column count. Keeping them costs
+ * nothing and covers the degenerate shapes that a future board would land on.
+ */
 const SHAPES = Object.freeze([
   { rows: 3, cols: 3 },
   { rows: 4, cols: 4 },

@@ -13,9 +13,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { analyzeConfiguration } from '../../src/core/analysis.js';
+import { combineProduct } from '../../src/core/combining.js';
 import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
-import { materializeSubstance } from '../../src/core/library.js';
+import { materializeSubstance, familyCounts } from '../../src/core/library.js';
 import { describeWorld } from '../../src/core/world.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
@@ -36,10 +37,35 @@ import {
   retargetTile,
   snapshotState,
   undo,
+  wouldMove,
 } from '../../src/game/engine.js';
 
 /** Number of random moves each preset takes in the long run test. */
 const STRESS_MOVES = 600;
+
+/**
+ * Find a combination whose product carries a countdown of its own.
+ *
+ * The countdown tests need a product that is unstable, which means an unnamed composition: a pair whose
+ * sum has no real structure. Searching the library for one keeps the test from naming substances, so it
+ * keeps working when the library parameters change.
+ *
+ * @param {object} library Library object.
+ * @returns {{first: object, second: object, product: object}|null} Pair and its product, or null.
+ */
+function findCountdownPair(library) {
+  for (let first = 0; first < library.substances.length; first += 1) {
+    for (let second = first; second < library.substances.length; second += 1) {
+      const productIndex = combineProduct(library, first, second);
+      if (productIndex === null) continue;
+      const product = library.substances[productIndex];
+      if (product.ticks > 0 && product.atoms <= 8) {
+        return { first: library.substances[first], second: library.substances[second], product };
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Build a game from a preset with a parameter patch.
@@ -332,6 +358,138 @@ test('袋抽长期比例趋向配置的 1:2:1，并保留局部波动', () => {
   assert.equal(cycle, 'CHHO', '无波动时一个袋抽周期正好是 C:H:O = 1:2:1');
 });
 
+test('阶梯没有深度上限：超过枚举范围的成员在棋盘上当场成立', () => {
+  // The library enumerates the ladder to x=6, so C8H16O8 and C12H24O12 are not in it at all. They come
+  // into being when the pair that produces them is combined, which is the whole reason the ladder has no
+  // depth limit: any two members add up, at any depth.
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'deep-ladder');
+  const ladderCounts = (depth) => familyCounts(game.library.elements, depth).at(-1);
+  const deep = { 8: 'C8H16O8', 12: 'C12H24O12' };
+  for (const [depth, formula] of Object.entries(deep)) {
+    assert.equal(game.library.index.has(formula), false, `${formula} 不应在枚举范围里`);
+    materializeSubstance(game.library, ladderCounts(Number(depth)));
+    assert.equal(game.library.index.has(formula), true, `${formula} 落地后必须进入物质库`);
+  }
+
+  setBoard(game, [['C8H16O8', 'C4H8O4', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  const keys = game.board.cells.filter(Boolean).map((tile) => tile.key);
+  assert.ok(keys.includes('C12H24O12'), `C8H16O8 + C4H8O4 必须合成 C12H24O12，实际 ${keys.join(' ')}`);
+  assert.equal(
+    game.board.cells.find((tile) => tile?.key === 'C12H24O12').ticksLeft,
+    null,
+    '阶梯成员一律稳定，再深也一样',
+  );
+});
+
+test('判断一步是否有效不会改变物质库', () => {
+  // Asking whether a direction changes the board used to run the real resolver, which brings a deeper
+  // ladder member into being: a legality check then mutated the library of the round it was asked about.
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'dry-run');
+  const counts = familyCounts(game.library.elements, 8).at(-1);
+  materializeSubstance(game.library, counts);
+  materializeSubstance(game.library, familyCounts(game.library.elements, 4).at(-1));
+  setBoard(game, [['C8H16O8', 'C4H8O4', null, null]]);
+  const before = game.library.substances.length;
+  assert.ok(legalMoves(game).includes('left'), '棋盘上存在可合成的一对时该方向必须有效');
+  assert.equal(game.library.substances.length, before, '判定为有效不得往物质库里加东西');
+  // A full board with one combinable pair is the case a pair-less check cannot see.
+  game.board.cells.fill(null);
+  for (let index = 0; index < game.rows * game.cols; index += 1) {
+    const key = index < 2 ? 'C8H16O8' : 'H2O';
+    game.board.cells[index] = makeTile(game, game.library.index.get(key));
+  }
+  assert.ok(game.board.cells[0] && game.board.cells[1], '棋盘上必须放下两个可以合成的方块');
+  assert.equal(wouldMove(game, 'left'), true, '满盘且只有这一对可合成时该方向仍然有效');
+  assert.equal(game.library.substances.length, before, '干跑不得改变物质库');
+});
+
+test('有限玩法按剩余原料抽取，概率正比于还能取出的份数', () => {
+  const config = presetConfig('finiteIntro');
+  const library = assetsOf(config).library;
+  const spawner = createSpawner({ config, library, rng: 'supply' });
+  const supply = { elements: library.elements, stock: [2, 5, 4] };
+  const counts = { C: 0, H: 0, O: 0 };
+  const total = 11000;
+  for (let index = 0; index < total; index += 1) {
+    const formula = spawner.next({}, supply);
+    counts[formula] = (counts[formula] ?? 0) + 1;
+  }
+  // Two carbon, five hydrogen and four oxygen draw at two to five to four, whether or not the configured
+  // 1:2:1 ratio agrees: the stock is the probability, and the ratio only decides which substances the pool
+  // contains at all.
+  assert.ok(Math.abs(counts.C / total - 2 / 11) < 0.03, `碳应接近 2/11，实际 ${(counts.C / total).toFixed(3)}`);
+  assert.ok(Math.abs(counts.H / total - 5 / 11) < 0.03, `氢应接近 5/11，实际 ${(counts.H / total).toFixed(3)}`);
+  assert.ok(Math.abs(counts.O / total - 4 / 11) < 0.03, `氧应接近 4/11，实际 ${(counts.O / total).toFixed(3)}`);
+
+  const noHydrogen = { elements: library.elements, stock: [3, 0, 3] };
+  for (let index = 0; index < 200; index += 1) {
+    const formula = spawner.next({}, noHydrogen);
+    assert.notEqual(formula, 'H', '库存为空的元素抽不出来');
+    assert.notEqual(formula, '', '还有原料时必须抽出东西');
+  }
+
+  const empty = { elements: library.elements, stock: [0, 0, 0] };
+  assert.equal(spawner.next({}, empty), '', '原料耗尽时抽不出任何东西');
+});
+
+test('有限玩法的库存耗尽后不再生成新方块', () => {
+  // One atom of supply and one opening tile: the tile takes the whole stock, so every later move finds
+  // nothing to place. Carbon is the only element the supply holds, so which atom the opening draw picks
+  // is not left to chance.
+  const { game } = gameWith('finiteIntro', {
+    initial: { tileCount: 1 },
+    spawn: { timing: 'afterMove' },
+    world: { mode: 'finite', stocks: { C: 1, H: 0, O: 0 }, targetX: 6 },
+  }, 'supply-drain');
+  assert.equal(occupiedCount(game.board), 1, '开局一块');
+  assert.equal(game.board.cells.find(Boolean).key, 'C', '抽出的必须是原料里还剩下的元素');
+  assert.equal(game.world.stock.reduce((sum, amount) => sum + amount, 0), 0, '开局的方块取空了原料');
+  assert.equal(game.stats.spawns, 0, '开局块不计入生成次数');
+
+  const moves = ['left', 'right', 'up', 'down'].map((direction) => move(game, direction));
+  assert.ok(moves.some((result) => result.moved), '棋盘上还有方块，至少有一个方向可以走');
+  assert.equal(game.stats.spawns, 0, '原料取完之后不再生成新方块');
+  assert.equal(occupiedCount(game.board), 1, '棋盘上的方块数只由已有的方块决定');
+  assert.equal(game.world.stock.reduce((sum, amount) => sum + amount, 0), 0, '库存不会重新补充');
+});
+
+test('合成产物在出生的那一步保持完整倒计时', () => {
+  // Only tiles that existed before the move lose a step, so a product arrives with the whole countdown
+  // of its status and starts counting on the next move. The product is read from a real combination
+  // rather than from a hand made tile, because the ordering inside a move is what decides it: the lines
+  // are resolved before the step counter advances, so a product would otherwise be one step old the
+  // moment it appears and would show one step less than its status promises.
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'born-step');
+  // The pair that produces an unnamed composition: two of the smallest substances whose sum has no real
+  // structure, so the product carries a countdown of its own.
+  const pair = findCountdownPair(game.library);
+  assert.ok(pair, '标准物质库里应当存在产物带倒计时的组合');
+  const expectedTicks = pair.product.ticks;
+  setBoard(game, [[pair.first.key, pair.second.key, null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+
+  const product = game.board.cells.filter(Boolean).find((tile) => tile.key === pair.product.key);
+  assert.ok(product, `${pair.first.key} + ${pair.second.key} 必须合成出 ${pair.product.key}`);
+  assert.equal(product.ticksLeft, expectedTicks, `产物出生当步必须仍是 ${expectedTicks} 步，实际 ${product.ticksLeft}`);
+  assert.equal(product.bornStep, game.step, '产物属于这一步');
+
+  // One more move takes one step off it, which is what a countdown of that length means from then on.
+  assert.equal(move(game, 'right').moved, true);
+  const after = game.board.cells.filter(Boolean).find((tile) => tile.key === pair.product.key);
+  assert.equal(after.ticksLeft, expectedTicks - 1, '下一步才减一');
+
+  // With the immunity switched off the product does lose its first step, which is what the flag means.
+  const { game: impatient } = gameWith('standard', {
+    spawn: { timing: 'manual' },
+    countdown: { newTileImmune: false },
+  }, 'born-step-off');
+  setBoard(impatient, [[pair.first.key, pair.second.key, null, null]]);
+  move(impatient, 'left');
+  const impatientProduct = impatient.board.cells.filter(Boolean).find((tile) => tile.key === pair.product.key);
+  assert.equal(impatientProduct.ticksLeft, expectedTicks - 1, '关掉新块免疫后产物当步就少一步');
+});
+
 test('合成出 (CH2O)x 家族不会结束对局', () => {
   const { game } = gameWith('atom', { spawn: { timing: 'manual' } }, 'family');
   setBoard(game, [[null, 'C', null, null], ['H', null, null, null], ['CH2O', null, null, null], [null, null, null, null]]);
@@ -536,6 +694,24 @@ test('有限玩法：合成出目标即通关，步数只记第一次', () => {
   setBoard(game, [['CH2O', null, null, null]]);
   move(game, 'left');
   assert.equal(game.world.clearedStep, 1, '再次合成不会改写通关步数');
+});
+
+test('有限玩法：目标是最低深度，更深的一级同样通关', () => {
+  const { game } = gameWith('finiteIntro', { spawn: { timing: 'manual' } }, 'finite-depth');
+
+  // Shallower than the level asks for: the round is still running.
+  setBoard(game, [['CH2O', 'C2H4O2', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  assert.ok(game.board.cells.some((tile) => tile?.key === 'C3H6O3'), '先合成出三级糖');
+  assert.equal(game.world.clearedStep, null, '比目标浅的糖不算通关');
+
+  // Deeper than the level asks for: it clears the level, and the level records what was built
+  // rather than what it asked for.
+  setBoard(game, [['C3H6O3', 'C4H8O4', null, null]]);
+  assert.equal(move(game, 'left').moved, true);
+  assert.ok(game.board.cells.some((tile) => tile?.key === 'C7H14O7'), '合成出七级糖');
+  assert.equal(game.world.clearedStep, 2, '更深的一级同样通关');
+  assert.equal(game.world.clearedKey, 'C7H14O7', '记录的是实际合成出的那一级');
 });
 
 test('重开会把原料补满，并重新开始计通关', () => {
