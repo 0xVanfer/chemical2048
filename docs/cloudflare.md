@@ -40,6 +40,7 @@ scripts       # 开发期脚本
 | `scripts/check-cloudflare.mjs` | 部署配置检查的实现 |
 | `scripts/check-cloudflare.sh` | 部署配置检查的入口 |
 | `scripts/deploy-cloudflare.sh` | 执行部署 |
+| `package.json` 的 `build` 脚本 | GitHub 自动部署时构建步的入口：同样只做发布内容体检，不产出文件 |
 
 ## 部署
 
@@ -55,6 +56,26 @@ bash scripts/deploy-cloudflare.sh  # 部署
 - `CLOUDFLARE_ACCOUNT_ID` 与 `CLOUDFLARE_API_TOKEN` 都填好时以它们为准，适合无人值守的部署。
 - 留空时使用 `wrangler login` 已保存的账号，适合本机手动部署。这两个键留空是合法状态，脚本不会为它们填充任何默认值。
 
+## GitHub 自动部署（Workers Builds）
+
+把仓库连到 Cloudflare 的 Workers Builds 之后，每次推送由 Cloudflare 跑两步：构建命令（可选）与部署命令。
+
+本项目**没有构建步骤**，源码就是产物，所以构建命令留空是正确配置。Cloudflare 默认会根据 `package.json` 生成 `pnpm run build` 之类的构建命令；为了让这个默认值也能跑通，`package.json` 提供了 `build` 脚本——它不产出任何文件，而是把「即将上传的内容」体检一遍（`scripts/check-cloudflare.mjs`：配置取值、发布内容是否齐备、仓库根每个顶层条目是否都已表态）。于是无论构建命令填哪一种，构建步都不会因为缺少脚本而失败，而上传的内容也多了一道拦截。
+
+| 设置项 | 取值 | 说明 |
+| --- | --- | --- |
+| Root directory | 留空 | 仓库根同时是站点根与 Wrangler 配置所在处 |
+| Build command | 留空，或 `pnpm run build` | 没有构建步骤；填了也只是跑一遍发布内容体检 |
+| Deploy command | `npx wrangler deploy`（默认值） | 与本机 `scripts/deploy-cloudflare.sh` 等价，同为 Workers 静态资源形态 |
+| Non-production branch deploy command | `npx wrangler versions upload`（默认值） | 非生产分支只上传版本，不切换线上 |
+
+几点与手动部署不同的地方：
+
+- 凭据不来自 `.env`（它在版本库里不存在，也不该存在）：账号与 API Token 由 Cloudflare 自动生成并注入构建环境。本机手动部署仍然走 `scripts/deploy-cloudflare.sh` 读取 `.env` 的路径。
+- wrangler 版本不需要进 `package.json`：`npx wrangler deploy` 会在构建时按需拉取，与本机 `.env` 里 `CLOUDFLARE_WRANGLER=wrangler@latest` 是同一个包。项目刻意不声明任何第三方依赖（见 `scripts/check-deps.sh`），这条约定在流水线上同样成立。
+- Workers Builds **不读取** `wrangler.jsonc` 里的 Custom Builds 配置，构建与部署命令只在「Worker → Settings → Builds」里设置。
+- 流水线只做发布体检，不跑测试（`scripts/test.sh` 仍由本地或 AI 侧执行）。要让每次部署都被全量测试拦住，把构建命令改成 `pnpm run build && node --test tests/unit/*.test.js tests/flow/*.test.js` 即可。
+
 ## 与 WorkBuddy 发布通道的关系
 
 `docs/publishing.md` 记录的是另一条通道（WorkBuddy 的应用发布）。两条通道互不影响，可以并存。Cloudflare 的部署是原子的：一次 `wrangler deploy` 之后，所有节点提供的是同一份新版本，不存在新旧文件混用的时段，因此入口与样式表上的 `?v=` 版本查询串在 Cloudflare 上并不需要——它保留下来只是因为它在另一条通道上仍然有用。
@@ -65,3 +86,4 @@ bash scripts/deploy-cloudflare.sh  # 部署
 - 新增了顶层文件后检查失败：这是预期行为，在 `.assetsignore` 里为它表态，或在 `scripts/published-content.mjs` 里把它列为发布内容。
 - 部署成功但线上仍是旧内容：确认部署是否真的成功（Wrangler 会打印版本号），并检查浏览器或中间层缓存。Cloudflare 的静态资源默认被缓存，`assets` 的版本切换对缓存键是有效的，一般不需要手动清缓存。
 - 静态资源被返回成下载而不是渲染：检查 `wrangler.jsonc` 的 `html_handling` 取值是否被改成了 `none`。
+- 构建失败并提示 `Missing script: build`：构建命令指向了 `package.json` 里不存在的脚本。本项目保留 `build` 脚本就是为了让默认值可用，被删掉时按上面的取值表填回去，或直接把构建命令留空。

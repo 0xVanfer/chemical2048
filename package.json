@@ -9,6 +9,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "build": "node scripts/check-cloudflare.mjs",
     "test": "node --test tests/unit/*.test.js tests/flow/*.test.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:flow": "node --test tests/flow/*.test.js",
