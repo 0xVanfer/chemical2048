@@ -6,15 +6,24 @@
  * file inside the repository, refuse to escape the repository root and send a correct content
  * type. The listening port always comes from .env, never from a literal in the code.
  *
- * Usage: node scripts/serve.mjs [--ai] [--port <port>] [--root <dir>]
- *   --ai     use FRONTEND_PORT_AI instead of FRONTEND_PORT
- *   --port   override the port explicitly
+ * The leaderboard API is served from the same port, against an in-memory store. That is what lets
+ * the board page, the upload path and the retry behaviour be exercised locally — and by the headless
+ * browser checks — without a database, an account or a network. Everything except the storage is the
+ * code the Worker runs, so what is tested here is what is deployed.
+ *
+ * Usage: node scripts/serve.mjs [--ai] [--no-api] [--port <port>] [--root <dir>]
+ *   --ai      use FRONTEND_PORT_AI instead of FRONTEND_PORT
+ *   --no-api  serve the files only, without the leaderboard API
+ *   --port    override the port explicitly
  */
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import worker from '../worker/index.js';
+import { createMemoryStore } from '../worker/store/memory.js';
 
 const scriptDir = fileURLToPath(new URL('.', import.meta.url));
 const projectRoot = resolve(scriptDir, '..');
@@ -75,10 +84,11 @@ async function readEnv() {
  */
 function parseArgs() {
   const argv = process.argv.slice(2);
-  const options = { useAi: false, port: null, root: projectRoot };
+  const options = { useAi: false, api: true, port: null, root: projectRoot };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--ai') options.useAi = true;
+    else if (argument === '--no-api') options.api = false;
     else if (argument === '--port') options.port = Number.parseInt(argv[index + 1], 10);
     else if (argument === '--root') options.root = resolve(argv[index + 1]);
   }
@@ -94,11 +104,62 @@ if (!Number.isInteger(port) || port <= 0) {
   process.exit(1);
 }
 
+/** Storage of the local API. It lives in memory: a restart starts from an empty board. */
+const apiStore = createMemoryStore();
+
+/**
+ * Collect the body of a request.
+ *
+ * @param {import('node:http').IncomingMessage} request Request.
+ * @returns {Promise<Buffer>} Body.
+ */
+async function readBody(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Answer one API request with the leaderboard service.
+ *
+ * The request is rebuilt as a `Request` because that is what the service takes: the same entry point
+ * answers here and on Cloudflare, so a route that works locally works deployed.
+ *
+ * @param {import('node:http').IncomingMessage} request Request.
+ * @param {import('node:http').ServerResponse} response Response.
+ * @param {URL} url Request URL.
+ * @returns {Promise<void>} Resolves when answered.
+ */
+async function serveApi(request, response, url) {
+  const headers = new Headers();
+  for (let index = 0; index + 1 < request.rawHeaders.length; index += 2) {
+    headers.append(request.rawHeaders[index], request.rawHeaders[index + 1]);
+  }
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const apiRequest = new Request(url, {
+    method: request.method,
+    headers,
+    body: hasBody ? await readBody(request) : undefined,
+  });
+  const apiResponse = await worker.fetch(apiRequest, { LEADERBOARD_STORE: apiStore });
+  const payload = Buffer.from(await apiResponse.arrayBuffer());
+  const outHeaders = {};
+  apiResponse.headers.forEach((value, key) => {
+    outHeaders[key] = value;
+  });
+  response.writeHead(apiResponse.status, outHeaders);
+  response.end(payload);
+}
+
 const allowedRoot = resolve(args.root);
 
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
+    if (args.api && url.pathname.startsWith('/api')) {
+      await serveApi(request, response, url);
+      return;
+    }
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.endsWith('/')) pathname += 'index.html';
     const candidate = normalize(join(allowedRoot, pathname));
@@ -129,6 +190,9 @@ const server = createServer(async (request, response) => {
 server.listen(port, '127.0.0.1', () => {
   console.log(`CHO-2048 已启动： http://127.0.0.1:${port}/`);
   console.log(`服务端口来自 .env 的 ${envKey}=${port}${args.useAi ? '（AI 专用端口）' : ''}`);
+  console.log(args.api
+    ? '榜单服务：/api 由本地内存存储提供，服务重启后榜单清空'
+    : '榜单服务：已关闭（--no-api），页面会显示读不到榜单');
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -271,6 +271,11 @@ export function createHomePage(input) {
         el('div.foot-links', {
           children: [
             el('button.link-button', {
+              text: '排行榜',
+              attrs: { type: 'button', 'data-home': 'leaderboard' },
+              on: { click: () => input.navigate({ name: 'leaderboard', section: null }) },
+            }),
+            el('button.link-button', {
               text: '小课堂',
               attrs: { type: 'button', 'data-home': 'lessons' },
               on: { click: () => input.navigate({ name: 'settings', section: 'lessons' }) },

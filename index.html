@@ -6,14 +6,14 @@
     <meta name="color-scheme" content="light dark" />
     <title>CHO-2048 · (CH2O)x 合成游戏</title>
     <meta name="description" content="2048 变体合成游戏：全部玩法由可编码为超长哈希的配置与 UGC 决定。" />
-    <link rel="stylesheet" href="./src/ui/styles.css?v=20260923-7" />
+    <link rel="stylesheet" href="./src/ui/styles.css?v=20260923-8" />
   </head>
   <body>
     <div class="app">
       <!-- 顶层应用栏：由壳按当前路由绘制，非对局视图共用一条位置、高度一致的栏。对局进行中它保持为空，
            因此棋盘上方不可能出现任何导航控件。 -->
       <header class="app-bar" id="app-bar" hidden></header>
-      <!-- 主页视图：身份、当前对局与两种玩法。四个顶层视图通过 hidden 属性互斥，任何时刻只有一个参与布局。 -->
+      <!-- 主页视图：身份、当前对局与两种玩法。五个顶层视图通过 hidden 属性互斥，任何时刻只有一个参与布局。 -->
       <section class="view view-home" id="view-home" hidden></section>
       <!-- 关卡视图：有限关卡的目录与进度，各自一份原料与目标。 -->
       <section class="view view-levels" id="view-levels" hidden></section>
@@ -30,6 +30,9 @@
         </main>
         <footer class="toolbar" id="toolbar"></footer>
       </section>
+      <!-- 榜单视图：排行榜与「我的成绩」。读取榜单不需要身份，上传才需要，因此这一屏在
+           没有任何服务端时也要能打开并说明情况。 -->
+      <section class="view view-leaderboard" id="view-leaderboard" hidden></section>
       <!-- 设置视图：由路由挂载，内容与棋盘不同屏。 -->
       <section class="view view-settings" id="settings-root" hidden></section>
     </div>
@@ -38,6 +41,6 @@
     <!-- 入口与样式表带版本查询串。发布是异步的，线上副本可能在一段时间内继续提供这两个路径的
          旧文件；查询串会改变缓存键，迫使每个副本取当前文件。改动这两个文件后必须同步递增版本号，
          否则旧副本会继续命中。 -->
-    <script type="module" src="./src/ui/app.js?v=20260923-7"></script>
+    <script type="module" src="./src/ui/app.js?v=20260923-8"></script>
   </body>
 </html>

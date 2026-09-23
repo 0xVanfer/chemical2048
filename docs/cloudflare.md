@@ -9,7 +9,7 @@ Cloudflare 把 Pages 的能力并入 Workers 之后的统一形态是「Workers 
 明确它不是另外两种东西，因为三者的文件组织方式完全不同：
 
 - 不是 Pages。没有 `functions/` 目录，也没有 `_routes.json`、`_headers`、`_redirects`。这些是 Pages 的目录约定，放在 Workers 上不会报错，只会静静地留在上传内容里什么都不做。路由与响应头的配置一律回到 `wrangler.jsonc`。
-- 不是纯逻辑 Worker。项目没有服务端逻辑，`wrangler.jsonc` 因此不声明 `main`，Wrangler 部署的是一个只有静态资源的 Worker。将来需要服务端代码时，把它放在 `src/` 之外，再给 `main` 指向它即可。
+- 不是纯逻辑 Worker。服务端代码只有排行榜，放在 `worker/`，`wrangler.jsonc` 的 `main` 指向它，`assets.run_worker_first` 让 `/api/*` 先交给它；不属于 `/api` 的请求由它交回静态资源，因此 404 页照旧生效。没有 D1 绑定时榜单接口返回 503，游戏本身完全不受影响。
 
 ## 发布目录就是仓库根
 
@@ -26,13 +26,16 @@ scripts       # 开发期脚本
 ...
 ```
 
-发布内容是 `index.html`、`404.html` 与 `src/`。这份清单的唯一事实源是 `scripts/published-content.mjs`，线上校验与测试都从它取值。
+发布内容是 `index.html`、`404.html` 与 `src/`。这份清单的唯一事实源是 `scripts/published-content.mjs`，线上校验与测试都从它取值。`worker/` 被 `.assetsignore` 排除：它由 wrangler 按 `main` 打包成 Worker 代码，不作为静态文件公开。
 
 ## 涉及的文件
 
 | 文件 | 职责 |
 | --- | --- |
-| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、HTML 与未命中处理 |
+| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、HTML 与未命中处理、服务端入口、`/api/*` 的优先处理、D1 绑定 |
+| `worker/` | 排行榜服务：入口、业务与两个存储实现 |
+| `worker/migrations/` | 数据库表结构，一条改动一个迁移文件 |
+| `scripts/d1-migrate.sh` | 应用迁移（默认远程库，`--local` 用于本地库） |
 | `.assetsignore` | 上传排除清单，语法同 `.gitignore` |
 | `404.html` | 未命中路径时返回的页面。刻意自包含、不引用 `src/ui`——它最常见的出现场合正是界面模块图断链的时候 |
 | `scripts/published-content.mjs` | 发布内容清单，供部署检查、线上校验与测试共用 |
@@ -45,9 +48,14 @@ scripts       # 开发期脚本
 ## 部署
 
 ```
-bash scripts/check-cloudflare.sh   # 部署配置检查
-bash scripts/deploy-cloudflare.sh  # 部署
+bash scripts/check-cloudflare.sh            # 部署配置检查
+bash scripts/d1-migrate.sh                  # 应用排行榜数据库迁移
+bash scripts/deploy-cloudflare.sh           # 部署
 ```
+
+排行榜需要一次性的资源准备：先 `npx wrangler d1 create chemical2048-leaderboard` 创建数据库，把它返回
+的 id 填进 `wrangler.jsonc` 的 `database_id`（仓库里留空是刻意的，账号资源不能凭空写一个值），再应用
+迁移。配置检查会把这两件事写成待办提示，而不是让部署在半路失败。
 
 检查脚本只读、不联网，做三件事：核对 `wrangler.jsonc` 的字段与取值、确认仓库没有退回 Pages 的目录约定、遍历仓库根确认每个顶层条目要么是发布内容要么已被排除。新增顶层文件而忘了表态会让它失败——这是「忘记排除」与「已经发出去」之间唯一的拦截点。测试里有同一组不变量，会随每次测试运行重新验证。
 

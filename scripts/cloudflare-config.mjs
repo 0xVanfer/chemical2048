@@ -17,6 +17,15 @@ export const CONFIG_FILE = 'wrangler.jsonc';
 /** Upload exclusion list, relative to the project root. */
 export const IGNORE_FILE = '.assetsignore';
 
+/** Path prefix of the leaderboard API. The Worker has to see these before the asset handler. */
+export const API_PREFIX = '/api';
+
+/** Environment binding the leaderboard database is read from. */
+export const D1_BINDING = 'DB';
+
+/** Database the leaderboard expects to be bound. Named here so the check can say what is missing. */
+export const D1_DATABASE = 'chemical2048-leaderboard';
+
 /** Page served for unmatched requests when assets.not_found_handling is "404-page". */
 export const NOT_FOUND_PAGE = '404.html';
 
@@ -43,6 +52,7 @@ export const MUST_BE_EXCLUDED = [
   'specs',
   'tests',
   'scripts',
+  'worker',
   'raw-prompts',
   'package.json',
 ];

@@ -21,6 +21,9 @@ dev.vars
 .assetsignore
 wrangler.jsonc
 
+# ---- 服务端代码：由 wrangler 按 main 打包，不作为静态资源上传 ----
+worker
+
 # ---- 项目文档与规范 ----
 AGENTS.md
 README.md

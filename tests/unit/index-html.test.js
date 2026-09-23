@@ -63,7 +63,7 @@ async function listUiFiles() {
 test('界面用到的全部元素 id 都存在于页面骨架中', async () => {
   const html = await readHtml();
   const declared = new Set([...html.matchAll(/id="([^"]+)"/g)].map((match) => match[1]));
-  for (const required of ['board', 'board-shell', 'stage', 'boot-note', 'hud', 'toolbar', 'view-play', 'settings-root', 'toast-stack', 'dialog-root']) {
+  for (const required of ['board', 'board-shell', 'stage', 'boot-note', 'hud', 'toolbar', 'view-play', 'view-levels', 'view-leaderboard', 'settings-root', 'toast-stack', 'dialog-root']) {
     assert.ok(declared.has(required), `页面必须提供 #${required}`);
   }
 
@@ -149,8 +149,10 @@ test('样式表覆盖界面用到的主要类名', async () => {
   const css = await readCss();
   const classes = [
     '.board', '.cell', '.tile', '.hud', '.toolbar', '.stage',
-    '.view-play', '.view-settings', '.settings-card', '.settings-list', '.section-body',
+    '.view-play', '.view-levels', '.view-leaderboard', '.view-settings',
+    '.settings-card', '.settings-list', '.section-body',
     '.toast-stack', '.dialog-root', '.dialog', 'table.grid', '.preset-card',
+    '.lb-panel', '.lb-chip', '.lb-table', '.lb-notes', '.lb-own', '.lb-pager',
   ];
   for (const className of classes) {
     assert.ok(css.includes(className), `样式表缺少 ${className}`);

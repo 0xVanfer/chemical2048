@@ -1,12 +1,16 @@
 /**
  * Hash router.
  *
- * The interface has exactly four top level surfaces and they are mutually exclusive: `#/home` is the
- * menu, `#/levels` picks a finite level, `#/play` is the round itself, and `#/settings` is everything
- * that configures it. Settings used to be layered over the running board, which hid the board and
- * made the two impossible to tell apart; routing them as separate pages makes it structurally
- * impossible for any two of them to share the screen, and it gives the browser back button the
- * behaviour a player expects on a phone.
+ * The interface has five top level surfaces and they are mutually exclusive: `#/home` is the menu,
+ * `#/levels` picks a finite level, `#/play` is the round itself, `#/leaderboard` is the boards and
+ * this machine's own results, and `#/settings` is everything that configures it. Settings used to be
+ * layered over the running board, which hid the board and made the two impossible to tell apart;
+ * routing them as separate pages makes it structurally impossible for any two of them to share the
+ * screen, and it gives the browser back button the behaviour a player expects on a phone.
+ *
+ * The leaderboard has an address of its own for the same reason the catalogue has one: it is a place
+ * a player goes to, it is reached both from the menu and from the board, and it is where the only
+ * thing that leaves this machine is sent from.
  *
  * Choosing a level has an address of its own because it is a real decision rather than a menu item:
  * it has its own depth (a level is described by its supply, its goal and its record), it is reached
@@ -20,11 +24,12 @@
  * a route once per hash change.
  */
 
-/** Routes of the four surfaces. */
+/** Routes of the five surfaces. */
 const ROUTES = Object.freeze({
   home: Object.freeze({ name: 'home', section: null }),
   levels: Object.freeze({ name: 'levels', section: null }),
   play: Object.freeze({ name: 'play', section: null }),
+  leaderboard: Object.freeze({ name: 'leaderboard', section: null }),
   settings: Object.freeze({ name: 'settings', section: null }),
 });
 
@@ -32,7 +37,7 @@ const ROUTES = Object.freeze({
  * Parse a location hash into a route.
  *
  * @param {string} hash Location hash such as "#/settings/substances".
- * @returns {{ name: 'home'|'levels'|'play'|'settings', section: string|null }} Parsed route.
+ * @returns {{ name: 'home'|'levels'|'play'|'leaderboard'|'settings', section: string|null }} Parsed route.
  */
 export function parseRoute(hash) {
   const text = String(hash ?? '')
@@ -44,6 +49,7 @@ export function parseRoute(hash) {
   if (rest.length > 0) return { ...ROUTES.home };
   if (head === 'levels') return { ...ROUTES.levels };
   if (head === 'play') return { ...ROUTES.play };
+  if (head === 'leaderboard') return { ...ROUTES.leaderboard };
   if (head !== 'settings') return { ...ROUTES.home };
   let section = null;
   if (tail) {
@@ -68,6 +74,7 @@ export function routeHash(route) {
   }
   if (route?.name === 'levels') return '#/levels';
   if (route?.name === 'play') return '#/play';
+  if (route?.name === 'leaderboard') return '#/leaderboard';
   return '#/home';
 }
 

@@ -43,16 +43,27 @@ import {
 import { clearReport } from './clear-report.js?v=20260923-1';
 import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=20260923-2';
 import { showHint } from './hints.js?v=20260923-2';
+import { boardOf } from '../core/leaderboard/index.js';
 import { copyText, el } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
 import { createHomePage } from './pages/home.js?v=20260923-3';
 import { createLevelsPage } from './pages/levels.js?v=20260923-4';
 import { createPlayPage } from './pages/play.js?v=20260923-3';
+import { createLeaderboardPage } from './pages/leaderboard.js';
 import { createSettingsPage } from './pages/settings.js?v=20260923-2';
+import { createLeaderboardClient } from './leaderboard-client.js';
 import { createRouter } from './router.js';
 import { createShell } from './shell.js?v=20260922-4';
-import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot, writeLevelRecord } from './storage.js';
+import {
+  clearSnapshot,
+  loadConfig,
+  loadSnapshot,
+  saveConfig,
+  saveSnapshot,
+  writeEndlessRecord,
+  writeLevelRecord,
+} from './storage.js';
 
 /** Mutable application state. */
 const app = {
@@ -70,9 +81,14 @@ const app = {
     home: null,
     levels: null,
     play: null,
+    leaderboard: null,
     settings: null,
   },
   router: null,
+  client: null,
+  // Whether this endless round has already had its window recorded. Endless has no end, so a round
+  // gets one admission window and the rest of the round cannot improve it.
+  endlessRecorded: false,
 };
 
 /** Whether the interaction hint has already been offered in this visit. */
@@ -85,6 +101,21 @@ let hintOffered = false;
  */
 function makeSeed() {
   return `cho-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+/**
+ * Read every atom the round has put into play.
+ *
+ * The denominator of the waste ratio, and the same one the level lab measures with: the supply still
+ * in stock plus everything that was placed. A finite level adds the two because it starts from a
+ * stock; an endless round has no stock, so there it is simply what the round has placed.
+ *
+ * @param {object} world World state of the round.
+ * @returns {number} Atom count.
+ */
+function totalAtomsOf(world) {
+  const sum = (list) => (list ?? []).reduce((total, amount) => total + amount, 0);
+  return sum(world?.stock) + sum(world?.placed);
 }
 
 /**
@@ -121,6 +152,8 @@ function render() {
  */
 function newGame(seed = makeSeed()) {
   app.game = createGame({ config: app.config, assets: app.assets, seed });
+  // A fresh round has not reached anything yet, whatever the previous one did.
+  app.endlessRecorded = false;
   // Only this configuration's round is replaced: the rounds of the other modes and levels are what
   // the player comes back to.
   clearSnapshot(app.configId);
@@ -327,7 +360,58 @@ function slide(direction) {
   if (!result.moved) return;
   persist();
   render();
+  noteEndlessWindow(result);
   reportClear();
+}
+
+/**
+ * Record the window of an endless round that reaches the board's admission depth.
+ *
+ * An endless round has no end, so no board can rank a whole one: the waste ratio of a round that keeps
+ * going keeps falling, because the denominator grows with every atom that appears. The window is
+ * therefore the part of the round up to the move that first builds a sugar at least as deep as the
+ * board's threshold. It is recorded once per round, and playing on cannot improve it — the window it
+ * would be measured over has already happened.
+ *
+ * @param {object} result Result of the move.
+ * @returns {void}
+ */
+function noteEndlessWindow(result) {
+  const board = boardOf('endless', app.presetKey);
+  if (!board || app.endlessRecorded) return;
+  const depth = (result.merges ?? []).reduce((best, merge) => {
+    const familyX = app.assets.library.substances[merge.productIndex]?.familyX ?? 0;
+    return Math.max(best, familyX);
+  }, 0);
+  if (depth < board.thresholdX) return;
+  app.endlessRecorded = true;
+  const world = app.game.world;
+  const sum = (list) => (list ?? []).reduce((total, amount) => total + amount, 0);
+  const outcome = writeEndlessRecord(app.presetKey, {
+    familyX: depth,
+    steps: app.game.step,
+    wasted: sum(world.wasted),
+    total: totalAtomsOf(world),
+    configId: app.configId,
+  });
+  notify('success', '无尽榜达标', outcome.improved
+    ? `做出了第 ${depth} 级糖，这一段的浪费已记在本机；离开对局时会传到榜单。`
+    : `做出了第 ${depth} 级糖；本机已有一条更好的成绩，这条不覆盖它。`);
+}
+
+/**
+ * Send the local results to the leaderboard.
+ *
+ * The game never waits for this and never fails because of it: an upload that cannot go through
+ * leaves a marker behind, the marker is retried the next time the menu is drawn, and the local
+ * records stay the authority either way. What the player needs to know about it is on the page that
+ * shows the results, not in a notice that interrupts a round.
+ *
+ * @returns {Promise<void>} Resolves when the attempt is over.
+ */
+async function uploadResults() {
+  if (!app.client) return;
+  await app.client.uploadProgress();
 }
 
 /**
@@ -439,20 +523,28 @@ function showRoute(route) {
   const views = {
     home: document.getElementById('view-home'),
     levels: document.getElementById('view-levels'),
+    leaderboard: document.getElementById('view-leaderboard'),
     settings: document.getElementById('settings-root'),
     play: document.getElementById('view-play'),
   };
   const pages = {
     home: app.pages.home,
     levels: app.pages.levels,
+    leaderboard: app.pages.leaderboard,
     settings: app.pages.settings,
   };
   closeDialogs();
+
+  // Leaving a round is one of the three moments results are sent: an endless round has no end, so
+  // the moment the player walks away from it is the moment its recorded window can be uploaded.
+  // `hereFrom` is the surface being left; `routeName` has already been moved to the new one above.
+  if (app.hereFrom === 'play' && route.name !== 'play') void uploadResults();
 
   if (route.name === 'play') {
     for (const page of Object.values(pages)) page.clear();
     views.home.hidden = true;
     views.levels.hidden = true;
+    views.leaderboard.hidden = true;
     views.settings.hidden = true;
     views.play.hidden = false;
     app.shell.clear();
@@ -479,8 +571,13 @@ function showRoute(route) {
   for (const [name, page] of Object.entries(pages)) {
     if (name !== active) page.clear();
   }
-  if (active === 'home') app.pages.home.render();
-  else if (active === 'levels') app.pages.levels.render();
+  if (active === 'home') {
+    app.pages.home.render();
+    // The menu is where a failed upload is retried: it is the surface a player passes through between
+    // rounds, and retrying there costs nothing when there is nothing to retry.
+    void app.client?.retryPending();
+  } else if (active === 'levels') app.pages.levels.render();
+  else if (active === 'leaderboard') app.pages.leaderboard.render();
   else app.pages.settings.render(route);
 }
 
@@ -574,7 +671,16 @@ function reportClear() {
   if (!world?.clearedStep || world.clearedStep !== app.game.step) return;
   const remaining = world.stock.reduce((sum, amount) => sum + amount, 0);
   const wasted = world.wasted.reduce((sum, amount) => sum + amount, 0);
-  const record = presetByKey(app.presetKey) ? writeLevelRecord(app.presetKey, app.game.step) : null;
+  // The record keeps the whole result of the round, not just the step count: a board compares the
+  // waste and the steps as a pair, and it has to know which version of the level it was played on.
+  const record = presetByKey(app.presetKey)
+    ? writeLevelRecord(app.presetKey, {
+      steps: app.game.step,
+      wasted,
+      total: totalAtomsOf(world),
+      configId: app.configId,
+    })
+    : null;
   const report = clearReport({
     presetKey: app.presetKey,
     steps: app.game.step,
@@ -582,7 +688,7 @@ function reportClear() {
     targetKey: world.targetKey,
     remaining,
     wasted,
-    best: record ? record.best : app.game.step,
+    best: record?.record?.steps ?? app.game.step,
   });
   choiceDialog({
     title: report.title,
@@ -595,6 +701,8 @@ function reportClear() {
     if (choice === 'next' && report.nextLevelKey) startLevel(report.nextLevelKey);
     else if (choice === 'again') newGame();
   });
+  // A cleared level is the first of the three moments results are sent.
+  void uploadResults();
 }
 
 /**
@@ -667,6 +775,17 @@ function boot() {
       // Choosing a level is reached from the board itself: a player who wants another level does not
       // have to pass through the menu to get there.
       onOpenLevels: () => app.router.go({ name: 'levels', section: null }),
+    });
+    app.client = createLeaderboardClient();
+    app.pages.leaderboard = createLeaderboardPage({
+      api,
+      element: document.getElementById('view-leaderboard'),
+      shell: app.shell,
+      client: app.client,
+      navigate: (route) => app.router.go(route),
+      // The boards are reached from the menu and from the board, so the way back is decided by where
+      // the player came from, the same way the level catalogue decides it.
+      origin: () => app.hereFrom,
     });
     app.pages.settings = createSettingsPage({
       api,

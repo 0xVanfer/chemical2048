@@ -43,6 +43,9 @@ const GLYPHS = Object.freeze({
   play: '<path d="M8.4 5.6l9.4 6.4-9.4 6.4z"/>',
   // Settings entry of the bar: a gear.
   gear: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3.6l1.2 2.2 2.5-.5.4 2.5 2.3 1.1-1.5 2 1.5 2-2.3 1.1-.4 2.5-2.5-.5-1.2 2.2-1.2-2.2-2.5.5-.4-2.5-2.3-1.1 1.5-2-1.5-2 2.3-1.1.4-2.5 2.5.5z"/>',
+  // The leaderboard is the only place that re-reads something a player cannot change, so the bar
+  // needs a way to ask again without leaving the page.
+  refresh: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.2 4.6V10h-5.4"/>',
   // Menu entry of the bar: a house.
   home: '<path d="M4.4 10.6L12 4.4l7.6 6.2"/><path d="M6.2 10v9.6h11.6V10"/>',
   // A cleared level: a flag.

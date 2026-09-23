@@ -14,7 +14,9 @@
  * 4. the menu is one screen and the round explains itself — the whole menu fits the height it is
  *    given at every viewport, the rules of the running round are one tap away, and the one thing the
  *    board cannot say about itself (a double click opens a lesson) is said once and then stays away
- *    when it has been switched off.
+ *    when it has been switched off;
+ * 5. the leaderboard is a surface of its own — reachable from the menu, readable on a phone, honest
+ *    about what it ranks and what it cannot prove, and it shows a result that was uploaded to it.
  *
  * It then plays the round with a real touch swipe, because a phone player cannot be expected to
  * find a keyboard.
@@ -32,6 +34,7 @@ import { evaluate } from './browser/actions.mjs';
 import { connectToPage, findHeadlessShell, resolveBrowser, spawnBrowser } from './browser/cdp.mjs';
 import { VIEWPORTS, outputDir, parseArgs, readAiPort, waitFor } from './browser/config.mjs';
 import { checkCountdown } from './browser/checks/countdown.mjs';
+import { checkLeaderboard } from './browser/checks/leaderboard.mjs';
 import { checkLevels } from './browser/checks/levels.mjs';
 import { checkFeedback } from './browser/checks/feedback.mjs';
 import { checkGameplay } from './browser/checks/gameplay.mjs';
@@ -138,6 +141,10 @@ async function main() {
       await checkRotation(client, ctx);
       await checkLevels(client, ctx);
     }
+
+    // The leaderboard runs after the other surfaces: it is the only pass that writes to the service,
+    // and it starts and ends on the menu.
+    await checkLeaderboard(client, ctx);
 
     // Only a reload can tell whether "do not show this again" was remembered.
     await checkNoticeStaysAway(client, ctx);

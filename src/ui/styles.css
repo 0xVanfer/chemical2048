@@ -427,6 +427,7 @@ textarea.mono {
    put while the content moves, and their colour follows the accent of the current colour scheme. */
 .view-home,
 .view-levels,
+.view-leaderboard,
 .view-settings {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -469,7 +470,8 @@ textarea.mono {
 }
 
 .view-home > *,
-.view-levels > * {
+.view-levels > *,
+.view-leaderboard > * {
   /* No shrink: a flex child whose own overflow is not visible (the hero clips its drifting atoms)
      reports an automatic minimum height of zero and would be squeezed down to its padding, cutting
      its content off instead of letting the page scroll. */
@@ -2512,6 +2514,14 @@ textarea.code {
   .home-foot {
     padding-top: var(--space-2);
   }
+
+  /* The version line is the one fact in the footer that the settings page also carries, and here it
+     wraps the footer onto another line — which is exactly the difference between the menu fitting
+     the screen and needing a scroll. The wide-but-short layout drops the same line for the same
+     reason. */
+  .view-home .foot-version {
+    display: none;
+  }
 }
 
 /* ---------- Landscape phones ----------
@@ -2635,4 +2645,187 @@ textarea.code {
   .hud-title {
     flex: 1 1 100%;
   }
+}
+
+/* ---------- Leaderboard ----------
+   The boards are a table first and a control panel second, so the layout is one column of blocks:
+   switches, the board itself, where this machine stands, then the notes. Everything a player can
+   change is a chip or a select — there is no filter syntax to learn — and every row keeps the tap
+   height so the page works with a thumb as well as with a pointer. */
+
+.view-leaderboard {
+  gap: var(--space-4);
+}
+
+.lb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.lb-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lb-chip {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+
+.lb-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.lb-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lb-picker select {
+  min-height: var(--tap);
+  min-width: 200px;
+  padding: 0 var(--space-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.lb-table-wrap {
+  overflow-x: auto;
+}
+
+.lb-table {
+  width: 100%;
+}
+
+.lb-table td.lb-name {
+  font-weight: 500;
+}
+
+.lb-table .lb-detail,
+.lb-table td.date {
+  display: block;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.lb-table td.lb-state {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.lb-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
+}
+
+.lb-own-label,
+.lb-own-meta,
+.lb-own-total {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.lb-notes ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.lb-notes li + li {
+  margin-top: var(--space-1);
+}
+
+.lb-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lb-pager-text {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.lb-loading,
+.lb-empty {
+  padding: var(--space-4);
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  text-align: center;
+  background: var(--bg-inset);
+  border-radius: var(--radius-md);
+}
+
+.lb-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--danger-soft);
+  border-radius: var(--radius-md);
+  color: var(--danger);
+  font-size: var(--fs-md);
+}
+
+.lb-error-note {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.lb-namerow,
+.lb-uploadrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lb-namerow input {
+  min-height: var(--tap);
+  min-width: 160px;
+  padding: 0 var(--space-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.lb-upload-state {
+  flex: 1 1 200px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.lb-notice {
+  color: var(--accent);
 }

@@ -19,7 +19,7 @@ import { STATUS } from '../../src/core/status.js';
 import { installDomShim } from '../support/dom-shim.js';
 import { buildAssets, exportSubstanceStates } from '../../src/core/config/assets.js';
 import { createBaseConfig } from '../../src/core/config/defaults.js';
-import { listPresets, presetConfig } from '../../src/core/config/index.js';
+import { listPresets, presetConfig, presetId } from '../../src/core/config/index.js';
 import { STORAGE_KEYS } from '../../src/ui/storage.js';
 
 let environment = null;
@@ -234,7 +234,7 @@ function finiteLevelCount() {
 /**
  * Assert that exactly one of the four surfaces is visible.
  *
- * @param {'home'|'levels'|'play'|'settings'} expected Visible surface.
+ * @param {'home'|'levels'|'play'|'leaderboard'|'settings'} expected Visible surface.
  * @returns {object} The visible surface element.
  */
 function assertSurface(expected) {
@@ -242,6 +242,7 @@ function assertSurface(expected) {
     home: environment.byId.get('view-home'),
     levels: environment.byId.get('view-levels'),
     play: environment.byId.get('view-play'),
+    leaderboard: environment.byId.get('view-leaderboard'),
     settings: environment.byId.get('settings-root'),
   };
   for (const [name, node] of Object.entries(views)) {
@@ -1150,7 +1151,17 @@ test('主页显示已通关关卡的最佳步数', async () => {
   await bootApp(presetConfig('finiteStandard'));
   environment.window.localStorage.setItem(
     STORAGE_KEYS.RECORDS_KEY,
-    JSON.stringify({ finiteStandard: { steps: 42, clearedAt: '2026-09-21T00:00:00.000Z' } }),
+    // A record is a whole result of one board version: the step count alone cannot be ranked, and
+    // the version is what says which board it belongs to.
+    JSON.stringify({
+      finiteStandard: {
+        steps: 42,
+        wasted: 3,
+        total: 200,
+        configId: presetId('finiteStandard'),
+        clearedAt: '2026-09-21T00:00:00.000Z',
+      },
+    }),
   );
   // The level page is redrawn on every visit, so leaving and coming back shows the record.
   buttonByLabel(assertSurface('home'), '继续对局').click();
@@ -1379,4 +1390,159 @@ test('无尽入口说的是开始还是继续，取决于那一局还在不在',
   dismissHintIfOpen();
   assertSurface('play');
   assert.equal(stepCount(), steps, '「继续无尽」必须真的回到那一局');
+});
+
+
+/**
+ * Let the pending microtasks run.
+ *
+ * The board page reads the service asynchronously, so a case that drives it has to let the answer
+ * arrive before asserting on what is drawn.
+ *
+ * @returns {Promise<void>} Resolves after the queue has drained.
+ */
+async function settle() {
+  for (let index = 0; index < 4; index += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/**
+ * Install a fetch implementation that answers the leaderboard API.
+ *
+ * The client reads `globalThis.fetch` when it makes a call, which is what lets it be replaced here.
+ * This is the only way to exercise the half of the page that talks to a service at all, because the
+ * game itself never needs one.
+ *
+ * @param {object[]} requests Collector of the calls the client makes.
+ * @param {object} board Board response to answer with.
+ * @returns {void}
+ */
+function installService(requests, board) {
+  globalThis.fetch = async (url, init = {}) => {
+    const target = String(url);
+    requests.push({
+      url: target,
+      method: init.method ?? 'GET',
+      body: init.body ? JSON.parse(init.body) : null,
+      authorization: init.headers?.Authorization ?? '',
+    });
+    const answer = (payload, status = 200) => new Response(JSON.stringify(payload), { status });
+    if (target.includes('/leaderboard')) return answer(board);
+    if (target.includes('/progress/mine')) {
+      return answer({ name: '测试机', registered: true, levels: [], endless: [], overall: null });
+    }
+    if (target.includes('/progress')) {
+      return answer({ levels: [], endless: [], summary: { accepted: 0, ignored: 0, rejected: 0 } });
+    }
+    return answer({ name: '测试机', registered: true });
+  };
+}
+
+test('榜单是第五个表面，读不到服务时页面照旧可用', async () => {
+  await bootApp();
+  buttonByLabel(assertSurface('home'), '排行榜').click();
+  const leaderboard = assertSurface('leaderboard');
+  await settle();
+  // There is no fetch in this environment, so nothing can be read. A page that drew an empty board
+  // would be telling the player they are the only one playing; it has to name what is missing.
+  assert.match(leaderboard.collectText(), /读不到榜单/);
+  assert.match(leaderboard.collectText(), /浪费/, '页面必须说明排名依据是浪费率');
+  assert.match(leaderboard.collectText(), /社区榜/, '页面必须说明榜单的边界');
+  // The endless board states what it admits, and it states it on that board rather than on every one.
+  buttonByLabel(leaderboard, '无尽榜').click();
+  await settle();
+  assert.match(leaderboard.collectText(), /无尽榜只收录合成到第/, '无尽榜要写明门槛');
+
+  // The way back is the menu it was entered from.
+  barButton('主页').click();
+  assertSurface('home');
+});
+
+test('榜单页读出榜单，并把本机成绩上传上去', async () => {
+  await bootApp();
+  environment.window.localStorage.setItem(STORAGE_KEYS.RECORDS_KEY, JSON.stringify({
+    finite01: {
+      steps: 12,
+      wasted: 0,
+      total: 72,
+      configId: presetId('finite01'),
+      clearedAt: '2026-09-23T00:00:00.000Z',
+    },
+  }));
+  const requests = [];
+  installService(requests, {
+    board: 'level',
+    key: 'finite01',
+    name: '有限·二碳·五步全合',
+    version: '0001',
+    total: 1,
+    page: 1,
+    pageCount: 1,
+    pageSize: 50,
+    rows: [{
+      rank: 1, name: '路人甲', wastePpm: 0, wastedAtoms: 0, totalAtoms: 72, steps: 9, achievedAt: Date.now(),
+    }],
+    own: null,
+  });
+
+  buttonByLabel(assertSurface('home'), '排行榜').click();
+  const leaderboard = assertSurface('leaderboard');
+  await settle();
+  assert.match(leaderboard.collectText(), /路人甲/, '榜单行应当出现在页面上');
+  assert.match(leaderboard.collectText(), /榜上共 1 人/);
+  // This machine has a result that the service does not know about yet, and the page says so rather
+  // than leaving the player to guess why their name is missing.
+  assert.match(leaderboard.collectText(), /未上榜/);
+
+  // The upload is the one thing that leaves this machine, and it carries the version the result was
+  // played on: a result without one cannot be placed on a board.
+  buttonByLabel(leaderboard, '我的成绩').click();
+  await settle();
+  assert.match(leaderboard.collectText(), /有限·二碳·五步全合/, '本机成绩要列出来');
+  buttonByLabel(leaderboard, '立即上传').click();
+  await settle();
+
+  const uploaded = requests.find((request) => request.url.endsWith('/api/progress'));
+  assert.ok(uploaded, '点「立即上传」必须真的发出上传请求');
+  assert.equal(uploaded.method, 'POST');
+  assert.equal(uploaded.body.levels.length, 1);
+  assert.equal(uploaded.body.levels[0].key, 'finite01');
+  assert.equal(uploaded.body.levels[0].configId, presetId('finite01'));
+  assert.equal(uploaded.body.levels[0].wasted, 0);
+  assert.match(uploaded.authorization, /^Bearer [0-9a-f]{64}$/, '上传必须带上本机身份令牌');
+  delete globalThis.fetch;
+});
+
+test('离开对局时会把本机成绩发给榜单', async () => {
+  await bootApp();
+  environment.window.localStorage.setItem(STORAGE_KEYS.RECORDS_KEY, JSON.stringify({
+    finite01: {
+      steps: 12,
+      wasted: 0,
+      total: 72,
+      configId: presetId('finite01'),
+      clearedAt: '2026-09-23T00:00:00.000Z',
+    },
+  }));
+  const requests = [];
+  installService(requests, {
+    board: 'level', key: 'finite01', name: '有限·二碳·五步全合', version: '0001',
+    total: 0, page: 1, pageCount: 1, pageSize: 50, rows: [], own: null,
+  });
+
+  // An endless round has no end, so the moment the player walks away from it is the moment its
+  // result can be sent. The record is already on this machine; leaving is what triggers the upload.
+  enterEndless();
+  dismissHintIfOpen();
+  environment.window.dispatch('keydown', { key: 'ArrowLeft' });
+  await settle();
+  assert.equal(requests.filter((request) => request.url.endsWith('/api/progress')).length, 0, '对局中不上传');
+
+  openMenu();
+  await settle();
+  const uploaded = requests.find((request) => request.url.endsWith('/api/progress'));
+  assert.ok(uploaded, '离开对局时必须尝试上传本机成绩');
+  assert.equal(uploaded.body.levels[0].key, 'finite01');
+  delete globalThis.fetch;
 });

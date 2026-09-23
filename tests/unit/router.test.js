@@ -34,6 +34,17 @@ test('关卡目录地址可以解析', () => {
   assert.equal(parseRoute('#/levels/extra').name, 'levels');
 });
 
+test('榜单地址可以解析', () => {
+  for (const hash of ['#/leaderboard', '#/leaderboard/']) {
+    assert.deepEqual(parseRoute(hash), { name: 'leaderboard', section: null });
+  }
+  // The board page takes no section, so anything trailing it still lands on the board page rather
+  // than being folded back into the menu.
+  assert.equal(parseRoute('#/leaderboard/extra').name, 'leaderboard');
+  assert.equal(routeHash({ name: 'leaderboard' }), '#/leaderboard');
+  assert.deepEqual(parseRoute(routeHash({ name: 'leaderboard' })), { name: 'leaderboard', section: null });
+});
+
 test('设置页与设置分区可以解析', () => {
   assert.deepEqual(parseRoute('#/settings'), { name: 'settings', section: null });
   assert.deepEqual(parseRoute('#/settings/'), { name: 'settings', section: null });

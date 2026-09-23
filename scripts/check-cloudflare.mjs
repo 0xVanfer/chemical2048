@@ -21,7 +21,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  API_PREFIX,
   CONFIG_FILE,
+  D1_BINDING,
   HTML_HANDLING,
   IGNORE_FILE,
   MUST_BE_EXCLUDED,
@@ -95,15 +97,48 @@ async function main() {
         && !Array.isArray(assets.run_worker_first)) {
         problems.push('assets.run_worker_first 只能是布尔值或路由模式数组');
       }
+      // The API has to reach the Worker before the asset handler: /api is not a file, and a request
+      // that fell through to the asset handler would be answered with the 404 page instead of by the
+      // service.
+      const first = assets.run_worker_first;
+      const apiFirst = first === true || (Array.isArray(first) && first.includes(`${API_PREFIX}/*`));
+      if (!apiFirst) {
+        problems.push(`assets.run_worker_first 必须让 ${API_PREFIX}/* 先交给 Worker`);
+      } else {
+        notes.push(`${API_PREFIX}/* 先由 Worker 处理`);
+      }
       // A 404 page is only served if the file it names is actually there.
       if (assets.not_found_handling === '404-page' && !existsSync(join(projectRoot, NOT_FOUND_PAGE))) {
         problems.push(`assets.not_found_handling 是 404-page，但仓库根缺少 ${NOT_FOUND_PAGE}`);
       }
     }
 
-    if (config.main !== undefined
-      && (typeof config.main !== 'string' || !existsSync(resolve(projectRoot, config.main)))) {
+    // The service entry point is not optional any more: without it the API is answered by the asset
+    // handler, which is to say by the 404 page.
+    if (config.main === undefined) {
+      problems.push(`${CONFIG_FILE} 缺少 main：排行榜服务没有入口`);
+    } else if (typeof config.main !== 'string' || !existsSync(resolve(projectRoot, config.main))) {
       problems.push(`${CONFIG_FILE} 的 main 指向的文件不存在：${config.main}`);
+    } else {
+      notes.push(`服务端入口：${config.main}`);
+    }
+
+    // The database binding. The id itself belongs to the Cloudflare account and cannot be invented
+    // here, so a missing one is reported as a reminder rather than as a broken configuration: the
+    // check runs on every build, and a build that fails until somebody creates a resource would be
+    // one nobody trusts.
+    const databases = config.d1_databases;
+    if (!Array.isArray(databases) || databases.length === 0) {
+      problems.push(`${CONFIG_FILE} 缺少 d1_databases：排行榜没有数据库绑定`);
+    } else {
+      const bound = databases.find((entry) => entry?.binding === D1_BINDING);
+      if (!bound) {
+        problems.push(`${CONFIG_FILE} 的 d1_databases 必须有一个 binding 为 ${D1_BINDING} 的绑定`);
+      } else if (!bound.database_id) {
+        notes.push(`待办：D1 绑定 ${D1_BINDING} 还没有 database_id，部署前用 wrangler d1 create 创建并填入`);
+      } else {
+        notes.push(`D1 绑定：${D1_BINDING} → ${bound.database_name}`);
+      }
     }
     if ('pages_build_output_dir' in config) {
       problems.push(`${CONFIG_FILE} 出现 Pages 专属字段 pages_build_output_dir`);

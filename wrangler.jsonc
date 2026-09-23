@@ -2,17 +2,20 @@
   // ========== Cloudflare 应用配置 ==========
   // 部署形态：Workers 静态资源（Workers Static Assets）。
   // 这是 Cloudflare 把 Pages 的能力并入 Workers 之后的统一应用形态：一次部署同时交付
-  // 静态资源与（可选的）服务端脚本，既不是 Pages 的 functions/ + _routes.json 目录约定，
+  // 静态资源与服务端脚本，既不是 Pages 的 functions/ + _routes.json 目录约定，
   // 也不是只有 fetch 处理器的纯逻辑 Worker。
   //
-  // 本项目没有构建步骤，也没有服务端逻辑，因此不声明 main：Wrangler 会部署一个
-  // 「仅有静态资源」的 Worker。全部文件都在仓库根，assets.directory 因此指向 "./"，
-  // 不该上传的内容由根目录的 .assetsignore 排除（语法与 .gitignore 相同）。
+  // 项目没有构建步骤，源码即产物：assets.directory 指向 "./"，不该上传的内容由根目录的
+  // .assetsignore 排除（语法与 .gitignore 相同）。服务端只有排行榜：main 指向 worker/index.js，
+  // 它只接管 /api 之下的请求，其余请求照旧由静态资源处理；没有数据库绑定时游戏完全不受影响。
   //
   // 不写 $schema：项目刻意不安装任何包（见 scripts/check-deps.sh），本地不存在
   // node_modules/wrangler/config-schema.json，指向它只会得到一个失效路径。
 
   "name": "chemical2048",
+
+  // 排行榜服务入口。只有 /api/* 会走到它（见 assets.run_worker_first）。
+  "main": "worker/index.js",
 
   // 锁定 Workers 运行时行为。修改它等同于升级运行时语义，需要重新验证全量测试。
   "compatibility_date": "2026-09-20",
@@ -24,6 +27,24 @@
     // 地址只承担两个顶层视图，路由本身走 hash（见 src/ui/router.js），
     // 因此不需要 single-page-application 回退；未命中的路径交给 404.html。
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  }
+    "not_found_handling": "404-page",
+
+    // API 请求必须先交给 Worker，不能被静态资源抢先。其余请求照旧先由静态资源处理；
+    // 两者都没命中时 Worker 把请求交回静态资源，于是 404.html 仍然生效。
+    "run_worker_first": ["/api/*"]
+  },
+
+  // 排行榜数据库。表结构由 worker/migrations/ 管理，用 `wrangler d1 migrations apply` 应用。
+  //
+  // database_id 必须来自真实资源：先执行
+  //   npx wrangler d1 create chemical2048-leaderboard
+  // 再把输出的 id 填到下面。这里留空是刻意的——账号资源不能在仓库里凭空写一个值，
+  // 部署前没填会被 scripts/check-cloudflare.sh 提示出来。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chemical2048-leaderboard",
+      "database_id": ""
+    }
+  ]
 }

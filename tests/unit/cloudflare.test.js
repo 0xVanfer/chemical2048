@@ -17,7 +17,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
+  API_PREFIX,
   CONFIG_FILE,
+  D1_BINDING,
+  D1_DATABASE,
   HTML_HANDLING,
   IGNORE_FILE,
   MUST_BE_EXCLUDED,
@@ -109,6 +112,36 @@ test('排除清单覆盖了全部必须排除的内容', async () => {
   const patterns = await readPatterns();
   const missing = MUST_BE_EXCLUDED.filter((entry) => !patterns.includes(entry));
   assert.deepEqual(missing, [], `以下内容一旦上传就是泄露，必须写进 ${IGNORE_FILE}`);
+});
+
+test('排行榜服务的入口、路由与数据库绑定都已声明', async () => {
+  const config = await readConfig();
+  // The service entry point is not optional: without it the API requests are answered by the asset
+  // handler, which is to say by the 404 page.
+  assert.equal(typeof config.main, 'string', '必须声明服务端入口 main');
+  assert.equal(existsSync(join(PROJECT_ROOT, config.main)), true, `服务端入口不存在：${config.main}`);
+
+  // The API has to be routed to the Worker before the assets, because /api is not a file.
+  const first = config.assets?.run_worker_first;
+  const apiFirst = first === true || (Array.isArray(first) && first.includes(`${API_PREFIX}/*`));
+  assert.equal(apiFirst, true, `assets.run_worker_first 必须让 ${API_PREFIX}/* 先交给 Worker`);
+
+  // One binding, with a name the service agrees about. The id belongs to the account and is filled
+  // in at deploy time, so it is not asserted here.
+  const databases = config.d1_databases;
+  assert.ok(Array.isArray(databases) && databases.length > 0, '必须声明 d1_databases');
+  const bound = databases.find((entry) => entry?.binding === D1_BINDING);
+  assert.ok(bound, `d1_databases 必须有一个 binding 为 ${D1_BINDING} 的绑定`);
+  assert.equal(bound.database_name, D1_DATABASE, '数据库名必须与服务端约定一致');
+});
+
+test('服务端代码不会被当作静态资源上传', async () => {
+  const patterns = await readPatterns();
+  // The asset directory is the repository root, so the Worker sources would be published as files
+  // unless they are excluded — and a published server source is a published map of how to attack it.
+  assert.ok(patterns.includes('worker'), `${IGNORE_FILE} 必须排除 worker`);
+  assert.equal(isExcluded('worker', patterns), true);
+  assert.equal(existsSync(join(PROJECT_ROOT, 'worker/index.js')), true, '服务端入口必须真实存在');
 });
 
 test('仓库根的每个顶层条目都已经表态', async () => {
