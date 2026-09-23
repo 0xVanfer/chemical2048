@@ -144,7 +144,7 @@ export async function checkLevels(client, ctx) {
     })()
   `);
   const target = hud.stats.find((stat) => stat.label === '目标');
-  const supply = hud.stats.find((stat) => stat.label.startsWith('原料'));
+  const supply = hud.stats.find((stat) => stat.label.includes('原料'));
   if (!target) problems.push('有限关卡的信息区没有给出目标');
   else if (!/^C\d+H\d+O\d+$/.test(target.value)) problems.push(`目标不是糖类化学式：${target.value}`);
   if (!supply) problems.push('有限关卡的信息区没有给出原料');
@@ -165,7 +165,7 @@ export async function checkLevels(client, ctx) {
 
   const spent = await evaluate(client, `
     [...document.querySelectorAll('.hud .stat')]
-      .find((node) => (node.querySelector('.label')?.textContent ?? '').startsWith('原料'))
+      .find((node) => (node.querySelector('.label')?.textContent ?? '').includes('原料'))
       ?.querySelector('.value')?.textContent.trim() ?? ''
   `);
   if (spent === before) problems.push(`走了一步之后原料没有变化：${before}`);

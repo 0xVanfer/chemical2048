@@ -6,14 +6,15 @@
  * merges). Everything that merely configures the game is a settings page instead, so no
  * configuration surface is ever drawn on top of the running board.
  *
- * The content dialog is read only: it is used for the mini lesson a double click opens on a
- * tile. It never changes the game, so it can be dismissed by tapping anywhere outside it.
+ * The content dialog is read only: it is used for the mini lesson a double click opens on a tile
+ * and for the rules of the running round. It never changes the game, so it can be dismissed by
+ * tapping anywhere outside it.
  *
  * The scrim is a flat translucent layer without any blur, and on narrow screens the dialog docks
  * to the bottom of the viewport with full width buttons, which keeps it usable on a phone.
  */
 
-import { clear, el } from './dom.js';
+import { checkbox, clear, el } from './dom.js';
 
 const root = () => document.getElementById('dialog-root');
 
@@ -143,6 +144,97 @@ export function confirmDialog(input) {
         }),
       ],
       onClose: () => finish(false),
+    });
+  });
+}
+
+/**
+ * Show a notice about the interface, with a box to switch it off.
+ *
+ * A notice is not a decision, so it has one button and nothing to cancel. The box is what keeps it
+ * from becoming an interruption: a player who already knows can put it away for good, and one who
+ * does not can read it again on the next visit.
+ *
+ * @param {object} input Notice input.
+ * @param {string} input.title Notice title.
+ * @param {HTMLElement[]} [input.body] Body content.
+ * @param {string} [input.dismissLabel] Label of the switch-off box.
+ * @param {string} [input.confirmText] Confirm button label.
+ * @returns {Promise<{confirmed: boolean, dismissed: boolean}>} Whether the notice was confirmed, and
+ *   whether the box was ticked at that moment.
+ */
+export function noticeDialog(input) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let ticked = false;
+    /** Resolve once, then close the dialog. */
+    const finish = (confirmed) => {
+      if (settled) return;
+      settled = true;
+      resolve({ confirmed, dismissed: confirmed && ticked });
+      handle.close();
+    };
+    // The box is wrapped so the stylesheet can size it: the base rules give every input the full
+    // width and the touch height, which turns a checkbox into a large empty square.
+    const box = el('div.checkbox-row', {
+      children: [checkbox(input.dismissLabel ?? '不再提示', false, (value) => {
+        ticked = value;
+      })],
+    });
+    const handle = openDialog({
+      title: input.title,
+      width: 460,
+      body: [...(input.body ?? []), box],
+      actions: [el('button', {
+        text: input.confirmText ?? '知道了',
+        class: 'primary',
+        on: { click: () => finish(true) },
+      })],
+      onClose: () => finish(false),
+    });
+  });
+}
+
+/**
+ * Offer the player a set of answers rather than a yes or no.
+ *
+ * A round that has been cleared has more than two sensible continuations, and squeezing them into
+ * one confirm and one cancel button would mean either hiding the way onwards or making it look like
+ * a cancellation. The dialog therefore resolves the key of the button that was pressed, and the
+ * caller decides what each key does; the keys are never shown, so a caller is free to name them.
+ *
+ * Dismissing the dialog (the close button, the scrim, Escape) resolves null, which is the same
+ * answer as "do nothing" and is why every caller has to handle it.
+ *
+ * @param {object} input Choice input.
+ * @param {string} input.title Dialog title.
+ * @param {string} [input.subtitle] One line description.
+ * @param {HTMLElement[]} [input.body] Body content.
+ * @param {number} [input.width] Maximum width in pixels on wide screens.
+ * @param {Array<{key: string, label: string, variant?: string}>} input.choices Buttons, in order.
+ * @returns {Promise<string|null>} Key of the chosen answer, or null when dismissed.
+ */
+export function choiceDialog(input) {
+  return new Promise((resolve) => {
+    let settled = false;
+    /** Resolve once, then close the dialog. */
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+      handle.close();
+    };
+    const handle = openDialog({
+      title: input.title,
+      subtitle: input.subtitle,
+      width: input.width ?? 480,
+      body: input.body ?? [],
+      actions: input.choices.map((choice) => el('button', {
+        text: choice.label,
+        class: choice.variant ?? null,
+        on: { click: () => finish(choice.key) },
+      })),
+      onClose: () => finish(null),
     });
   });
 }

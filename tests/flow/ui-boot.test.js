@@ -73,6 +73,24 @@ function tinyFiniteLevel() {
   return config;
 }
 
+/**
+ * Build a finite level whose supply is already gone.
+ *
+ * Nothing can be placed in it, which is the state the debug panel used to answer with silence: even
+ * the opening tiles cannot be paid for, so the board starts empty.
+ *
+ * @returns {object} Configuration object.
+ */
+function emptySupplyLevel() {
+  const config = createBaseConfig();
+  config.library = { ...config.library, limits: { C: 2, H: 4, O: 2 }, maxAtoms: 8, familyMaxX: 1 };
+  config.statusPolicy = { ...config.statusPolicy, otherStatus: 'unstable3' };
+  config.spawn = { ...config.spawn, timing: 'manual', poolMode: 'custom', bagSequence: ['C', 'H2O'] };
+  config.world = { mode: 'finite', stocks: { C: 0, H: 0, O: 0 }, targetX: 1 };
+  config.substances = exportSubstanceStates(buildAssets(config).library);
+  return config;
+}
+
 before(async () => {
   await bootApp();
   // The application starts on the menu; the round the cases drive is entered once here.
@@ -245,6 +263,7 @@ function enterEndless() {
     .find((node) => node.textContent.includes('无尽'));
   assert.ok(button, '主页应当提供无尽玩法入口');
   button.click();
+  dismissHintIfOpen();
   return assertSurface('play');
 }
 
@@ -625,6 +644,26 @@ function openDialogElement() {
   return environment.byId.get('dialog-root').querySelectorAll('.dialog')[0] ?? null;
 }
 
+/**
+ * Answer the interaction hint if a round just opened it.
+ *
+ * The first round of a visit offers to explain the double click. That notice is something a player
+ * answers rather than something they can ignore, so a test that wants to drive the board has to
+ * answer it the same way. Only the hint and the lesson overlay carry a confirm button, so a dialog
+ * with a different one is left alone.
+ *
+ * @returns {boolean} True when a hint was closed.
+ */
+function dismissHintIfOpen() {
+  const dialog = openDialogElement();
+  if (!dialog) return false;
+  const button = dialog.querySelectorAll('button')
+    .find((node) => node.textContent.trim() === '知道了');
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
 test('方向键滑动推进步数，撤销回退', () => {
   const before = stepCount();
   for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) {
@@ -668,6 +707,12 @@ test('双击棋盘上的方块打开小课堂讲解', () => {
   buttonByLabel(dialog, '知道了').click();
   assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
   assertSurface('play');
+  // Having opened a lesson, the hint about opening one has served its purpose
+  assert.equal(
+    JSON.parse(environment.window.localStorage.getItem(STORAGE_KEYS.PREFS_KEY) ?? '{}').tileLesson,
+    'dismissed',
+    '打开过讲解之后不应当再提示双击',
+  );
 });
 
 test('双击空格子不会打开讲解', () => {
@@ -882,8 +927,20 @@ test('调试面板分区展示完整哈希、配置项与位宽统计', () => {
   assert.match(text, /配置 ID/);
   assert.match(text, /三进制位数/);
   assert.match(text, /全部配置项/);
+  // The entries are browsed by registry group: each button carries its own row count, and together
+  // they add up to the whole configuration
+  const chips = section.querySelectorAll('.entry-groups button');
+  assert.ok(chips.length > 0, '配置项应当按分组浏览');
+  const total = chips.reduce(
+    (sum, node) => sum + Number.parseInt(String(node.textContent).trim().split(/\s+/).at(-1), 10),
+    0,
+  );
+  const declared = /全部配置项（共 (\d+) 项/.exec(text);
+  assert.ok(declared, `面板应当说明配置项总数：${text.slice(0, 80)}`);
+  assert.ok(Number(declared[1]) > 50, `配置项应当有数十条，实际 ${declared[1]} 项`);
+  assert.equal(total, Number(declared[1]), '分组项数之和必须等于配置项总数，不能有项落在分组之外');
   const rows = section.querySelectorAll('table.grid tbody tr');
-  assert.ok(rows.length > 60, `配置项应当有数十条，实际 ${rows.length}`);
+  assert.ok(rows.length > 0, '打开的分组应当列出配置项');
   const areas = section.querySelectorAll('textarea');
   assert.ok(areas.length >= 1);
   assert.ok(areas[0].value.startsWith('CHO-'), '调试面板应当给出完整配置 ID');
@@ -966,29 +1023,31 @@ test('本地存档写入了当前配置', () => {
   assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');
 });
 
-test('有限关卡：从主页进入后，信息区给出目标与原料，走一步就消耗原料', async () => {
+test('有限关卡：从主页进入后，信息区给出目标与剩余原料，走一步就消耗原料', async () => {
   await bootApp(presetConfig('finiteIntro'));
   levelCard('finiteIntro').click();
+  dismissHintIfOpen();
   assertSurface('play');
   assert.ok(liveTiles().length >= 1, '有限关卡开局也应当有方块');
 
   const labels = environment.byId.get('hud').querySelectorAll('.stat .label')
     .map((node) => node.collectText().trim());
-  assert.deepEqual(labels, ['步数', '目标', '原料 C/H/O'], '有限关卡要显示目标与原料');
+  assert.deepEqual(labels, ['步数', '目标', '剩余原料 C/H/O'], '有限关卡要显示目标与剩余原料');
   assert.match(statValue('目标'), /C6H12O6/, '入门关的目标是 C6H12O6');
-  const before = statValue('原料');
+  const before = statValue('剩余原料');
 
   for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
     environment.window.dispatch('keydown', { key });
     if (stepCount() > 0) break;
   }
   assert.ok(stepCount() > 0, '至少有一个方向应当推进步数');
-  assert.notEqual(statValue('原料'), before, '走一步必须消耗原料');
+  assert.notEqual(statValue('剩余原料'), before, '走一步必须消耗原料');
 });
 
 test('有限关卡：合成出目标就弹出通关结算', async () => {
   await bootApp(tinyFiniteLevel());
   buttonByLabel(assertSurface('home'), '继续对局').click();
+  dismissHintIfOpen();
   assertSurface('play');
   assert.match(statValue('目标'), /CH2O/, '这一关的目标是 CH2O');
 
@@ -1002,8 +1061,67 @@ test('有限关卡：合成出目标就弹出通关结算', async () => {
   assert.match(text, /通关/, '结算应当说明通关');
   assert.match(text, /CH2O/, '结算应当说明合成了什么');
   assert.match(text, /步/, '结算应当给出步数');
+  // This round was a hand written configuration rather than one of the catalogue's levels, so there
+  // is no order to continue and no next level to offer.
+  assert.equal(/下一关/.test(text), false, '不是关卡的对局不得承诺下一关');
   buttonByLabel(dialog, '继续玩').click();
   assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+});
+
+test('对局信息区提供本局规则按钮，内容按当前配置填写', async () => {
+  await bootApp(presetConfig('finiteIntro'));
+  levelCard('finiteIntro').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  const config = presetConfig('finiteIntro');
+  const target = `C${config.world.targetX}H${config.world.targetX * 2}O${config.world.targetX}`;
+
+  const button = buttonByLabel(environment.byId.get('hud'), '本局规则');
+  button.click();
+  const dialog = openDialogElement();
+  assert.ok(dialog, '「本局规则」应当打开说明弹层');
+  const text = dialog.collectText();
+  for (const group of ['目标与原料', '合成', '物质与稳定']) {
+    assert.ok(text.includes(group), `规则弹层应当有「${group}」分组`);
+  }
+  assert.ok(text.includes(target), `规则弹层应当写出这一关的目标糖 ${target}`);
+  for (const [symbol, amount] of Object.entries(config.world.stocks)) {
+    assert.ok(text.includes(`${symbol} ${amount}`), `规则弹层应当写出这一关的原料 ${symbol} ${amount}`);
+  // The header counts what is left of the supply, so the panel names the opening supply differently.
+  assert.match(text, /原料总量/, '规则弹层必须把开局原料与信息区的剩余原料区分开');
+  }
+  assert.match(text, /不留撤销历史/, '有限关卡必须说明没有撤销');
+  assert.equal(/无限|无尽/.test(text), false, '有限关卡的规则不得写成无尽玩法');
+  // The panel describes the round rather than the game: it never offers to change anything.
+  for (const label of ['保存', '应用', '修改']) {
+    assert.equal(text.includes(label), false, `规则弹层不得出现「${label}」`);
+  }
+  buttonByLabel(dialog, '知道了').click();
+  assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+  assertSurface('play');
+});
+
+test('无尽玩法的规则写出生成比例而不是原料', async () => {
+  await bootApp(createBaseConfig());
+  enterEndless();
+  buttonByLabel(environment.byId.get('hud'), '本局规则').click();
+  const text = openDialogElement().collectText();
+  assert.match(text, /C 1 · H 2 · O 1/, '无尽玩法应当写出生成比例');
+  assert.match(text, /撤销/, '无尽玩法应当说明可以撤销多少步');
+  assert.equal(text.includes('原料'), false, '无尽玩法没有原料，不得写出原料行');
+  buttonByLabel(openDialogElement(), '知道了').click();
+});
+
+test('再次进入同一关仍然按关卡记录成绩', async () => {
+  // The configuration being already loaded used to leave the round unnamed, which silently cost the
+  // player the record of the level and the way onwards. Entering the level has to name it again.
+  await bootApp(presetConfig('finite01'));
+  const home = assertSurface('home');
+  assert.match(home.collectText(), /有限·二碳·五步全合/, '重启后应当认出这是哪一个内置关卡');
+  levelCard('finite01').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.match(statValue('目标'), /C2H4O2/);
 });
 
 test('主页显示已通关关卡的最佳步数', async () => {
@@ -1014,6 +1132,7 @@ test('主页显示已通关关卡的最佳步数', async () => {
   );
   // The level page is redrawn on every visit, so leaving and coming back shows the record.
   buttonByLabel(assertSurface('home'), '继续对局').click();
+  dismissHintIfOpen();
   assertSurface('play');
   buttonByLabel(environment.byId.get('hud'), '主页').click();
   const levels = openLevels();
@@ -1049,7 +1168,137 @@ test('刷新后继续无尽：当前配置是自定义配置时也不能报错',
 test('有限关卡没有可撤销的步数，撤销按钮处于禁用状态', async () => {
   await bootApp(presetConfig('finiteIntro'));
   levelCard('finiteIntro').click();
+  dismissHintIfOpen();
   assertSurface('play');
   const undo = buttonByLabel(environment.byId.get('toolbar'), '撤销');
   assert.equal(undo.getAttribute('disabled'), 'disabled', '有限关卡不留历史，撤销必须是禁用的');
+});
+
+test('第一次进入对局会提示双击方块查看物质信息', async () => {
+  await bootApp(presetConfig('finiteIntro'));
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  assertSurface('play');
+
+  const dialog = openDialogElement();
+  assert.ok(dialog, '第一次进入对局应当给出交互提示');
+  const text = dialog.collectText();
+  assert.match(text, /双击/, '提示必须说明双击');
+  assert.match(text, /物质/, '提示必须说明能看到物质信息');
+  assert.match(text, /不再提示/, '提示必须提供不再提示的选项');
+  const box = dialog.querySelectorAll('input')[0];
+  assert.ok(box, '提示应当有一个勾选框');
+  box.checked = true;
+  box.dispatch({ type: 'change', target: box });
+  buttonByLabel(dialog, '知道了').click();
+  assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+
+  // Ticking the box keeps it away for good, and the board still plays
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  assertSurface('play');
+  assert.equal(openDialogElement(), null, '勾选不再提示之后不得再次弹出');
+  const before = stepCount();
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    environment.window.dispatch('keydown', { key });
+    if (stepCount() > before) break;
+  }
+  assert.ok(stepCount() > before, '提示关闭之后对局必须能继续');
+});
+
+test('同一次会话里提示只出现一次', async () => {
+  await bootApp(presetConfig('finiteIntro'));
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  assert.ok(openDialogElement(), '第一次进入对局应当给出提示');
+  // Closed without ticking the box: it stays quiet for the rest of this visit
+  dismissHintIfOpen();
+  assert.equal(openDialogElement(), null);
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  assertSurface('play');
+  assert.equal(openDialogElement(), null, '同一次会话里提示只出现一次');
+});
+
+test('看过另一种玩法再回来，有限关卡的进度还在', async () => {
+  await bootApp(presetConfig('finite01'));
+  levelCard('finite01').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  let moved = false;
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    environment.window.dispatch('keydown', { key });
+    if (stepCount() > 0) {
+      moved = true;
+      break;
+    }
+  }
+  assert.ok(moved, '至少有一个方向应当推进步数');
+  const steps = stepCount();
+  const supply = statValue('剩余原料');
+
+  // Switching to the other mode starts a round of its own
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  const endless = assertSurface('home').querySelectorAll('button')
+    .find((node) => node.textContent.includes('无尽'));
+  endless.click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.equal(stepCount(), 0, '另一种玩法是新的一局');
+
+  // Back to that level: it has to continue from where it was left
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  levelCard('finite01').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.equal(stepCount(), steps, '回到关卡必须继续而不是从头开始');
+  assert.equal(statValue('剩余原料'), supply, '原料也必须保持原样');
+  assert.match(statValue('目标'), /C2H4O2/);
+});
+
+test('调试面板不会静默失败：放不下的时候说清原因', async () => {
+  await bootApp(emptySupplyLevel());
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.equal(liveTiles().length, 0, '原料为空的关卡开局就没有方块');
+
+  openSettings();
+  const section = openSection('调试面板');
+  const button = buttonByLabel(section, '生成到棋盘');
+  assert.equal(button.disabled, true, '放不下的时候按钮必须是禁用的');
+  const text = section.collectText();
+  assert.match(text, /现在放不下/, '面板必须说明为什么放不下');
+  assert.match(text, /原料/, '原因必须指出是原料不够');
+});
+
+test('调试面板的配置项按分组浏览，不再是一张三屏长的表', () => {
+  openSettings();
+  const section = openSection('调试面板');
+  const chips = section.querySelectorAll('.entry-groups button');
+  assert.ok(chips.length >= 3, `配置项应当按分组浏览，实际 ${chips.length} 个分组`);
+  assert.equal(
+    chips.filter((node) => node.getAttribute('aria-selected') === 'true').length,
+    1,
+    '同一时刻只应当有一个分组是打开的',
+  );
+  const openRows = section.querySelectorAll('table.grid tbody tr').length;
+  assert.ok(openRows < 30, `打开的分组只应当显示自己那几行，实际 ${openRows} 行`);
+
+  const before = section.collectText();
+  const other = chips.find((node) => node.getAttribute('aria-selected') !== 'true');
+  other.click();
+  assert.notEqual(section.collectText(), before, '换一个分组必须换一张表');
+  const chosen = section
+    .querySelectorAll('.entry-groups button')
+    .filter((node) => node.getAttribute('aria-selected') === 'true');
+  assert.equal(chosen.length, 1, '换过分组之后仍然只有一个分组是打开的');
+  assert.equal(chosen[0].textContent.trim(), other.textContent.trim(), '点过的分组必须是打开的那个');
+  // Which group is open has to be readable by a screen reader, not only visible as a highlight
+  assert.equal(other.getAttribute('role'), 'tab');
+  assert.equal(section.querySelectorAll('.entry-groups')[0].getAttribute('role'), 'tablist');
+  // The shim only resolves class and tag selectors, so the panel is found by its class and its role
+  // attribute is read separately
+  const panel = section.querySelectorAll('.entry-panel')[0];
+  assert.equal(panel?.getAttribute('role'), 'tabpanel', '应当有一个标记为 tabpanel 的分组内容面板');
+  assert.equal(panel?.getAttribute('id'), 'debug-entries');
+  assert.equal(other.getAttribute('aria-controls'), 'debug-entries', '每个分组按钮应当指向内容面板');
 });

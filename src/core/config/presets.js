@@ -61,6 +61,25 @@ export function presetByKey(key) {
 }
 
 /**
+ * Look up a preset by the configuration ID it produces.
+ *
+ * A round that was stored and reloaded arrives as a bare configuration with no key of its own. When
+ * that configuration is one of the built in levels, its ID says which one — and which one it is
+ * matters, because the key is what a cleared level is recorded under and what the next level is
+ * looked up from. The IDs are cached, so the lookup is a comparison against the list rather than a
+ * fresh encoding.
+ *
+ * @param {string} id Configuration ID.
+ * @returns {{key: string, name: string, summary: string, id: string}|null} Preset entry, or null when
+ *   the ID is not a built in configuration.
+ */
+export function presetByConfigId(id) {
+  if (!id) return null;
+  const key = PRESET_KEYS.find((candidate) => presetId(candidate) === id);
+  return key ? presetByKey(key) : null;
+}
+
+/**
  * Check that a preset is reproducible: the same key yields the same ID, and decoding that ID
  * reproduces the same ID again.
  *

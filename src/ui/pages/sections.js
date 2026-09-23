@@ -11,7 +11,7 @@
  * without saying where a player will find it.
  */
 
-import { createDebugPanel } from '../panels/debug-panel.js';
+import { createDebugPanel } from '../panels/debug-panel.js?v=20260923-2';
 import { createImportExportPanel } from '../panels/import-export.js';
 import { createLessonPanel } from '../panels/lesson-panel.js?v=20260922-2';
 import { createPresetPanel } from '../panels/presets.js';
@@ -58,7 +58,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     key: 'debug',
     name: '调试面板',
-    summary: '查看注册表、位宽、可达性分析与运行状态。',
+    summary: '开发调试用：注册表、位宽、可达性分析与运行状态。',
     group: 'data',
     create: createDebugPanel,
   },

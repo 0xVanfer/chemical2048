@@ -10,7 +10,11 @@
  * 2. a round stays quiet — nothing is announced while playing, and a tile shows its remaining
  *    countdown steps instead of an atom count;
  * 3. settings are a separate page — the board is not displayed at all while settings are open,
- *    the game controls never open a configuration surface, and the settings tables stay readable.
+ *    the game controls never open a configuration surface, and the settings tables stay readable;
+ * 4. the menu is one screen and the round explains itself — the whole menu fits the height it is
+ *    given at every viewport, the rules of the running round are one tap away, and the one thing the
+ *    board cannot say about itself (a double click opens a lesson) is said once and then stays away
+ *    when it has been switched off.
  *
  * It then plays the round with a real touch swipe, because a phone player cannot be expected to
  * find a keyboard.
@@ -31,6 +35,8 @@ import { checkCountdown } from './browser/checks/countdown.mjs';
 import { checkLevels } from './browser/checks/levels.mjs';
 import { checkFeedback } from './browser/checks/feedback.mjs';
 import { checkGameplay } from './browser/checks/gameplay.mjs';
+import { checkHome } from './browser/checks/home.mjs';
+import { checkNoticeStaysAway, checkRoundNotice } from './browser/checks/notice.mjs';
 import { checkRotation } from './browser/checks/rotation.mjs';
 import { checkSettingsIndex } from './browser/checks/settings-index.mjs';
 import { checkSettingsTable } from './browser/checks/settings-table.mjs';
@@ -101,6 +107,9 @@ async function main() {
       '主页渲染',
     );
     steps.push(`页面已加载并渲染主页：${baseUrl}`);
+    // The menu is checked before the round is entered, because that is the surface the browser is
+    // sitting on and the only pass that runs with nothing else displayed.
+    await checkHome(client, ctx);
     const entered = await evaluate(client, `
       (() => {
         const button = [...document.querySelectorAll('#view-home button')]
@@ -115,6 +124,9 @@ async function main() {
     await waitFor(async () => (await evaluate(client, 'document.querySelectorAll(".tile").length')) > 0, 15000, '棋盘渲染');
     steps.push('已从主页进入无尽玩法并渲染棋盘');
 
+    // The notice a round opens with is answered before anything else looks at the surface: it is
+    // drawn over the board, and every pass below expects to see the board.
+    await checkRoundNotice(client, ctx);
     await checkViewports(client, ctx);
     await checkGameplay(client, ctx);
     // The remaining passes all operate inside settings, so they only run when settings could be
@@ -126,6 +138,9 @@ async function main() {
       await checkRotation(client, ctx);
       await checkLevels(client, ctx);
     }
+
+    // Only a reload can tell whether "do not show this again" was remembered.
+    await checkNoticeStaysAway(client, ctx);
 
     await client.send('Emulation.clearDeviceMetricsOverride');
 

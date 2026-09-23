@@ -51,7 +51,7 @@ export function isFiniteConfig(config) {
  * @param {object} config Configuration object.
  * @returns {string} Supply text such as "C 8 · H 8 · O 8".
  */
-function supplyText(config) {
+export function supplyText(config) {
   return Object.entries(config.world?.stocks ?? {})
     .filter(([, amount]) => amount > 0)
     .map(([symbol, amount]) => `${symbol} ${amount}`)
@@ -64,7 +64,7 @@ function supplyText(config) {
  * @param {object} config Configuration object.
  * @returns {string} Status label, taken from the status table the settings page shows.
  */
-function tierText(config) {
+export function tierText(config) {
   const key = config.statusPolicy?.otherStatus ?? 'unstable3';
   return UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
 }
@@ -103,6 +103,25 @@ export function readFiniteLevels(currentConfigId) {
       };
     })
     .filter(Boolean);
+}
+
+/**
+ * Find the level that follows one in the catalogue.
+ *
+ * The catalogue order is the order the levels are meant to be played in, so the successor of a level
+ * is simply the next row of that list. A configuration that is not a level, and the last level of the
+ * catalogue, have no successor — which is what lets the interface offer a way onwards only when there
+ * really is one, instead of inventing a level to send the player to.
+ *
+ * @param {string} key Preset key of the current level.
+ * @returns {{ key: string, name: string, index: number }|null} Successor, or null when there is none.
+ */
+export function nextLevelOf(key) {
+  const levels = readFiniteLevels('');
+  const index = levels.findIndex((level) => level.key === key);
+  if (index < 0 || index + 1 >= levels.length) return null;
+  const next = levels[index + 1];
+  return { key: next.key, name: next.name, index: index + 1 };
 }
 
 /**

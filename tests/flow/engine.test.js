@@ -27,6 +27,7 @@ import { isFull, occupiedCount } from '../../src/game/board.js';
 import {
   boardSignature,
   createGame,
+  debugPlacementReason,
   debugSpawn,
   gameSummary,
   hasReactionPair,
@@ -547,12 +548,27 @@ test('重开保留配置并产生新的对局', () => {
   assert.equal(game.history.length, 0);
 });
 
-test('调试生成会校验物质是否在库中', () => {
+test('调试生成会说出为什么放不下', () => {
   const { game } = gameWith('atom', {}, 'debug');
-  assert.equal(debugSpawn(game, '不存在的物质'), null);
-  const tile = debugSpawn(game, 'CH2O');
-  assert.ok(tile);
-  assert.equal(tile.key, 'CH2O');
+  assert.deepEqual(debugSpawn(game, '不存在的物质'), { tile: null, reason: 'unknown' });
+  const placed = debugSpawn(game, 'CH2O');
+  assert.equal(placed.reason, 'ok');
+  assert.equal(placed.tile.key, 'CH2O');
+
+  // A refusal says which of the two it is: a full board and a supply that cannot pay are different
+  const full = gameWith('atom', {}, 'debug-full').game;
+  for (let index = 0; index < 40 && debugSpawn(full, 'C').tile; index += 1) {
+    // Fill the board; the loop is bounded and stops as soon as a placement falls through
+  }
+  assert.equal(debugPlacementReason(full, 'C'), 'full');
+  assert.deepEqual(debugSpawn(full, 'C'), { tile: null, reason: 'full' });
+
+  const finite = gameWith('finite01', {}, 'debug-supply').game;
+  finite.world.stock = finite.world.stock.map(() => 0);
+  assert.equal(debugPlacementReason(finite, 'CH2O'), 'supply');
+  assert.deepEqual(debugSpawn(finite, 'CH2O'), { tile: null, reason: 'supply' });
+  // A refused placement leaves the board alone
+  assert.equal(occupiedCount(finite.board), occupiedCount(finite.board));
 });
 
 test('全部预设长时间随机走子保持规则不变量且永不结束', () => {

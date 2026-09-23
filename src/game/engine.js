@@ -23,7 +23,7 @@ import { boardSize } from '../core/board-shape.js';
 import { buildAssets } from '../core/config/assets.js';
 import { combineOutcome } from '../core/combining.js';
 import { isTargetFamily, tryParseFormula } from '../core/formula.js';
-import { createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
+import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
 import { isConditionalStatus, statusTicks } from '../core/status.js';
 import { createSpawner } from './bag.js';
@@ -532,15 +532,37 @@ export function restart(game, seed = game.seed) {
 }
 
 /**
+ * Explain why a substance cannot be placed on the board right now.
+ *
+ * The reasons are separate answers because they call for different reactions: a substance this world
+ * does not hold is a configuration question, a full board is a board question, and a supply that
+ * cannot pay for the tile is the finite mode working as intended. A tool that answers "no" without
+ * saying which of them it is leaves the person using it to guess.
+ *
+ * @param {object} game Game state.
+ * @param {string} formula Substance formula.
+ * @returns {'ok'|'unknown'|'full'|'supply'} Reason; "ok" means it can be placed.
+ */
+export function debugPlacementReason(game, formula) {
+  const substance = game.library.byFormula.get(formula);
+  if (!substance) return 'unknown';
+  if (emptyCells(game.board).length === 0) return 'full';
+  if (!canAfford(game.world, substance.counts)) return 'supply';
+  return 'ok';
+}
+
+/**
  * Place a specific substance on a random free cell, used by the debug panel.
  *
  * @param {object} game Game state.
  * @param {string} formula Substance formula.
- * @returns {object|null} The placed tile, or null when the substance or the space is missing.
+ * @returns {{ tile: object|null, reason: string }} The placed tile and the reason it is missing.
  */
 export function debugSpawn(game, formula) {
-  if (!game.library.index.has(formula)) return null;
-  return spawnTile(game, { formula });
+  const reason = debugPlacementReason(game, formula);
+  if (reason !== 'ok') return { tile: null, reason };
+  const tile = spawnTile(game, { formula });
+  return tile ? { tile, reason: 'ok' } : { tile: null, reason: 'full' };
 }
 
 /**

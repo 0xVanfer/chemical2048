@@ -20,7 +20,7 @@ import { el, shortHash } from '../dom.js';
 import { icon } from '../icons.js';
 import { notify } from '../notifications.js?v=20260921-1';
 import { summaryBlock } from '../panels/shared.js';
-import { SETTINGS_GROUPS, sectionByKey } from './sections.js?v=20260922-4';
+import { SETTINGS_GROUPS, sectionByKey } from './sections.js?v=20260923-2';
 
 /**
  * Icon of each section, addressed by the section key so the card list stays data driven.

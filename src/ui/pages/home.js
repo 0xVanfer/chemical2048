@@ -91,7 +91,7 @@ export function createHomePage(input) {
             el('span.hero-badge', { text: '化学合成 · 2048 变体' }),
             el('h1', { text: 'CHO-2048' }),
             el('p.hero-tagline', {
-              text: '按原子守恒合成物质。两种反应物相加得到新物质，糖类家族 (CH2O)x 合成得越深越好。',
+              text: '按原子守恒合成物质，糖类家族 (CH2O)x 越深越好。',
             }),
           ],
         }),
@@ -150,7 +150,7 @@ export function createHomePage(input) {
    * @param {string} mode.name Mode name.
    * @param {string} mode.summary What the mode is.
    * @param {HTMLElement} mode.action The control that enters the mode.
-   * @param {string} mode.hint Note next to the action.
+   * @param {string} mode.hint Note under the summary.
    * @returns {HTMLElement} Mode card.
    */
   function modeCard(mode) {
@@ -163,9 +163,10 @@ export function createHomePage(input) {
           ],
         }),
         el('span.summary', { text: mode.summary }),
-        el('div.mode-actions', {
-          children: [mode.action, el('span.hint-inline', { text: mode.hint })],
-        }),
+        el('div.mode-actions', { children: [mode.action] }),
+        // The note sits under the summary rather than beside the control: sharing the row, the two
+        // compete for a narrow line and the card grows by a line on a small phone.
+        el('span.hint-inline', { text: mode.hint }),
       ],
     });
   }
@@ -193,7 +194,7 @@ export function createHomePage(input) {
             modeCard({
               iconName: 'target',
               name: '有限玩法',
-              summary: '只发一份固定原料。原料取完不再补，方块消失会带走它的原子，浪费越多越难通关。',
+              summary: '原料只发一份，用完不补。',
               action: el('button.primary', {
                 text: '选择关卡',
                 attrs: { type: 'button', 'data-mode': 'finite' },
@@ -204,13 +205,15 @@ export function createHomePage(input) {
             modeCard({
               iconName: 'infinity',
               name: '无尽玩法',
-              summary: '原子不断出现，阶梯没有上限，对局没有终点。多余的物体会过期消失，留着一条链往上长就行。',
+              summary: '原子不断出现，合成没有上限。',
               action: el('button', {
                 text: currentIsFinite ? '开始无尽' : '继续无尽',
                 attrs: { type: 'button', 'data-mode': 'endless' },
                 on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
               }),
-              hint: currentIsFinite ? '当前配置是有限关卡，将载入标准预设' : `当前配置：${api.presetName}`,
+              hint: currentIsFinite
+                ? '当前配置是有限关卡，进入无尽玩法会载入标准预设；这一关的进度会留着'
+                : `当前配置：${api.presetName}`,
             }),
           ],
         }),

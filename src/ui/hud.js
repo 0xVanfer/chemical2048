@@ -14,8 +14,8 @@
  *
  * A round has no outcome in the endless mode, so nothing here describes one. The configuration ID is
  * not shown during play either: it belongs with the configuration and therefore lives on the
- * settings page. The two navigation entries are the menu and the settings; everything that
- * configures the game lives behind the second one, never over the board.
+ * settings page. The three entries are the rules of this round, the menu and the settings;
+ * everything that configures the game lives behind the last one, never over the board.
  */
 
 import { boardSizeText } from '../core/board-shape.js';
@@ -29,6 +29,7 @@ import { el, formatNumber } from './dom.js';
  * @param {HTMLElement} input.element Header container.
  * @param {() => object} input.getGame Returns the current game state.
  * @param {() => string} input.getPresetName Returns the active preset name.
+ * @param {() => void} input.onOpenRules Opens the rules of the running round.
  * @param {() => void} input.onOpenSettings Opens the settings view.
  * @param {() => void} input.onOpenHome Opens the menu.
  * @returns {{ render: () => void }} Header view.
@@ -58,6 +59,13 @@ export function createHud(input) {
           }),
           el('div.hud-actions', {
             children: [
+              // The rules of this round come first: a player who does not know what the round asks
+              // for is not helped by leaving it.
+              el('button.hud-button.rules-entry', {
+                text: '本局规则',
+                attrs: { type: 'button' },
+                on: { click: () => input.onOpenRules() },
+              }),
               el('button.hud-button', {
                 text: '主页',
                 attrs: { type: 'button' },
@@ -100,7 +108,7 @@ export function createHud(input) {
     return [
       stat('步数', formatNumber(game.step)),
       stat('目标', game.world.targetKey || '—'),
-      stat(`原料 ${symbols}`, game.world.stock.join('/')),
+      stat(`剩余原料 ${symbols}`, game.world.stock.join('/')),
     ];
   }
 

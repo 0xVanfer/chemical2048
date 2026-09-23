@@ -11,6 +11,16 @@ const CONFIG_KEY = 'cho2048.config.current';
 const SNAPSHOT_KEY = 'cho2048.game.snapshot';
 const SAVED_KEY = 'cho2048.presets.saved';
 const RECORDS_KEY = 'cho2048.levels.records';
+const PREFS_KEY = 'cho2048.ui.prefs';
+
+/**
+ * How many configurations keep a running round.
+ *
+ * A round is stored per configuration, so that a player who looks at another mode and comes back finds
+ * the level where they left it. Keeping every configuration ever opened would grow without bound, so
+ * only the rounds most recently played are kept.
+ */
+const SNAPSHOT_LIMIT = 4;
 
 /**
  * Check whether local storage is usable.
@@ -88,32 +98,90 @@ export function loadConfig() {
 }
 
 /**
- * Save a board snapshot so a reload can continue the same game.
+ * Read the whole map of stored rounds.
  *
- * @param {object} snapshot Snapshot payload.
+ * @returns {Record<string, object>} Rounds keyed by configuration ID.
+ */
+function readRounds() {
+  const stored = readJson(SNAPSHOT_KEY, {});
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  return stored;
+}
+
+/**
+ * Save the running round of one configuration.
+ *
+ * @param {{configId: string, state: object}} snapshot Round to store.
  * @returns {boolean} True when saved.
  */
 export function saveSnapshot(snapshot) {
-  return writeJson(SNAPSHOT_KEY, snapshot);
+  const id = snapshot?.configId;
+  if (!id) return false;
+  const rounds = readRounds();
+  // Recency is the order the rounds were last written in, not the clock: two rounds written in the
+  // same millisecond would otherwise be indistinguishable, and the one just written must survive.
+  delete rounds[id];
+  rounds[id] = { ...snapshot, savedAt: new Date().toISOString() };
+  const ids = Object.keys(rounds);
+  for (const stale of ids.slice(0, Math.max(0, ids.length - SNAPSHOT_LIMIT))) delete rounds[stale];
+  return writeJson(SNAPSHOT_KEY, rounds);
 }
 
 /**
- * Load the stored board snapshot.
+ * Load the round stored for a configuration.
  *
- * @returns {object|null} Snapshot or null.
+ * @param {string} configId Configuration ID.
+ * @returns {object|null} Round or null.
  */
-export function loadSnapshot() {
-  return readJson(SNAPSHOT_KEY);
+export function loadSnapshot(configId) {
+  if (!configId) return null;
+  const round = readRounds()[configId];
+  return round && typeof round === 'object' ? round : null;
 }
 
 /**
- * Remove the stored board snapshot.
+ * Drop the round stored for a configuration, or every stored round when no ID is given.
  *
+ * @param {string} [configId] Configuration ID.
  * @returns {void}
  */
-export function clearSnapshot() {
+export function clearSnapshot(configId) {
   if (!available()) return;
-  window.localStorage.removeItem(SNAPSHOT_KEY);
+  if (!configId) {
+    window.localStorage.removeItem(SNAPSHOT_KEY);
+    return;
+  }
+  const rounds = readRounds();
+  if (!(configId in rounds)) return;
+  delete rounds[configId];
+  writeJson(SNAPSHOT_KEY, rounds);
+}
+
+/**
+ * Read the interface preferences.
+ *
+ * These are the choices a player makes about the interface itself - a hint they no longer want to
+ * see - rather than about the game. They are kept out of the configuration on purpose: they are not a
+ * rule of the game, and a preference must not change the configuration ID.
+ *
+ * @returns {Record<string, unknown>} Preferences.
+ */
+export function readPrefs() {
+  const stored = readJson(PREFS_KEY, {});
+  return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+}
+
+/**
+ * Write one interface preference.
+ *
+ * @param {string} key Preference key.
+ * @param {unknown} value Preference value.
+ * @returns {boolean} True when written.
+ */
+export function writePref(key, value) {
+  const prefs = readPrefs();
+  prefs[key] = value;
+  return writeJson(PREFS_KEY, prefs);
 }
 
 /**
@@ -196,4 +264,4 @@ export function writeLevelRecord(key, steps) {
 }
 
 /** Storage keys, exported for tests. */
-export const STORAGE_KEYS = Object.freeze({ CONFIG_KEY, SNAPSHOT_KEY, SAVED_KEY, RECORDS_KEY });
+export const STORAGE_KEYS = Object.freeze({ CONFIG_KEY, SNAPSHOT_KEY, SAVED_KEY, RECORDS_KEY, PREFS_KEY });

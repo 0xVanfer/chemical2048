@@ -443,7 +443,12 @@ textarea.mono {
 }
 
 .view-home {
-  gap: var(--space-5);
+  /* The menu is one screen at every size the game is played on: a mode is reached by looking at it,
+     not by scrolling to it. The blocks below are sized so that the whole page fits the height it is
+     given; the surface keeps its own scrolling only as a safety net for a screen shorter than any
+     the game is checked at. */
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
   background:
     radial-gradient(620px 320px at 88% -80px, var(--accent-soft), rgba(0, 0, 0, 0) 72%),
     radial-gradient(540px 300px at -12% 34%, var(--accent-soft), rgba(0, 0, 0, 0) 70%);
@@ -455,6 +460,18 @@ textarea.mono {
 
 .view-settings {
   gap: var(--space-4);
+}
+
+/* With height to spare the menu is centred in the space it is given instead of being pinned to
+   the top of a tall screen. Auto margins absorb exactly the free space and collapse to nothing when
+   the content needs all of it, which is what keeps a shorter screen scrollable from the top — a
+   centred flex container clips the first item and cannot be scrolled to it. */
+.view-home > :first-child {
+  margin-top: auto;
+}
+
+.view-home > :last-child {
+  margin-bottom: auto;
 }
 
 .view-home > *,
@@ -479,8 +496,8 @@ textarea.mono {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-5);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-xl);
   background: var(--accent-grad);
   color: #fff;
@@ -490,8 +507,8 @@ textarea.mono {
 
 .hero-art {
   flex: 0 0 auto;
-  width: 82px;
-  height: 82px;
+  width: 56px;
+  height: 56px;
 }
 
 .hero-molecule {
@@ -563,14 +580,18 @@ textarea.mono {
 }
 
 .hero-copy {
+  /* The badge and the title share one row and the tagline takes the next: stacking all three made
+     the identity block the tallest thing on the menu, and the badge was never worth a row of its
+     own. */
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 
 .hero-badge {
-  align-self: flex-start;
+  align-self: center;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
@@ -582,16 +603,18 @@ textarea.mono {
 
 .hero h1 {
   margin: 0;
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
   font-weight: 750;
   letter-spacing: 0.01em;
   line-height: 1.1;
 }
 
 .hero-tagline {
+  /* The whole width of the copy block, because the row above it is shared. */
+  flex: 1 1 100%;
   margin: 0;
-  font-size: var(--fs-md);
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
   color: rgba(255, 255, 255, 0.86);
 }
 
@@ -630,8 +653,8 @@ textarea.mono {
 .home-cta {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
@@ -665,6 +688,11 @@ textarea.mono {
   font-size: var(--fs-sm);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+  /* The label beside the button has to be able to give way, otherwise a long preset name pushes the
+     button out of the panel on a narrow phone. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cta-go {
@@ -672,10 +700,10 @@ textarea.mono {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 52px;
-  padding: 0 var(--space-5);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
   font-weight: 650;
 }
 
@@ -688,20 +716,43 @@ textarea.mono {
 
 .mode-grid {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   grid-template-columns: 1fr;
 }
 
 .mode-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  /* Three areas instead of a stack: the control shares the row of the title and spans the summary
+     beside it, so the card spends one row less than a column layout and both modes still fit the
+     height of a small phone. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title action"
+    "summary action"
+    "hint hint";
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
+}
+
+.mode-title {
+  grid-area: title;
+}
+
+.mode-card .summary {
+  grid-area: summary;
+}
+
+.mode-actions {
+  grid-area: action;
+}
+
+.mode-card .hint-inline {
+  grid-area: hint;
 }
 
 .mode-title {
@@ -711,9 +762,9 @@ textarea.mono {
 }
 
 .mode-icon {
-  width: 34px;
-  height: 34px;
-  padding: 7px;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
@@ -738,7 +789,6 @@ textarea.mono {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: auto;
 }
 
 .mode-actions button {
@@ -748,13 +798,13 @@ textarea.mono {
 .hint-inline {
   font-size: var(--fs-sm);
   color: var(--text-dim);
-  align-self: center;
+  align-self: start;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -777,8 +827,8 @@ textarea.mono {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding-top: var(--space-3);
+  gap: var(--space-1) var(--space-4);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--line);
   font-size: var(--fs-sm);
   color: var(--text-dim);
@@ -1555,6 +1605,49 @@ textarea.mono {
   box-shadow: none;
 }
 
+/* ---------- Rules of the running round ----------
+   A short definition list per group: the term column is the name of the rule and stays narrow so the
+   sentence beside it reads as prose, which is what keeps the panel scannable at a glance. */
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rules-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rules-group .name {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.rules-rows {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.rules-rows dt {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.rules-rows dd {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
 /* ---------- Notification stack ---------- */
 
 .toast-stack {
@@ -1758,6 +1851,33 @@ textarea.mono {
   flex: 1 1 auto;
 }
 
+/* The switch-off box of a notice: a small square next to its label, over the base input rules that
+   would otherwise make it a full width field of touch height. */
+.dialog .checkbox-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.dialog .checkbox-row label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.dialog .checkbox-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 /* ---------- Tables and forms ---------- */
 
 .table-wrap {
@@ -1956,6 +2076,27 @@ table.grid td label {
   flex: 1 1 160px;
 }
 
+/* One row of group buttons above the table of the group that is open: the configuration is browsed
+   by registry group rather than shown as one long table. */
+.entry-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.entry-groups button {
+  font-size: var(--fs-sm);
+  padding: 0 var(--space-3);
+  color: var(--text-dim);
+}
+
+.entry-groups button[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--accent);
+  font-weight: 640;
+}
+
 textarea.code {
   min-height: 110px;
   font-family: var(--mono);
@@ -2074,36 +2215,20 @@ textarea.code {
     font-size: 15px;
   }
 
-  .hero {
-    gap: var(--space-4);
-    padding: var(--space-4);
-  }
-
-  .hero-art {
-    width: 66px;
-    height: 66px;
-  }
-
-  .hero h1 {
-    font-size: 24px;
-  }
-
-  /* The resume panel stacks on a phone: the action is worth a full width row of its own, while side by
-     side the label would be squeezed and the button would end up narrower than the mode cards below it. */
-  .home-cta {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-3);
-  }
-
-  .cta-go {
-    justify-content: center;
-    width: 100%;
-  }
-
   .foot-links {
     margin-left: 0;
     width: 100%;
+  }
+}
+
+/* ---------- The narrowest phones ----------
+   Below this width the badge no longer fits beside the title, so it costs a whole row of its own on
+   the surface with the least room. It is a label rather than information, so the menu is where it
+   gives way; from this width up it shares the row with the title and costs nothing. */
+
+@media (max-width: 400px) {
+  .view-home .hero-badge {
+    display: none;
   }
 }
 
@@ -2333,5 +2458,69 @@ textarea.code {
 
   .hash-row .hash {
     font-size: 10px;
+  }
+
+  /* The menu keeps to one screen here too, but side by side: at this height a single column cannot
+     hold the identity, the resume action, both modes and the footer. */
+  .view-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas:
+      "hero modes"
+      "cta modes"
+      "foot modes";
+    align-content: start;
+    gap: var(--space-2) var(--space-3);
+    padding-bottom: 0;
+  }
+
+  .view-home .hero {
+    grid-area: hero;
+  }
+
+  .view-home .home-cta {
+    grid-area: cta;
+  }
+
+  .view-home .home-foot {
+    grid-area: foot;
+  }
+
+  .view-home .field {
+    grid-area: modes;
+  }
+
+  /* The menu is a grid here, so the centring of the single column layout does not apply. */
+  .view-home > :first-child,
+  .view-home > :last-child {
+    margin-block: 0;
+  }
+
+  /* The hero gives up its artwork and its badge, which is decoration, and keeps the one line that
+     says what the game is: on a wide but short screen there is no room for all three, and the
+     sentence is the one a first time player needs. The hero is a strip here rather than a block. */
+  .view-home .hero-art,
+  .view-home .hero-badge {
+    display: none;
+  }
+
+  .view-home .hero {
+    padding: var(--space-1) var(--space-3);
+  }
+
+  /* The step count is the one thing the resume panel says that the header repeats while a round is
+     running, and at this width the line was being clipped anyway. */
+  .view-home .cta-meta {
+    display: none;
+  }
+
+  /* Three entries no longer share a row with the title in this narrow column, so the title takes the
+     first row and the actions wrap onto the next one instead of being squeezed into nothing. */
+  .hud-head {
+    flex-wrap: wrap;
+  }
+
+  .hud-title {
+    flex: 1 1 100%;
   }
 }

@@ -5,19 +5,25 @@
  * Nothing that configures the game is mounted here — the settings entry is the only way out, and
  * it navigates to a separate page — so the board can never be covered by an editing surface.
  *
+ * The rules of the round are the one overlay that does belong here: they are read only and built
+ * from the configuration, so they explain the round being played without offering to change it.
+ *
  * Input handling lives here as well: arrow keys and WASD for a keyboard, a pointer drag on the
  * board for touch and mouse, and a double tap (double click with a mouse) on a tile to read its
  * mini lesson. The board element owns the touch gesture (`touch-action: none` in the stylesheet),
  * so a swipe is never mistaken for a page scroll on a phone.
  */
 
+import { boardSizeText } from '../../core/board-shape.js';
 import { lessonFor } from '../../core/lessons/index.js';
 import { createBoardView } from '../board-view.js?v=20260921-1';
 import { contentDialog } from '../dialog.js';
 import { el } from '../dom.js';
 import { createDoubleTapDetector } from '../double-tap.js';
-import { createHud } from '../hud.js';
+import { dismissHint } from '../hints.js?v=20260923-2';
+import { createHud } from '../hud.js?v=20260923-1';
 import { lessonBlock } from '../lesson-block.js?v=20260922-2';
+import { roundRules, rulesBlock } from '../round-rules.js?v=20260923-2';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;
@@ -63,6 +69,7 @@ export function createPlayPage(input) {
     element: elements.hud,
     getGame: () => api.game,
     getPresetName: () => api.presetName,
+    onOpenRules: () => openRules(),
     onOpenSettings: () => input.onOpenSettings(),
     onOpenHome: () => input.onOpenHome(),
   });
@@ -138,6 +145,24 @@ export function createPlayPage(input) {
   }
 
   /**
+   * Open the rules of the running round.
+   *
+   * The panel is read only and built from the configuration that is being played, so the same entry
+   * answers for a finite level, an imported configuration and a hand written one. It is deliberately
+   * not a settings surface: nothing in it can be edited, which is exactly what allows it to be drawn
+   * over the board — the rule that no configuration surface may cover the board is untouched by it.
+   *
+   * @returns {void}
+   */
+  function openRules() {
+    contentDialog({
+      title: '本局规则',
+      subtitle: `${api.presetName} · 棋盘 ${boardSizeText()}`,
+      body: [rulesBlock(roundRules(api.config, api.assets.library))],
+    });
+  }
+
+  /**
    * Open the mini lesson of one tile.
    *
    * Every substance the library holds has a lesson: the elements, the sugar ladder, the known
@@ -153,6 +178,9 @@ export function createPlayPage(input) {
     if (!substance) return false;
     const lesson = lessonFor(substance.key, substance.familyX);
     if (!lesson) return false;
+    // The player has found this on their own, so the hint about it has done its job: being told about
+    // something you are already doing is noise.
+    dismissHint();
     contentDialog({
       title: lesson.name,
       subtitle: substance.key,

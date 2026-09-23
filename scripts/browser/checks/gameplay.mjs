@@ -66,6 +66,62 @@ export async function checkGameplay(client, ctx) {
   steps.push('对局操作后的通知数量：0');
 
   await checkLessonOnDoubleTap(client, ctx);
+  await checkRoundRules(client, ctx);
+}
+
+/**
+ * Open the rules of the running round and assert the panel.
+ *
+ * A round is played rather than read, so the only place its rules are stated is this panel. It has
+ * to be reachable from the round itself, to describe the round from its own configuration (which is
+ * why the groups are checked and not the wording), and to close cleanly afterwards.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @param {{problems: string[], steps: string[]}} ctx Check context.
+ * @returns {Promise<void>} Resolves when the panel was checked.
+ */
+async function checkRoundRules(client, ctx) {
+  const { problems, steps } = ctx;
+  if (!await clickButton(client, '本局规则')) {
+    problems.push('对局信息区找不到「本局规则」入口');
+    return;
+  }
+  await new Promise((done) => setTimeout(done, 260));
+
+  const dialog = await evaluate(client, `
+    (() => {
+      const node = document.querySelector('#dialog-root .dialog');
+      if (!node) return { open: false };
+      const texts = [...node.querySelectorAll('.rules-rows dd')].map((item) => item.textContent.trim());
+      return {
+        open: true,
+        groups: [...node.querySelectorAll('.rules-group .name')].map((item) => item.textContent.trim()),
+        labels: [...node.querySelectorAll('.rules-rows dt')].map((item) => item.textContent.trim()),
+        empty: texts.filter((text) => text.length < 8).length,
+        height: Math.round(node.getBoundingClientRect().height),
+        viewportHeight: innerHeight,
+        text: node.innerText.replace(/\\s+/g, ' ').trim().slice(0, 140),
+      };
+    })()
+  `);
+  if (!dialog.open) {
+    problems.push('点开「本局规则」没有弹出说明弹层');
+    return;
+  }
+  if (dialog.groups.length !== 3) problems.push(`本局规则应当有 3 个分组，实际 ${dialog.groups.length}`);
+  for (const name of ['合成', '物质与稳定']) {
+    if (!dialog.groups.includes(name)) problems.push(`本局规则缺少「${name}」分组`);
+  }
+  if (dialog.labels.length < 6) problems.push(`本局规则的条目过少：${dialog.labels.join('、')}`);
+  if (dialog.empty > 0) problems.push(`本局规则有 ${dialog.empty} 条说明是空的`);
+  if (dialog.height > dialog.viewportHeight) {
+    problems.push(`本局规则弹层高过屏幕：${dialog.height} > ${dialog.viewportHeight}`);
+  }
+  steps.push(`本局规则：分组 ${dialog.groups.join('、')}；条目 ${dialog.labels.join('、')} → ${dialog.text.slice(0, 60)}…`);
+  await screenshot(client, 'phone-rules');
+  if (!await clickButton(client, '知道了')) problems.push('本局规则弹层上没有关闭按钮');
+  const leftover = await evaluate(client, `document.getElementById('dialog-root').children.length`);
+  if (leftover !== 0) problems.push(`关闭本局规则后弹层没有清空（${leftover} 个子节点）`);
 }
 
 /**

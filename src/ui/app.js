@@ -19,6 +19,7 @@ import {
   decodeConfig,
   encodeConfig,
   mergeConfig,
+  presetByConfigId,
   presetByKey,
   presetConfig,
   summarizeConfig,
@@ -40,14 +41,16 @@ import {
   snapshotState,
   undo as undoMove,
 } from '../game/engine.js';
-import { closeDialogs, confirmDialog } from './dialog.js';
-import { copyText } from './dom.js';
+import { clearReport } from './clear-report.js?v=20260923-1';
+import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=20260923-2';
+import { showHint } from './hints.js?v=20260923-2';
+import { copyText, el } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
-import { createHomePage } from './pages/home.js?v=20260922-4';
+import { createHomePage } from './pages/home.js?v=20260923-1';
 import { createLevelsPage } from './pages/levels.js?v=20260922-4';
-import { createPlayPage } from './pages/play.js?v=20260922-2';
-import { createSettingsPage } from './pages/settings.js?v=20260922-4';
+import { createPlayPage } from './pages/play.js?v=20260923-2';
+import { createSettingsPage } from './pages/settings.js?v=20260923-2';
 import { createRouter } from './router.js';
 import { createShell } from './shell.js?v=20260922-4';
 import { clearSnapshot, loadConfig, loadSnapshot, saveConfig, saveSnapshot, writeLevelRecord } from './storage.js';
@@ -68,6 +71,9 @@ const app = {
   },
   router: null,
 };
+
+/** Whether the interaction hint has already been offered in this visit. */
+let hintOffered = false;
 
 /**
  * Create a seed that varies per round but stays printable.
@@ -112,7 +118,9 @@ function render() {
  */
 function newGame(seed = makeSeed()) {
   app.game = createGame({ config: app.config, assets: app.assets, seed });
-  clearSnapshot();
+  // Only this configuration's round is replaced: the rounds of the other modes and levels are what
+  // the player comes back to.
+  clearSnapshot(app.configId);
   persist();
   render();
 }
@@ -354,12 +362,16 @@ function newRound() {
  * Place a substance on the board for debugging.
  *
  * @param {string} formula Substance formula.
- * @returns {object|null} Placed tile.
+ * @returns {{ tile: object|null, reason: string }} Placement result, including why nothing was placed.
  */
 function debugSpawn(formula) {
-  const tile = placeSubstance(app.game, formula);
-  render();
-  return tile;
+  const result = placeSubstance(app.game, formula);
+  if (result.tile) {
+    // A placed tile is a board change like any other, so the round it belongs to is stored with it.
+    persist();
+    render();
+  }
+  return result;
 }
 
 /**
@@ -450,6 +462,13 @@ function showRoute(route) {
     views.play.hidden = false;
     app.shell.clear();
     app.pages.play.activate();
+    // What no part of the board can say about itself is that a double click opens a lesson, so the
+    // first round of a visit offers to explain it. It is offered once per visit, and the notice lets
+    // the player switch it off for good.
+    if (!hintOffered) {
+      hintOffered = true;
+      showHint();
+    }
     return;
   }
 
@@ -471,28 +490,41 @@ function showRoute(route) {
 }
 
 /**
- * Continue the stored round when it belongs to the current configuration.
+ * Continue a stored round in the running game.
  *
- * The stored round is tied to the configuration it was played with, so it is only continued when the
- * configuration IDs match. A tile that stores the index of its substance is realigned on the way in,
- * which is what keeps a ladder member that is not enumerated.
+ * A stored round is tied to the configuration it was played with, which is why it is stored under
+ * that configuration's ID: continuing one therefore only ever happens once the configuration it
+ * belongs to is the one loaded. A tile that stores the index of its substance is realigned on the way
+ * in, which is what keeps a ladder member that is not enumerated.
  *
- * @returns {boolean} True when a stored round was restored.
+ * @param {object|null} snapshot Stored round.
+ * @returns {boolean} True when a round was continued.
  */
-function restoreStoredRound() {
-  const snapshot = loadSnapshot();
-  if (snapshot?.configId !== app.configId || !Array.isArray(snapshot.state?.cells)) return false;
+function restoreRound(snapshot) {
+  if (!Array.isArray(snapshot?.state?.cells)) return false;
   try {
     restoreState(app.game, snapshot.state);
     app.game.library = app.assets.library;
     relinkTiles(app.game, (counts) => materializeSubstance(app.assets.library, counts));
+    // The round is written back straight away: the configuration may have just been loaded, and the
+    // fresh round that came with it must not be what a reload continues.
+    persist();
     render();
     return true;
   } catch (error) {
     notifyError('本地对局无法继续', error);
-    clearSnapshot();
+    clearSnapshot(app.configId);
     return false;
   }
+}
+
+/**
+ * Continue the round stored for the configuration that is loaded.
+ *
+ * @returns {boolean} True when a stored round was continued.
+ */
+function restoreStoredRound() {
+  return restoreRound(loadSnapshot(app.configId));
 }
 
 /**
@@ -510,8 +542,20 @@ function startLevel(presetKey) {
   // only means showing the round that belongs to it.
   const info = presetByKey(presetKey);
   const wanted = info ? encodeConfig(presetConfig(presetKey)).id : app.configId;
-  if (wanted !== app.configId) loadPreset(presetKey);
-  else restoreStoredRound();
+  // Loading a configuration starts a fresh round for it, so the round stored for the level being
+  // entered is read before that happens: looking at another mode must not cost the player the level
+  // they were in the middle of.
+  const stored = wanted === app.configId ? null : loadSnapshot(wanted);
+  if (wanted !== app.configId) {
+    loadPreset(presetKey);
+  } else {
+    // This is the round of that level, so the level has to be named as such even though nothing about
+    // the configuration changes: the key is what a cleared level is recorded under, and a level that
+    // went unnamed would leave the player without a record and without a way onwards.
+    if (info) app.presetKey = presetKey;
+  }
+  if (stored) restoreRound(stored);
+  else if (wanted === app.configId) restoreStoredRound();
   app.router.go({ name: 'play', section: null });
   // Entering a level is its own feedback: the board and the header already say which level is
   // running, so the notifications that loading the configuration produced are dropped before the
@@ -524,7 +568,9 @@ function startLevel(presetKey) {
  *
  * The record is the fewest steps the level has been cleared in, kept on this machine. A dialog is
  * the one place a round states a result, because a finite level has one and the player has to decide
- * what to do next.
+ * what to do next: staying on the board, playing the level again, or moving on to the next one. That
+ * last choice is only offered when the catalogue still has a level after this one, so the dialog
+ * never promises a step that does not exist.
  *
  * @returns {void}
  */
@@ -534,19 +580,25 @@ function reportClear() {
   const remaining = world.stock.reduce((sum, amount) => sum + amount, 0);
   const wasted = world.wasted.reduce((sum, amount) => sum + amount, 0);
   const record = presetByKey(app.presetKey) ? writeLevelRecord(app.presetKey, app.game.step) : null;
-  const best = record ? record.best : app.game.step;
-  const built = world.clearedKey || world.targetKey;
-  // The goal is a minimum depth, so what cleared the level may be deeper than what the level asked
-  // for. Saying both is what keeps the result readable next to a header that names the requirement.
-  const deeper = built === world.targetKey ? '' : `（本关要求不低于 ${world.targetKey}，合成得更深同样算通关）`;
-  confirmDialog({
-    title: '通关',
-    message: `用 ${app.game.step} 步合成出了 ${built}${deeper}。`
-      + `剩余原料 ${remaining} 个原子，消失带走 ${wasted} 个原子，本机最佳 ${best} 步。`,
-    confirmText: '再来一局',
-    cancelText: '继续玩',
-  }).then((again) => {
-    if (again) newGame();
+  const report = clearReport({
+    presetKey: app.presetKey,
+    steps: app.game.step,
+    clearedKey: world.clearedKey || world.targetKey,
+    targetKey: world.targetKey,
+    remaining,
+    wasted,
+    best: record ? record.best : app.game.step,
+  });
+  choiceDialog({
+    title: report.title,
+    body: [
+      el('p.hint', { text: report.message }),
+      report.note ? el('p.hint', { text: report.note }) : null,
+    ].filter(Boolean),
+    choices: report.choices,
+  }).then((choice) => {
+    if (choice === 'next' && report.nextLevelKey) startLevel(report.nextLevelKey);
+    else if (choice === 'again') newGame();
   });
 }
 
@@ -598,7 +650,6 @@ function boot() {
     const stored = loadConfig();
     if (stored?.config?.version === CONFIG_FORMAT_VERSION) {
       app.config = stored.config;
-      app.presetKey = 'custom';
       restored = true;
     }
     if (!app.config) {
@@ -607,6 +658,10 @@ function boot() {
     }
     app.assets = assetsOf(app.config);
     app.configId = encodeConfig(app.config).id;
+    // A stored configuration comes back without a key of its own, but a round that is one of the
+    // built in levels still has to know which one: the key is what a cleared level is recorded
+    // under and what the next level is looked up from, so the ID is resolved back to it here.
+    if (restored) app.presetKey = presetByConfigId(app.configId)?.key ?? 'custom';
     app.game = createGame({ config: app.config, assets: app.assets, seed: makeSeed() });
 
     app.shell = createShell({ element: document.getElementById('app-bar') });

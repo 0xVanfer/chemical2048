@@ -19,7 +19,7 @@ import {
 } from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
 import { finiteLevel, scaleOfStocks, targetAtoms } from './levels.js';
-import { PRESET_INFO, listPresets, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
+import { PRESET_INFO, listPresets, presetByConfigId, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
 import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
 import { validateConfig, validateConfigAssets } from './validate-config.js';
 
@@ -38,6 +38,7 @@ export {
   listPresets,
   measureConfig,
   mergeDeep,
+  presetByConfigId,
   presetByKey,
   presetConfig,
   presetDefinition,
