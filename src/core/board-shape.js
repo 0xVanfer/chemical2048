@@ -9,8 +9,8 @@
  * read twice to know which board it was about.
  *
  * The shape therefore lives here as one constant that the engine, the header, the menu and the
- * configuration summary all read, so "the board" has a single answer everywhere. Anything that needs
- * a number of cells asks this module instead of multiplying two configured values.
+ * configuration summary all read, so "the board" has a single answer everywhere. Callers ask this
+ * module for the shape rather than reaching for the two counts themselves.
  */
 
 /** Row count of every board. */
@@ -18,9 +18,6 @@ export const BOARD_ROWS = 4;
 
 /** Column count of every board. */
 export const BOARD_COLS = 4;
-
-/** Total number of cells of the board. */
-export const BOARD_CELLS = BOARD_ROWS * BOARD_COLS;
 
 /**
  * Read the shape of the board.

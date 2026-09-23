@@ -47,10 +47,6 @@ const GLYPHS = Object.freeze({
   home: '<path d="M4.4 10.6L12 4.4l7.6 6.2"/><path d="M6.2 10v9.6h11.6V10"/>',
   // A cleared level: a flag.
   flag: '<path d="M6.6 20.4V4.4"/><path d="M6.6 5.2h10.2l-2.1 3.4 2.1 3.4H6.6"/>',
-  // A written record: a check mark.
-  check: '<path d="M5.4 12.6l4.2 4.2 9-9.6"/>',
-  // Reading a substance: a magnifier over a molecule.
-  search: '<circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6l4 4"/>',
 });
 
 /**

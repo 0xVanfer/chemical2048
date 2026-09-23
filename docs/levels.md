@@ -4,7 +4,8 @@
 组合的筛选、每个组合的复验记录，以及由此挑出的 20 个难度递进的关卡。
 
 同目录 `level-lab/` 放的是筛选的原始记录：`screening.json` 与 `screening.md`，即 204 个组合的逐档
-通关率。它们由 `scripts/level-lab.sh screen` 重新生成，不是手写的。
+通关率，由 `scripts/level-lab.sh screen` 重新生成，不是手写的；`select` 复验时把自己的报告写在同一
+目录下。
 
 ## 为什么要试玩
 

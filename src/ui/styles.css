@@ -26,7 +26,6 @@
   --text-dim: #63687a;
   --line: rgba(18, 22, 34, 0.1);
   --accent: #0a63ff;
-  --accent-2: #6d4bf0;
   --accent-soft: rgba(10, 99, 255, 0.1);
   --accent-ring: rgba(10, 99, 255, 0.3);
   --accent-grad: linear-gradient(135deg, #0a63ff 0%, #6d4bf0 100%);
@@ -178,12 +177,6 @@ button.primary:hover:not(:disabled) {
   background: linear-gradient(135deg, #0a56da 0%, #5a38d8 100%);
   border-color: transparent;
   box-shadow: 0 6px 18px var(--accent-ring);
-}
-
-button.ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-dim);
 }
 
 button.danger {
@@ -828,12 +821,6 @@ textarea.mono {
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--text-dim);
-}
-
-.field-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /* ---------- Home: footer strip ---------- */
@@ -1540,17 +1527,6 @@ textarea.mono {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--text-dim);
-}
-
-.lesson-tips {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 1.55;
   color: var(--text-dim);
 }
 
@@ -2355,7 +2331,6 @@ textarea.code {
     font-size: var(--fs-md);
   }
 
-  .view-home .hero-title-note,
   .view-home .cta-kicker {
     font-size: var(--fs-sm);
   }
