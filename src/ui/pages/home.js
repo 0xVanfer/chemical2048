@@ -163,10 +163,10 @@ export function createHomePage(input) {
           ],
         }),
         el('span.summary', { text: mode.summary }),
-        el('div.mode-actions', { children: [mode.action] }),
-        // The note sits under the summary rather than beside the control: sharing the row, the two
-        // compete for a narrow line and the card grows by a line on a small phone.
+        // The note says what state the mode is in, so it belongs with the description and before the
+        // control that acts on it.
         el('span.hint-inline', { text: mode.hint }),
+        el('div.mode-actions', { children: [mode.action] }),
       ],
     });
   }

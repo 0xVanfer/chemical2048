@@ -36,7 +36,7 @@ function goalGroup(config, world) {
     const need = targetAtoms(world.targetX);
     const total = world.stock.reduce((sum, amount) => sum + amount, 0);
     const rows = [
-      { label: '目标', text: `合成出 ${world.targetKey}，合得更深的一级同样算通关` },
+      { label: '目标', text: `合成出 ${world.targetKey}，或比它更深的一级糖；两者都算通关` },
       // The header counts what is left of the supply while this row is the supply the level opens
       // with, so the two are named apart. The figures are counts rather than a multiple, because how
       // much may be lost is the difference between the two numbers and nothing a reader has to work
@@ -120,7 +120,7 @@ function combineGroup(config, world, library) {
   const rows = [
     { label: '滑动', text: '一次滑动把所有方块压实到同一条边，方向由你选' },
     { label: '合成', text: '压实之后相邻的两个方块合成一个，产物是两者原子相加的结果' },
-    { label: '合成条件', text: '相加的组成能作产物，或者它是糖类家族 (CH2O)x 的一级' },
+    { label: '合成条件', text: '相加得到的组成能作为产物出现；若它正好是糖类家族 (CH2O)x 的成员，则一律成立' },
     { label: '撤销', text: undoRule(config, world) },
   ];
   const policy = levelPolicyKeyOf(library);
@@ -138,9 +138,11 @@ function combineGroup(config, world, library) {
 /**
  * Build the group that explains which substances stay and which expire.
  *
- * Every substance that has no structure chemistry recognises disappears on its own, and a level can
- * go further and forbid such a composition from being made at all — in which case there is no
- * countdown to describe, and saying one would describe a rule that never runs.
+ * Every substance that cannot be kept disappears on its own. That is not the same set as the one a
+ * level policy narrows: a radical is real chemistry that will not sit still, so it appears under
+ * every policy and leaves on the countdown, while a level whose policy refuses what chemistry has
+ * never had only removes the second kind. Both facts are stated, because a panel that said a level
+ * never sees a composition without a structure would be describing a rule the round does not play.
  *
  * @param {object} config Configuration object.
  * @param {object} world World state of the configuration.
@@ -151,13 +153,14 @@ function stabilityGroup(config, world, library) {
   const key = config.statusPolicy?.otherStatus ?? 'unstable3';
   const tier = UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
   const decay = Number(config.countdown?.decayPerStep) || 1;
+  const countdown = `${tier}：出现即开始倒计时，每走一步减 ${decay}，归零就从棋盘上消失`;
   let spill;
   if (levelPolicyKeyOf(library) === 'spillOverUnproducible') {
-    spill = '这一局不会出现无结构物质：合不成的组合直接不发生';
+    spill = `${countdown}；此外化学上没有的组成不会出现，合不成的组合直接不发生`;
   } else if (key === 'disabled') {
     spill = '没有真实结构的组成不会出现';
   } else {
-    spill = `${tier}：出现即开始倒计时，每走一步减 ${decay}，归零就从棋盘上消失`;
+    spill = countdown;
   }
   return {
     name: '物质与稳定',

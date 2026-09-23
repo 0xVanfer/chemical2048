@@ -444,11 +444,12 @@ textarea.mono {
 
 .view-home {
   /* The menu is one screen at every size the game is played on: a mode is reached by looking at it,
-     not by scrolling to it. The blocks below are sized so that the whole page fits the height it is
-     given; the surface keeps its own scrolling only as a safety net for a screen shorter than any
-     the game is checked at. */
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
+     not by scrolling to it. The blocks below are spaced as separate things rather than packed into a
+     column, because a menu that fits and a menu that is squeezed are not the same thing; the short
+     screen override further down is where the gaps close. The surface keeps its own scrolling only as
+     a safety net for a screen shorter than any the game is checked at. */
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
   background:
     radial-gradient(620px 320px at 88% -80px, var(--accent-soft), rgba(0, 0, 0, 0) 72%),
     radial-gradient(540px 300px at -12% 34%, var(--accent-soft), rgba(0, 0, 0, 0) 70%);
@@ -496,8 +497,8 @@ textarea.mono {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-xl);
   background: var(--accent-grad);
   color: #fff;
@@ -507,8 +508,8 @@ textarea.mono {
 
 .hero-art {
   flex: 0 0 auto;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
 }
 
 .hero-molecule {
@@ -586,7 +587,7 @@ textarea.mono {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
 
@@ -603,7 +604,7 @@ textarea.mono {
 
 .hero h1 {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-2xl);
   font-weight: 750;
   letter-spacing: 0.01em;
   line-height: 1.1;
@@ -613,7 +614,7 @@ textarea.mono {
   /* The whole width of the copy block, because the row above it is shared. */
   flex: 1 1 100%;
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.86);
 }
@@ -653,8 +654,8 @@ textarea.mono {
 .home-cta {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
@@ -677,7 +678,7 @@ textarea.mono {
 }
 
 .cta-title {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -716,23 +717,35 @@ textarea.mono {
 
 .mode-grid {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   grid-template-columns: 1fr;
 }
 
+/* Two modes, side by side, on any surface wide enough to read them as a pair and tall enough not to
+   be in the dense tier: a tablet is wide enough long before the desktop rule further down fires, and
+   two stacked cards leave the middle of the screen empty on it. The height condition is what keeps a
+   landscape phone out, whose right hand column is narrower than one such card. */
+@media (min-width: 680px) and (min-height: 670px) {
+  .view-home .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .mode-card {
-  /* Three areas instead of a stack: the control shares the row of the title and spans the summary
-     beside it, so the card spends one row less than a column layout and both modes still fit the
-     height of a small phone. */
+  /* One area per line, the note above the control: a card is a small page about one mode, and the
+     control that enters it belongs at the end of it. The short screen override folds the same four
+     areas back into two columns, which is what the card looks like when height is the scarce
+     dimension. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "title action"
-    "summary action"
-    "hint hint";
+    "title"
+    "summary"
+    "hint"
+    "action";
   align-items: center;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-4);
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -792,7 +805,9 @@ textarea.mono {
 }
 
 .mode-actions button {
-  flex: 0 0 auto;
+  /* The control spans the card: it is the one thing to do here, and a card that is not squeezed can
+     afford to say so. */
+  flex: 1 1 auto;
 }
 
 .hint-inline {
@@ -827,8 +842,8 @@ textarea.mono {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
-  padding-top: var(--space-2);
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--line);
   font-size: var(--fs-sm);
   color: var(--text-dim);
@@ -2226,7 +2241,7 @@ textarea.code {
    the surface with the least room. It is a label rather than information, so the menu is where it
    gives way; from this width up it shares the row with the title and costs nothing. */
 
-@media (max-width: 400px) {
+@media (max-width: 359px) {
   .view-home .hero-badge {
     display: none;
   }
@@ -2294,8 +2309,8 @@ textarea.code {
   }
 
   .hero-art {
-    width: 104px;
-    height: 104px;
+    width: 112px;
+    height: 112px;
   }
 
   .hero h1 {
@@ -2303,7 +2318,7 @@ textarea.code {
   }
 
   .hero-tagline {
-    font-size: 14px;
+    font-size: var(--fs-base);
   }
 
   .home-cta {
@@ -2312,6 +2327,37 @@ textarea.code {
 
   .mode-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mode-card {
+    padding: var(--space-5);
+    gap: var(--space-3);
+  }
+
+  /* One step up in type as well as in space: a menu drawn at phone sizes on a 1680 pixel canvas
+     reads as a small widget in the middle of nothing, however much padding it is given. */
+  .view-home .mode-card .name {
+    font-size: var(--fs-lg);
+  }
+
+  .view-home .mode-card .summary,
+  .view-home .hint-inline,
+  .view-home .cta-meta {
+    font-size: var(--fs-md);
+  }
+
+  .view-home .mode-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .view-home .home-foot {
+    font-size: var(--fs-md);
+  }
+
+  .view-home .hero-title-note,
+  .view-home .cta-kicker {
+    font-size: var(--fs-sm);
   }
 
   .level-list {
@@ -2415,6 +2461,84 @@ textarea.code {
   }
 }
 
+/* ---------- Short screens ----------
+   Here the gaps close, the hero steps down a size and each mode card folds its four areas back into
+   two columns. Whether a screen has the height for the layout above is not a question
+   about its height alone: a narrow column stacks the two mode cards, which costs a whole card, so a
+   360 by 640 phone has far less room than a 1280 by 768 laptop despite being the taller screen. The
+   rule therefore names both cases — anything short, and anything too narrow to stack the cards with
+   the height to pay for it. The block is placed before the landscape rules so that a short screen
+   which is also wide can still turn the menu on its side on top of this.
+
+   The dense arrangement still needs about 500 pixels of height; below that the menu scrolls, which is
+   the honest outcome for a window smaller than the content of a menu. */
+
+@media (max-height: 669px), (max-width: 679px) and (max-height: 819px) {
+  .view-home {
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  /* On a short screen the badge is decoration: the title beside it says the same thing, and a row is
+     a row. Everywhere else it shares the line with the title and costs nothing. */
+  .view-home .hero-badge {
+    display: none;
+  }
+
+  .hero {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .hero-art {
+    width: 56px;
+    height: 56px;
+  }
+
+  .hero h1 {
+    font-size: var(--fs-xl);
+  }
+
+  .hero-copy {
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .hero-tagline {
+    font-size: var(--fs-sm);
+  }
+
+  .home-cta {
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .cta-title {
+    font-size: var(--fs-lg);
+  }
+
+  .mode-grid {
+    gap: var(--space-2);
+  }
+
+  .mode-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title action"
+      "summary action"
+      "hint hint";
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .mode-actions button {
+    flex: 0 0 auto;
+  }
+
+  .home-foot {
+    padding-top: var(--space-2);
+  }
+}
+
 /* ---------- Landscape phones ----------
    At around 400 pixels of height, a top-to-bottom layout squeezes the board down to 30 pixels per cell, which is basically unplayable.
    Here it becomes a two-column split: the board takes the full height, while the info and control areas collapse into one column on the right. */
@@ -2512,6 +2636,19 @@ textarea.code {
      running, and at this width the line was being clipped anyway. */
   .view-home .cta-meta {
     display: none;
+  }
+
+  /* The column beside the board is narrow, so the version line wraps the footer into a third row and
+     the identity column no longer fits the height. It is the one fact in the footer that the settings
+     page also carries, so it is the one the menu drops here. */
+  .view-home .foot-version {
+    display: none;
+  }
+
+  /* Every other block in this column insets its text by its own padding; the footer has no background
+     to inset against, so it starts at the very edge of the column unless it is given one. */
+  .view-home .home-foot {
+    padding-inline: var(--space-3);
   }
 
   /* Three entries no longer share a row with the title in this narrow column, so the title takes the

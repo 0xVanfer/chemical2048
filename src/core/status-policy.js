@@ -23,6 +23,7 @@
 
 import { formatFormula, isTargetFamily, totalAtoms } from './formula.js';
 import { isKnownStructure, KNOWN_STRUCTURE_LIMIT_ATOMS } from './known-structures.js';
+import { isReactiveSpecies, REACTIVE_SPECIES_LIMIT_ATOMS } from './reactive-species.js';
 import { STATUS, isWhitelisted, normalizeStatus } from './status.js';
 
 /** Default status per substance category. Keys are what a config file stores. */
@@ -118,6 +119,31 @@ export function hasRealStructure(counts, elements) {
     return true;
   }
   return false;
+}
+
+/**
+ * Check whether chemistry has this composition as a species at all.
+ *
+ * Two different questions are asked of a composition, and the answers are not the same one. The
+ * status rules ask whether it can be kept: only an element, a (CH2O)x member or a named stable
+ * structure may sit on the board, so a radical is refused there. A policy that narrows what a level
+ * may bring into being asks the wider question, because a composition that chemistry does have but
+ * cannot keep is still a real step in a real path: H + O is hydroxyl, and H + O + H is how water is
+ * assembled, even though hydroxyl itself never sits in a bottle.
+ *
+ * This predicate is the wider answer. A composition is real when it is an element, a member of the
+ * target family, a known stable structure, or a named reactive species. Listing a species as
+ * reactive still grants it nothing: it takes the unstable status like any other composition without
+ * a structure that can be stored.
+ *
+ * @param {number[]} counts Atom count per element.
+ * @param {string[]} elements Active element set in canonical order.
+ * @returns {boolean} True when the composition is a species chemistry has.
+ */
+export function isRealSpecies(counts, elements) {
+  if (hasRealStructure(counts, elements)) return true;
+  const total = totalAtoms(counts);
+  return total <= REACTIVE_SPECIES_LIMIT_ATOMS && isReactiveSpecies(formatFormula(counts, elements));
 }
 
 /**

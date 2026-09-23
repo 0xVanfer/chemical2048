@@ -18,7 +18,7 @@ import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
 import { materializeSubstance, familyCounts } from '../../src/core/library.js';
 import { describeWorld } from '../../src/core/world.js';
-import { hasRealStructure } from '../../src/core/status-policy.js';
+import { isRealSpecies } from '../../src/core/status-policy.js';
 import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
@@ -774,23 +774,29 @@ test('快照与恢复可以精确还原对局', () => {
   assert.equal(game.step, snapshot.step);
 });
 
-test('无结构物质合不出来的关卡：棋盘上永远不会出现无结构物质，浪费恒为零', () => {
-  // A level whose policy forbids producing a composition the world has no structure for cannot put one
-  // on the board at all, which is a property the whole level rests on: nothing expires, so no atom is
-  // ever wasted, and the level is played against room and steps instead of against the countdown.
-  // The level is taken from the catalogue instead of being built here, because what is being checked
-  // is that a level the game actually ships behaves the way its policy says it does. If the catalogue
-  // ever stops shipping an unproducible level under this key, this test says so.
+test('不存在的组成合不出来的关卡：棋盘上永远不会出现化学上没有的组成', () => {
+  // The rule such a level rests on is that nothing chemistry has never had can come into being: no
+  // CH6O, no C2H8O2, no counting artifacts. A reactive species is the other half of the same rule and
+  // it does appear — hydroxyl, a radical, a ketene are real species — so the board is allowed to hold
+  // them, and because they cannot be stored they are unstable and take atoms with them when they run
+  // out. The level is taken from the catalogue instead of being built here, because what is being
+  // checked is that a level the game actually ships behaves the way its policy says it does.
   const { game, config } = gameWith('finite04', {}, 'no-junk-product');
   assert.equal(
     describeLevelPolicy(assetsOf(config).library),
-    '无结构物质合不出来',
-    'finite04 应当是一条「无结构物质合不出来」的关卡',
+    '不存在的组成合不出来',
+    'finite04 应当是一条「不存在的组成合不出来」的关卡',
   );
-  const isJunk = (tile) => !hasRealStructure(game.library.substances[tile.substance].counts, game.elements);
-  const junkSeen = () => game.board.cells.filter(Boolean).filter(isJunk).map((tile) => tile.key);
-  const wasted = () => game.world.wasted.reduce((sum, amount) => sum + amount, 0);
-  assert.deepEqual(junkSeen(), [], '开局就不该有无结构物质');
+  const record = (tile) => game.library.substances[tile.substance];
+  const isAlien = (tile) => !isRealSpecies(record(tile).counts, game.elements);
+  const alienSeen = () => game.board.cells.filter(Boolean).filter(isAlien).map((tile) => tile.key);
+  assert.deepEqual(alienSeen(), [], '开局就不该有化学上没有的组成');
+  // The policy is exactly this narrowing and nothing else: every composition chemistry has keeps its
+  // permission, and every composition it does not have is unproducible.
+  for (const substance of game.library.substances) {
+    const real = isRealSpecies(substance.counts, game.elements);
+    assert.equal(substance.canBeProduct !== false, real, `${substance.key} 的产物权限与化学事实不符`);
+  }
 
   let steps = 0;
   for (let index = 0; index < 260; index += 1) {
@@ -798,8 +804,7 @@ test('无结构物质合不出来的关卡：棋盘上永远不会出现无结�
     if (options.length === 0) break;
     move(game, options[index % options.length]);
     steps += 1;
-    assert.deepEqual(junkSeen(), [], `第 ${steps} 步之后棋盘上出现了无结构物质`);
-    assert.equal(wasted(), 0, '没有无结构物质会过期，因此一个原子都不该被浪费');
+    assert.deepEqual(alienSeen(), [], `第 ${steps} 步之后棋盘上出现了化学上没有的组成`);
   }
   assert.ok(steps > 40, '这一关应当能走上几十步');
   assert.equal(game.world.clearedStep !== null, true, '这一关在乱走之下也应当能通关');

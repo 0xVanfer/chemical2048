@@ -16,6 +16,7 @@ import { configFromDefinition, createBaseConfig } from '../../src/core/config/in
 import { finiteLevel } from '../../src/core/config/levels.js';
 import { listPresets, presetConfig } from '../../src/core/config/index.js';
 import { createWorld } from '../../src/core/world.js';
+import { UNSTABLE_STATUS_POLICIES } from '../../src/core/status-policy.js';
 import { roundRules, rulesBlock } from '../../src/ui/round-rules.js';
 import { installDomShim } from '../support/dom-shim.js';
 
@@ -24,6 +25,21 @@ const FINITE_GROUPS = ['目标与原料', '合成', '物质与稳定'];
 
 /** The group names of an endless round's panel, in reading order. */
 const ENDLESS_GROUPS = ['目标与生成', '合成', '物质与稳定'];
+
+/**
+ * Read the countdown tier a configuration plays with, as the panel spells it out.
+ *
+ * The tier is a level parameter, so a test may not assume one: it is read from the configuration the
+ * same way the panel reads it.
+ *
+ * @param {object} config Configuration object.
+ * @returns {RegExp} Pattern matching the tier label.
+ */
+function tierOf(config) {
+  const key = config.statusPolicy?.otherStatus ?? 'unstable3';
+  const label = UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
+  return new RegExp(`不稳定 ${label.replace(/[^\d]/g, '')} 步`);
+}
 
 /**
  * Build the rules of a configuration.
@@ -89,7 +105,7 @@ test('有限玩法写出目标糖、原料倍数与原子去向', () => {
   const world = createWorld(config, config.library.elements);
   const rules = rulesOf(config);
   assert.deepEqual(rules.groups.map((group) => group.name), FINITE_GROUPS);
-  assert.equal(rowOf(rules, '目标与原料', '目标').text, `合成出 ${world.targetKey}，合得更深的一级同样算通关`);
+  assert.equal(rowOf(rules, '目标与原料', '目标').text, `合成出 ${world.targetKey}，或比它更深的一级糖；两者都算通关`);
   const supply = rowOf(rules, '目标与原料', '原料总量').text;
   assert.match(
     supply,
@@ -134,13 +150,16 @@ test('合成限制只在配置真的限制了物质权限时才出现', () => {
   assert.match(rowOf(open, '物质与稳定', '无结构物质').text, /不稳定 5 步/);
 
   const unproducible = rulesOf(presetConfig('finite03'));
-  assert.match(rowOf(unproducible, '合成', '合成限制').text, /无结构物质合不出来/);
-  // A level that can never put such a composition on the board has no countdown to describe.
-  assert.match(rowOf(unproducible, '物质与稳定', '无结构物质').text, /不会出现无结构物质/);
+  assert.match(rowOf(unproducible, '合成', '合成限制').text, /不存在的组成合不出来/);
+  // Such a level is still played against the countdown: a radical is real chemistry and appears
+  // under every policy, so what the policy removes is the compositions chemistry has never had.
+  const spill = rowOf(unproducible, '物质与稳定', '无结构物质').text;
+  assert.match(spill, /化学上没有的组成不会出现/);
+  assert.match(spill, tierOf(presetConfig('finite03')));
 
   // The two policies no shipped level uses are still described correctly, which is what makes the
   // panel about the configuration rather than about the catalogue.
-  for (const [policy, phrase] of [['spillOverInert', /无结构物质不可合成/], ['knownMoleculeInert', /已知小分子不可合成/]]) {
+  for (const [policy, phrase] of [['spillOverInert', /不存在的组成不可合成/], ['knownMoleculeInert', /已知小分子不可合成/]]) {
     const config = configFromDefinition({
       key: 'probe',
       name: '探针',

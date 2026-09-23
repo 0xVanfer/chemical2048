@@ -16,10 +16,8 @@
  *
  * The catalogue is then picked from the scored candidates by walking the score range and taking the
  * candidate nearest to each slice, preferring one whose level policy is still thinly represented.
- * Candidates that would play the same round are folded into one first: a policy that keeps
- * compositions without a structure off the board also makes the countdown tier meaningless, and those
- * candidates would otherwise appear three times over with nothing but a different tier to tell them
- * apart.
+ * Candidates that would play the same round are folded into one first, so that the same goal, tier,
+ * policy and supply never occupies two places in the catalogue.
  *
  * Two levels that already exist keep their key, so a record a player has already set stays attached to
  * a level: the introduction keeps the level it has always been, and the last level of the catalogue
@@ -53,7 +51,7 @@ const POLICY_LIMIT = 3;
 
 /** Levels that already exist and keep their key, at the supply the game ships them with. */
 const KEEPERS = Object.freeze([
-  { key: 'finiteIntro', targetX: 6, otherStatus: 'unstable5', policy: 'all', supplyScale: 4 },
+  { key: 'finiteIntro', targetX: 6, otherStatus: 'unstable5', policy: 'all', supplyScale: 6 },
   { key: 'finiteStandard', targetX: 12, otherStatus: 'unstable3', policy: 'all', supplyScale: 8 },
 ]);
 
@@ -79,8 +77,8 @@ const POLICY_WORDS = Object.freeze({
 /** Policies described in a level summary. */
 const POLICY_SUMMARY = Object.freeze({
   all: '全部物质都能参与合成，产物也能继续参与合成',
-  spillOverUnproducible: '没有真实结构的组成不能作为产物出现，合不成的组合不会发生，因此这一关不会浪费掉任何原子',
-  spillOverInert: '没有真实结构的组成不能参与合成，只能等它过期消失',
+  spillOverUnproducible: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
+  spillOverInert: '化学上没有的组成不能参与合成，只能等它过期消失',
   knownMoleculeInert: '与糖链无关的已知分子不能参与合成',
 });
 
@@ -263,9 +261,11 @@ function candidatesFrom(screening) {
  * @returns {string} Identity text.
  */
 function variantOf(level) {
+  // The countdown tier is part of what a round is under every policy: a composition chemistry has but
+  // cannot keep does come into being under the unproducible policy, which is what makes the clock the
+  // level is played against, so two candidates that differ only in the tier are different rounds.
   const spec = level.spec;
-  const tier = spec.policy === 'spillOverUnproducible' ? 'none' : spec.otherStatus;
-  return `${spec.targetX}/${tier}/${spec.policy}/${level.scale}`;
+  return `${spec.targetX}/${spec.otherStatus}/${spec.policy}/${level.scale}`;
 }
 
 /**

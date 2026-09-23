@@ -71,14 +71,11 @@ export function createLevelsPage(input) {
           children: [
             el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}），是目标所需 ${level.need} 个原子的 ${level.scale} 倍` }),
             el('span.stat-line', { text: `目标：合成出 ${level.target}` }),
-            // A level that can never put a composition without a structure on the board has no
-            // countdown to speak of, so printing a tier there would be describing a rule that never
-            // applies. The card says what the level actually does instead.
-            el('span.stat-line', {
-              text: level.policyKey === 'spillOverUnproducible'
-                ? '无结构物质：不会出现'
-                : `无结构物质：${level.tier} · ${level.policy}`,
-            }),
+            // The tier is printed under every policy: a composition chemistry has but cannot keep —
+            // hydroxyl, a radical, a ketene — comes into being whatever the level narrows, and its
+            // countdown is therefore part of every round. Saying a level never sees one would
+            // describe a rule the round does not play, and would contradict the rules panel.
+            el('span.stat-line', { text: `无结构物质：${level.tier} · ${level.policy}` }),
             level.current ? el('span.stat-line.current', { text: '当前配置' }) : null,
           ].filter(Boolean),
         }),
@@ -102,7 +99,7 @@ export function createLevelsPage(input) {
           children: [
             el('strong', { text: `已通关 ${progress.cleared} / ${progress.total} 关` }),
             el('span.progress-note', {
-              text: '通关条件是达到最低深度：合成出更深的一级也算通关。记录只保存在本机。',
+              text: '通关条件是达到最低深度：合成出目标那一级，或比它更深的一级糖，都算通关。记录只保存在本机。',
             }),
           ],
         }),
