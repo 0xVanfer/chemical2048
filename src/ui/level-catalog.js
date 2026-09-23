@@ -6,11 +6,21 @@
  * level are also the rules that describe it. Adding a preset therefore adds a level, with no second
  * table to keep in step.
  *
+ * The four numbers that separate one level from another are read back out of the configuration the
+ * same way: the goal is the target the world asks for, the supply multiple is the stock divided by
+ * what that target costs, the countdown tier is the status of a composition without a real structure,
+ * and the level policy is recognised from the substance permissions the level wrote. Nothing here needs
+ * a level to describe itself twice.
+ *
  * The catalogue is shared by the menu, which only needs the counts, and by the level page, which
  * draws every level in full. Both ask the same module so the two can never disagree about how many
  * levels there are or what a level demands.
  */
 
+import { scaleOfStocks, targetAtoms } from '../core/config/index.js';
+import { buildAssets } from '../core/config/assets.js';
+import { describeLevelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js';
+import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
 import { isFiniteWorld, createWorld } from '../core/world.js';
 import { listPresets, presetConfig } from '../core/config/index.js';
 import { readLevelRecords } from './storage.js';
@@ -49,6 +59,17 @@ function supplyText(config) {
 }
 
 /**
+ * Describe how long a composition without a real structure survives.
+ *
+ * @param {object} config Configuration object.
+ * @returns {string} Status label, taken from the status table the settings page shows.
+ */
+function tierText(config) {
+  const key = config.statusPolicy?.otherStatus ?? 'unstable3';
+  return UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
+}
+
+/**
  * Read every finite level.
  *
  * @param {string} currentConfigId Configuration ID currently loaded, used to mark the level being played.
@@ -62,6 +83,8 @@ export function readFiniteLevels(currentConfigId) {
       const world = worldOf(config);
       if (!isFiniteWorld(world)) return null;
       const record = records[preset.key];
+      const need = targetAtoms(world.targetX);
+      const library = buildAssets(config).library;
       return {
         key: preset.key,
         preset,
@@ -70,6 +93,11 @@ export function readFiniteLevels(currentConfigId) {
         total: world.stock.reduce((sum, amount) => sum + amount, 0),
         supply: supplyText(config),
         target: world.targetKey,
+        need,
+        scale: scaleOfStocks(config.world?.stocks, world.targetX),
+        tier: tierText(config),
+        policy: describeLevelPolicy(library),
+        policyKey: levelPolicyKeyOf(library),
         best: Number.isFinite(record?.steps) ? record.steps : null,
         current: currentConfigId === preset.id,
       };

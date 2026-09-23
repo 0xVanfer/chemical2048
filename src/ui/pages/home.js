@@ -173,6 +173,10 @@ export function createHomePage(input) {
   /**
    * Build the mode block: the two ways this game is played.
    *
+   * The finite levels come first. A level is a whole round with a beginning and an end, so it is the
+   * mode that answers "what do I do now"; the endless round continues whatever configuration is
+   * already loaded, and a player who wants it does not have to look for it.
+   *
    * @param {Array<object>} levels Finite levels, for the counts on the finite card.
    * @returns {HTMLElement} Field element.
    */
@@ -187,26 +191,26 @@ export function createHomePage(input) {
         el('div.mode-grid', {
           children: [
             modeCard({
-              iconName: 'infinity',
-              name: '无尽玩法',
-              summary: '原子不断出现，阶梯没有上限，对局没有终点。多余的物体会过期消失，留着一条链往上长就行。',
-              action: el('button.primary', {
-                text: currentIsFinite ? '开始无尽' : '继续无尽',
-                attrs: { type: 'button', 'data-mode': 'endless' },
-                on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
-              }),
-              hint: currentIsFinite ? '当前配置是有限关卡，将载入标准预设' : `当前配置：${api.presetName}`,
-            }),
-            modeCard({
               iconName: 'target',
               name: '有限玩法',
               summary: '只发一份固定原料。原料取完不再补，方块消失会带走它的原子，浪费越多越难通关。',
-              action: el('button', {
+              action: el('button.primary', {
                 text: '选择关卡',
                 attrs: { type: 'button', 'data-mode': 'finite' },
                 on: { click: () => input.navigate({ name: 'levels', section: null }) },
               }),
               hint: `共 ${progress.total} 关，已通关 ${progress.cleared} 关`,
+            }),
+            modeCard({
+              iconName: 'infinity',
+              name: '无尽玩法',
+              summary: '原子不断出现，阶梯没有上限，对局没有终点。多余的物体会过期消失，留着一条链往上长就行。',
+              action: el('button', {
+                text: currentIsFinite ? '开始无尽' : '继续无尽',
+                attrs: { type: 'button', 'data-mode': 'endless' },
+                on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
+              }),
+              hint: currentIsFinite ? '当前配置是有限关卡，将载入标准预设' : `当前配置：${api.presetName}`,
             }),
           ],
         }),

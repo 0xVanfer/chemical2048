@@ -18,6 +18,8 @@ import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
 import { materializeSubstance, familyCounts } from '../../src/core/library.js';
 import { describeWorld } from '../../src/core/world.js';
+import { hasRealStructure } from '../../src/core/status-policy.js';
+import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
 import { createSpawner } from '../../src/game/bag.js';
@@ -650,7 +652,10 @@ test('有限玩法：原料从库存里出，消失的方块带走原子', () =>
     .reduce((sum, tile) => sum + game.library.substances[tile.substance].atoms, 0);
   const book = (counts) => counts.reduce((sum, amount) => sum + amount, 0);
   const start = describeWorld(game.world);
-  assert.equal(start.remaining + book(start.placed), 96, '库存加已放置等于整关原料');
+  // The whole supply of the level, read from its configuration rather than written out here: a level
+  // is free to hand out whatever it wants, and this test is about the books adding up.
+  const supply = Object.values(game.config.world.stocks).reduce((sum, amount) => sum + amount, 0);
+  assert.equal(start.remaining + book(start.placed), supply, '库存加已放置等于整关原料');
   assert.equal(boardAtoms(), book(start.placed), '开局棋盘上的原子数等于已放置的原子数');
 
   for (let index = 0; index < 60; index += 1) {
@@ -661,7 +666,7 @@ test('有限玩法：原料从库存里出，消失的方块带走原子', () =>
 
   const report = describeWorld(game.world);
   assert.ok(report.remaining < start.remaining, '走子会消耗原料');
-  assert.equal(book(report.stock) + book(report.placed), 96, '原料总量守恒，不会凭空多出');
+  assert.equal(book(report.stock) + book(report.placed), supply, '原料总量守恒，不会凭空多出');
   assert.equal(
     book(report.placed) - book(report.wasted),
     boardAtoms(),
@@ -727,7 +732,8 @@ test('重开会把原料补满，并重新开始计通关', () => {
 
   restart(game, 'finite-restart');
   const after = describeWorld(game.world);
-  assert.equal(after.remaining + book(after.placed), 96, '重开后原料回到整关数量');
+  const supply = Object.values(game.config.world.stocks).reduce((sum, amount) => sum + amount, 0);
+  assert.equal(after.remaining + book(after.placed), supply, '重开后原料回到整关数量');
   assert.equal(game.world.clearedStep, null, '重开后重新开始计通关');
   assert.equal(game.step, 0);
 });
@@ -750,4 +756,37 @@ test('快照与恢复可以精确还原对局', () => {
   restoreState(game, snapshot);
   assert.equal(boardSignature(game.board), signature);
   assert.equal(game.step, snapshot.step);
+});
+
+test('无结构物质合不出来的关卡：棋盘上永远不会出现无结构物质，浪费恒为零', () => {
+  // A level whose policy forbids producing a composition the world has no structure for cannot put one
+  // on the board at all, which is a property the whole level rests on: nothing expires, so no atom is
+  // ever wasted, and the level is played against room and steps instead of against the countdown.
+  // The level is taken from the catalogue instead of being built here, because what is being checked
+  // is that a level the game actually ships behaves the way its policy says it does. If the catalogue
+  // ever stops shipping an unproducible level under this key, this test says so.
+  const { game, config } = gameWith('finite04', {}, 'no-junk-product');
+  assert.equal(
+    describeLevelPolicy(assetsOf(config).library),
+    '无结构物质合不出来',
+    'finite04 应当是一条「无结构物质合不出来」的关卡',
+  );
+  const isJunk = (tile) => !hasRealStructure(game.library.substances[tile.substance].counts, game.elements);
+  const junkSeen = () => game.board.cells.filter(Boolean).filter(isJunk).map((tile) => tile.key);
+  const wasted = () => game.world.wasted.reduce((sum, amount) => sum + amount, 0);
+  assert.deepEqual(junkSeen(), [], '开局就不该有无结构物质');
+
+  let steps = 0;
+  for (let index = 0; index < 260; index += 1) {
+    const options = legalMoves(game);
+    if (options.length === 0) break;
+    move(game, options[index % options.length]);
+    steps += 1;
+    assert.deepEqual(junkSeen(), [], `第 ${steps} 步之后棋盘上出现了无结构物质`);
+    assert.equal(wasted(), 0, '没有无结构物质会过期，因此一个原子都不该被浪费');
+  }
+  assert.ok(steps > 40, '这一关应当能走上几十步');
+  assert.equal(game.world.clearedStep !== null, true, '这一关在乱走之下也应当能通关');
+  const cleared = game.library.byFormula.get(game.world.clearedKey);
+  assert.ok(cleared.familyX >= config.world.targetX, '通关时达到的糖级不得低于要求');
 });

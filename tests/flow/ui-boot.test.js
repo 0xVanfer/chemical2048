@@ -189,6 +189,31 @@ function openLevels() {
 }
 
 /**
+ * Open the level page and return the card of one level.
+ *
+ * Cards are picked by the key of the level they start, not by their text: a level's name describes
+ * what it asks for and may well be changed, while the key is what the record of that level hangs on.
+ *
+ * @param {string} key Preset key of the level.
+ * @returns {object} Level card element.
+ */
+function levelCard(key) {
+  const card = openLevels().querySelectorAll('.level-card')
+    .find((node) => node.getAttribute('data-level') === key);
+  assert.ok(card, `关卡页应当有 ${key} 这一关`);
+  return card;
+}
+
+/**
+ * Count the finite levels the game ships.
+ *
+ * @returns {number} Level count.
+ */
+function finiteLevelCount() {
+  return listPresets().filter((preset) => presetConfig(preset.key).world?.mode === 'finite').length;
+}
+
+/**
  * Assert that exactly one of the four surfaces is visible.
  *
  * @param {'home'|'levels'|'play'|'settings'} expected Visible surface.
@@ -290,6 +315,10 @@ test('启动后停在主页，主页给出继续对局与两种玩法', () => {
   assert.match(text, /有限玩法/, '主页应当有有限玩法');
   const modes = home.querySelectorAll('.mode-card');
   assert.equal(modes.length, 2, `主页应当列出两种玩法，实际 ${modes.length}`);
+  // The finite levels come first: a level is a round with a beginning and an end, so it is the mode
+  // that answers what to do now, while the endless round only continues what is already loaded.
+  assert.match(modes[0].collectText(), /有限玩法/, '有限玩法应当排在无尽玩法前面');
+  assert.match(modes[1].collectText(), /无尽玩法/, '无尽玩法排在有限玩法后面');
   // The action the menu exists for is resuming the round; leaving for the settings lives in the bar.
   buttonByLabel(home, '继续对局');
   barButton('设置');
@@ -302,11 +331,16 @@ test('启动后停在主页，主页给出继续对局与两种玩法', () => {
 test('关卡页列出全部有限关卡及其原料与目标', () => {
   const levels = openLevels();
   const text = levels.collectText();
-  assert.match(text, /目标：合成出 C6H12O6/, '关卡页应当列出入门关卡的目标');
-  assert.match(text, /原料共 96 个原子/, '关卡页应当列出入门关卡的原料');
+  assert.match(text, /目标：合成出 C6H12O6/, '关卡页应当列出各关的目标糖');
+  assert.match(text, /原料共 \d+ 个原子/, '关卡页应当列出各关的原料');
+  assert.match(text, /是目标所需 \d+ 个原子的/, '关卡卡片应当给出原料是目标成本的几倍');
+  assert.match(text, /无结构物质：/, '关卡卡片应当说明倒计时档位与可合成性');
   assert.match(text, /已通关/, '关卡页应当给出通关进度');
   const cards = levels.querySelectorAll('.level-card');
-  assert.equal(cards.length, 3, `有限关卡应当有 3 关，实际 ${cards.length}`);
+  assert.equal(cards.length, finiteLevelCount(), `有限关卡数应当与预置一致，实际 ${cards.length}`);
+  // Every level is its own configuration, so no two cards start the same round.
+  const started = cards.map((node) => node.getAttribute('data-level'));
+  assert.equal(new Set(started).size, started.length, '关卡不得重复');
   barButton('主页');
   barButton('设置');
   // Back to the menu and into the round, which is the starting point the cases below expect.
@@ -934,10 +968,7 @@ test('本地存档写入了当前配置', () => {
 
 test('有限关卡：从主页进入后，信息区给出目标与原料，走一步就消耗原料', async () => {
   await bootApp(presetConfig('finiteIntro'));
-  const card = openLevels().querySelectorAll('.level-card')
-    .find((node) => node.collectText().includes('入门'));
-  assert.ok(card, '关卡页应当有入门这一关');
-  card.click();
+  levelCard('finiteIntro').click();
   assertSurface('play');
   assert.ok(liveTiles().length >= 1, '有限关卡开局也应当有方块');
 
@@ -986,11 +1017,19 @@ test('主页显示已通关关卡的最佳步数', async () => {
   assertSurface('play');
   buttonByLabel(environment.byId.get('hud'), '主页').click();
   const levels = openLevels();
-  const card = levels.querySelectorAll('.level-card').find((node) => node.collectText().includes('进阶'));
-  assert.ok(card, '关卡页应当有进阶这一关');
+  const card = levels.querySelectorAll('.level-card')
+    .find((node) => node.getAttribute('data-level') === 'finiteStandard');
+  assert.ok(card, '关卡页应当有 finiteStandard 这一关');
   assert.match(card.collectText(), /最佳 42 步/, '已通关的关卡要显示最佳步数');
-  assert.match(levels.collectText(), /已通关 1 \/ 3 关/, '关卡页应当统计已通关的关数');
-  const unplayed = levels.querySelectorAll('.level-card').find((node) => node.collectText().includes('挑战'));
+  // The count is read from the catalogue rather than written out here, so adding a level does not
+  // break the case that checks the progress line.
+  assert.match(
+    levels.collectText(),
+    new RegExp(`已通关 1 / ${finiteLevelCount()} 关`),
+    '关卡页应当统计已通关的关数',
+  );
+  const unplayed = levels.querySelectorAll('.level-card')
+    .find((node) => node.getAttribute('data-level') === 'finiteChallenge');
   assert.match(unplayed.collectText(), /未通关/, '没有记录过的关卡标为未通关');
 });
 
@@ -1009,9 +1048,7 @@ test('刷新后继续无尽：当前配置是自定义配置时也不能报错',
 
 test('有限关卡没有可撤销的步数，撤销按钮处于禁用状态', async () => {
   await bootApp(presetConfig('finiteIntro'));
-  const card = openLevels().querySelectorAll('.level-card')
-    .find((node) => node.collectText().includes('入门'));
-  card.click();
+  levelCard('finiteIntro').click();
   assertSurface('play');
   const undo = buttonByLabel(environment.byId.get('toolbar'), '撤销');
   assert.equal(undo.getAttribute('disabled'), 'disabled', '有限关卡不留历史，撤销必须是禁用的');

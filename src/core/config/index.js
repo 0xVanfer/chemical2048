@@ -7,22 +7,34 @@
  */
 
 import { boardSizeText } from '../board-shape.js';
+import { describeLevelPolicy, LEVEL_POLICIES } from '../reaction-policy.js';
 import { buildAssets, exportSubstanceStates } from './assets.js';
-import { createBaseConfig, createPresetConfig, mergeDeep, presetDefinition, PRESET_KEYS } from './defaults.js';
+import {
+  configFromDefinition,
+  createBaseConfig,
+  createPresetConfig,
+  mergeDeep,
+  presetDefinition,
+  PRESET_KEYS,
+} from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
+import { finiteLevel, scaleOfStocks, targetAtoms } from './levels.js';
 import { PRESET_INFO, listPresets, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
 import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
 import { validateConfig, validateConfigAssets } from './validate-config.js';
 
 export {
   buildAssets,
+  configFromDefinition,
   configIdOf,
   createBaseConfig,
   decodeConfig,
   describeConfig,
+  describeLevelPolicy,
   encodeConfig,
   encodeConfigId,
   exportSubstanceStates,
+  finiteLevel,
   listPresets,
   measureConfig,
   mergeDeep,
@@ -32,7 +44,10 @@ export {
   presetId,
   PRESET_KEYS,
   PRESET_INFO,
+  LEVEL_POLICIES,
   REGISTRY,
+  scaleOfStocks,
+  targetAtoms,
   validateConfig,
   validateConfigAssets,
   verifyAllPresets,

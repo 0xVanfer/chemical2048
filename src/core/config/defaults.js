@@ -11,12 +11,18 @@
  * a single entry. There used to be two tables keyed by the same strings, one with the parameters and
  * one with the names, so a level could be added to one of them and stay invisible in the other.
  *
+ * A finite level adds one field of its own, `policy`: what the level can and cannot make. It is a
+ * level policy rather than a parameter of the hash, because the configuration stores the answer per
+ * substance and the policy only says how the level arrived at it.
+ *
  * The effective state of every substance is filled in afterwards by assembling the library once, so a
  * preset configuration is complete and its hash describes the whole game.
  */
 
 import { DEFAULT_ELEMENTS } from '../elements.js';
+import { applyLevelPolicy } from '../reaction-policy.js';
 import { buildAssets, exportSubstanceStates } from './assets.js';
+import { finiteLevel } from './levels.js';
 
 /**
  * Create a configuration with every documented default value.
@@ -124,50 +130,13 @@ export function mergeDeep(base, patch) {
   return output;
 }
 
-/** Library parameters shared by the finite levels, whose element limits only bound the spill-over. */
-const FINITE_LIBRARY = Object.freeze({ limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 });
-
-/**
- * Build the parameters of a finite level.
- *
- * A finite level is a stock plus a goal. The supply is the whole level and the goal is a sugar, so the
- * only remaining question is how long a composition without a real structure survives: every tile that
- * runs out of steps leaves the board and takes its atoms with it, which is what the level is played
- * against. That is why the countdown tier is a parameter here and why it is what separates one level
- * from another — a deeper goal only takes more steps, because two family members combine at any depth.
- *
- * Levels are therefore cheap to add: a key, a name, a summary, a stock, a goal and a countdown tier.
- *
- * @param {object} input Level input.
- * @param {Record<string, number>} input.stocks Atoms of each element the level hands out.
- * @param {number} input.targetX Depth of the sugar the level asks for.
- * @param {string} [input.otherStatus] Status of a composition without a real structure.
- * @param {boolean} [input.newTileImmune] Whether a tile born this step skips its own countdown.
- * @param {number} [input.tileCount] Tiles the level starts with.
- * @returns {object} Parameter patch.
- */
-function finiteLevel(input) {
-  return {
-    initial: { tileCount: input.tileCount ?? 2 },
-    library: { limits: { ...FINITE_LIBRARY.limits }, maxAtoms: FINITE_LIBRARY.maxAtoms, familyMaxX: FINITE_LIBRARY.familyMaxX },
-    statusPolicy: { otherStatus: input.otherStatus ?? 'unstable3' },
-    countdown: {
-      decayPerStep: 1,
-      newTileImmune: input.newTileImmune !== false,
-      marking: 'inherit',
-    },
-    world: { mode: 'finite', stocks: { ...input.stocks }, targetX: input.targetX },
-    system: { undoLimit: 0, saveMode: 'local' },
-    display: { animationSpeed: 'normal' },
-  };
-}
-
 /**
  * Every built in configuration, in menu order.
  *
  * The endless presets differ in how large their library is and how long a composition without a real
- * structure survives. The finite levels are the ones whose difficulty is the countdown itself: the same
- * mechanic played against a supply, ordered from the most forgiving countdown to the shortest.
+ * structure survives. The finite levels are built from `finiteLevel`, one record each: the four
+ * numbers that describe a level — goal, supply multiple, countdown tier and reaction policy — are
+ * written on the record itself, so a level is added by adding a line.
  */
 export const PRESETS = Object.freeze([
   {
@@ -296,34 +265,223 @@ export const PRESETS = Object.freeze([
     },
   },
   {
-    key: 'finiteIntro',
-    name: '有限·入门',
-    summary: '固定原料，合成出目标糖即通关，偏离目标配比的物质 5 步过期',
-    patch: finiteLevel({
-      stocks: { C: 24, H: 48, O: 24 },
-      targetX: 6,
+    key: 'finite01',
+    name: '有限·二碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 2,
+      supplyScale: 1.5,
       otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite02',
+    name: '有限·三碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 3,
+      supplyScale: 2,
+      otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite03',
+    name: '有限·六碳·五步不产渣',
+    summary: '没有真实结构的组成不能作为产物出现，合不成的组合不会发生，因此这一关不会浪费掉任何原子',
+    ...finiteLevel({
+      targetX: 6,
+      supplyScale: 4,
+      otherStatus: 'unstable5',
+      policy: 'spillOverUnproducible',
+    }),
+  },
+  {
+    key: 'finite04',
+    name: '有限·四碳·五步不产渣',
+    summary: '没有真实结构的组成不能作为产物出现，合不成的组合不会发生，因此这一关不会浪费掉任何原子',
+    ...finiteLevel({
+      targetX: 4,
+      supplyScale: 5,
+      otherStatus: 'unstable5',
+      policy: 'spillOverUnproducible',
+    }),
+  },
+  {
+    key: 'finite05',
+    name: '有限·三碳·五步不产渣',
+    summary: '没有真实结构的组成不能作为产物出现，合不成的组合不会发生，因此这一关不会浪费掉任何原子',
+    ...finiteLevel({
+      targetX: 3,
+      supplyScale: 8,
+      otherStatus: 'unstable5',
+      policy: 'spillOverUnproducible',
+    }),
+  },
+  {
+    key: 'finite06',
+    name: '有限·四碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 4,
+      supplyScale: 6.5,
+      otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finiteIntro',
+    name: '有限·六碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 6,
+      supplyScale: 6,
+      otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite08',
+    name: '有限·四碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 4,
+      supplyScale: 4,
+      otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite09',
+    name: '有限·五碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 5,
+      supplyScale: 6.6,
+      otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite10',
+    name: '有限·三碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 3,
+      supplyScale: 5,
+      otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite11',
+    name: '有限·三碳·一步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 3,
+      supplyScale: 10,
+      otherStatus: 'unstable1',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite12',
+    name: '有限·二碳·一步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 2,
+      supplyScale: 16,
+      otherStatus: 'unstable1',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite13',
+    name: '有限·九碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 9,
+      supplyScale: 5,
+      otherStatus: 'unstable5',
+      policy: 'all',
     }),
   },
   {
     key: 'finiteStandard',
-    name: '有限·进阶',
-    summary: '原料更多，目标更深，偏离目标配比的物质 3 步过期',
-    patch: finiteLevel({
-      stocks: { C: 96, H: 192, O: 96 },
+    name: '有限·十二碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
       targetX: 12,
+      supplyScale: 8,
       otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite15',
+    name: '有限·八碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 8,
+      supplyScale: 6.5,
+      otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite16',
+    name: '有限·十四碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 14,
+      supplyScale: 5,
+      otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite17',
+    name: '有限·二十一碳·五步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 21,
+      supplyScale: 4,
+      otherStatus: 'unstable5',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite18',
+    name: '有限·十五碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 15,
+      supplyScale: 6.53,
+      otherStatus: 'unstable3',
+      policy: 'all',
+    }),
+  },
+  {
+    key: 'finite19',
+    name: '有限·十八碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 18,
+      supplyScale: 6.5,
+      otherStatus: 'unstable3',
+      policy: 'all',
     }),
   },
   {
     key: 'finiteChallenge',
-    name: '有限·挑战',
-    summary: '目标最深，偏离目标配比的物质 1 步就过期，且新块当步开始倒计时',
-    patch: finiteLevel({
-      stocks: { C: 96, H: 192, O: 96 },
-      targetX: 18,
-      otherStatus: 'unstable1',
-      newTileImmune: false,
+    name: '有限·二十一碳·三步全合',
+    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    ...finiteLevel({
+      targetX: 21,
+      supplyScale: 6.52,
+      otherStatus: 'unstable3',
+      policy: 'all',
     }),
   },
 ]);
@@ -355,8 +513,24 @@ export function presetDefinition(key) {
 export function createPresetConfig(key) {
   const definition = presetDefinition(key);
   if (!definition) throw new Error(`未知的默认配置：${key}`);
+  return configFromDefinition(definition);
+}
+
+/**
+ * Create a configuration from a preset definition.
+ *
+ * The assembly is the same for a built in preset and for a level a caller defined itself — the
+ * laboratory that searches for levels builds candidates this way, so a candidate is played through
+ * exactly the configuration a preset would produce. The reaction policy is applied to the library
+ * between assembling it and exporting it, because the flags it writes are what the hash stores.
+ *
+ * @param {{key: string, patch: object, policy?: string}} definition Preset definition.
+ * @returns {object} Complete configuration including every substance state.
+ */
+export function configFromDefinition(definition) {
   const merged = mergeDeep(createBaseConfig(), definition.patch);
   const assets = buildAssets(merged);
+  applyLevelPolicy(assets.library, definition.policy ?? 'all');
   merged.substances = exportSubstanceStates(assets.library);
   return merged;
 }

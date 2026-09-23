@@ -893,6 +893,9 @@ textarea.mono {
 .level-head {
   display: flex;
   align-items: center;
+  /* A level name is the longest text on the card and it is what tells two levels apart, so the row
+     wraps and the name is allowed to take a second line rather than being cut with an ellipsis. */
+  flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
 }
@@ -908,10 +911,10 @@ textarea.mono {
 }
 
 .level-head .name {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .level-head .tag {
@@ -2187,7 +2190,7 @@ textarea.code {
   }
 
   .level-list {
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   }
 
   /* Settings becomes two columns: the six destinations stay visible beside the content, so moving

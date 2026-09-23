@@ -87,12 +87,24 @@ export async function checkLevels(client, ctx) {
           .map((node) => node.textContent.trim().slice(0, 12)),
         barButtons: [...bar.querySelectorAll('button')].map((node) => node.textContent.trim()),
         text: document.getElementById('view-levels').innerText.replace(/\\s+/g, ' ').trim().slice(0, 200),
+        // A card states four things and the first card alone is longer than the sample that goes into
+        // the report, so the assertions below read a wider window than the log line.
+        cardText: levels
+          .slice(0, 4)
+          .map((node) => node.textContent.replace(/\\s+/g, ' ').trim())
+          .join(' | '),
       };
     })()
   `);
   if (!page.visible) problems.push('关卡页没有显示');
   if (!page.homeHidden) problems.push('进入关卡页后主页仍然参与显示');
   if (page.count < 3) problems.push(`关卡页应当列出至少 3 个有限关卡，实际 ${page.count}`);
+  // A level is four parameters, and the page has to state all four: a player choosing a level is
+  // choosing a goal, a supply, a countdown tier and what the level can make.
+  for (const phrase of ['原料', '目标：合成出', '无结构物质：']) {
+    if (!page.cardText.includes(phrase)) problems.push(`关卡卡片没有写出「${phrase}」`);
+  }
+  if (!/是目标所需 \d+ 个原子的/.test(page.cardText)) problems.push('关卡卡片没有写出原料倍数');
   for (const label of page.small) problems.push(`关卡卡片高度不足 ${MIN_TAP}px：${label}`);
   for (const label of ['主页', '设置']) {
     if (!page.barButtons.includes(label)) problems.push(`关卡页的应用栏缺少「${label}」`);

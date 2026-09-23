@@ -35,6 +35,8 @@ import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
 import { combineForPlay, combineProduct } from '../../src/core/combining.js';
 import { familyCounts, materializeSubstance } from '../../src/core/library.js';
+import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
+import { UNSTABLE_STATUS_POLICIES } from '../../src/core/status-policy.js';
 
 test('注册表顺序是哈希格式的一部分', () => {
   const keys = REGISTRY.map((entry) => entry.key);
@@ -274,9 +276,29 @@ test('有限关卡之间只有配置不同，没有单独实现', () => {
     assert.ok(Object.values(config.world.stocks).some((amount) => amount > 0), `${key} 必须给出原料`);
     assert.equal(config.system.undoLimit, 0, `${key} 不留撤销历史，否则浪费不成代价`);
   }
-  // The countdown tier is what separates the levels; a deeper goal only takes more steps.
-  const tiers = levels.map(({ config }) => config.statusPolicy.otherStatus);
-  assert.equal(new Set(tiers).size, tiers.length, '各关的无结构物质状态必须不同');
+  // A level is four parameters: the goal, the supply multiple, the countdown tier and what it can
+  // make. Twenty levels cannot all differ in one of them, so what is asserted here is that each of
+  // the four is actually used to tell levels apart — a catalogue that varied a single knob would
+  // otherwise pass.
+  const tiers = new Set(levels.map(({ config }) => config.statusPolicy.otherStatus));
+  assert.ok(tiers.size >= 2, '关卡之间必须用到不止一个不稳定档位');
+  for (const tier of tiers) {
+    assert.ok(
+      UNSTABLE_STATUS_POLICIES.some((entry) => entry.key === tier),
+      `无结构物质的状态 ${tier} 必须是不稳定档位`,
+    );
+  }
+  const depths = new Set(levels.map(({ config }) => config.world.targetX));
+  assert.ok(depths.size >= 3, '关卡之间必须用到不止两个目标糖');
+  const supplies = new Set(levels.map(({ config }) => config.world.stocks.C / config.world.targetX));
+  assert.ok(supplies.size >= 3, '关卡之间必须用到不止两档原料倍数');
+  const policies = new Set(
+    levels.map(({ config }) => describeLevelPolicy(assetsOf(config).library)),
+  );
+  assert.ok(policies.size >= 2, '关卡之间必须用到不止一种可合成性');
+  // Every level is its own configuration, so no two of them share a hash.
+  const ids = levels.map(({ config }) => encodeConfig(config).id);
+  assert.equal(new Set(ids).size, ids.length, '每个有限关卡都必须是不同的配置');
 });
 
 test('导入冲突策略按文档处理', () => {

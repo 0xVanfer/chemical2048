@@ -69,8 +69,16 @@ export function createLevelsPage(input) {
         el('span.summary', { text: level.summary }),
         el('div.level-stats', {
           children: [
-            el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}）` }),
+            el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}），是目标所需 ${level.need} 个原子的 ${level.scale} 倍` }),
             el('span.stat-line', { text: `目标：合成出 ${level.target}` }),
+            // A level that can never put a composition without a structure on the board has no
+            // countdown to speak of, so printing a tier there would be describing a rule that never
+            // applies. The card says what the level actually does instead.
+            el('span.stat-line', {
+              text: level.policyKey === 'spillOverUnproducible'
+                ? '无结构物质：不会出现'
+                : `无结构物质：${level.tier} · ${level.policy}`,
+            }),
             level.current ? el('span.stat-line.current', { text: '当前配置' }) : null,
           ].filter(Boolean),
         }),

@@ -1,0 +1,6464 @@
+{
+  "generatedAt": "2026-09-22T11:18:10.988Z",
+  "seeds": [
+    "v1",
+    "v2",
+    "v3",
+    "v4",
+    "v5"
+  ],
+  "scoreWeights": {
+    "tightness": 35,
+    "depth": 25,
+    "loss": 25,
+    "duration": 15
+  },
+  "stepCeiling": 360,
+  "keepRate": 0.8,
+  "pool": [
+    {
+      "key": "finiteIntro",
+      "source": "keeper",
+      "bumped": 1.5,
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 6,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·六碳·五步全合",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 36,
+        "H": 72,
+        "O": 36
+      },
+      "need": 24,
+      "scale": 6,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 63,
+      "medianWaste": 0.18055555555555555,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 71,
+          "wasteRatio": 0.278,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.181,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 110,
+          "wasteRatio": 0.438,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8333333333333334,
+        "depth": 0.25,
+        "loss": 0.18055555555555555,
+        "duration": 0.3088235294117647,
+        "score": 44.56290849673203
+      }
+    },
+    {
+      "key": "finiteStandard",
+      "source": "keeper",
+      "spec": {
+        "targetX": 12,
+        "supplyScale": 8,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十二碳·三步全合",
+      "targetX": 12,
+      "targetKey": "C12H24O12",
+      "stocks": {
+        "C": 96,
+        "H": 192,
+        "O": 96
+      },
+      "need": 48,
+      "scale": 8,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 130,
+      "medianWaste": 0.203125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 295,
+          "wasteRatio": 0.617,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 130,
+          "wasteRatio": 0.203,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 111,
+          "wasteRatio": 0.138,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.174,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 136,
+          "wasteRatio": 0.229,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.5,
+        "loss": 0.203125,
+        "duration": 0.3735632183908046,
+        "score": 53.80657327586207
+      }
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 1.5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·二碳·五步全合",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 3,
+        "H": 6,
+        "O": 3
+      },
+      "need": 8,
+      "scale": 1.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 11,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 8,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.33333333333333337,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.10185185185185185,
+        "score": 15.277777777777779
+      },
+      "key": "finite01"
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 13,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·二碳·五步不产渣",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 26,
+        "H": 52,
+        "O": 26
+      },
+      "need": 8,
+      "scale": 13,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 34,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "stuck",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 22,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v3",
+          "outcome": "stuck",
+          "steps": 34,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9230769230769231,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.3148148148148148,
+        "score": 39.113247863247864
+      }
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 1.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·二碳·三步全合",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 3,
+        "H": 6,
+        "O": 3
+      },
+      "need": 8,
+      "scale": 1.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 11,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 8,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.33333333333333337,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.10185185185185185,
+        "score": 15.277777777777779
+      }
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 13,
+        "otherStatus": "unstable3",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·二碳·三步不产渣",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 26,
+        "H": 52,
+        "O": 26
+      },
+      "need": 8,
+      "scale": 13,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 34,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "stuck",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 22,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v3",
+          "outcome": "stuck",
+          "steps": 34,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9230769230769231,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.3148148148148148,
+        "score": 39.113247863247864
+      }
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 16,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·二碳·一步全合",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 32,
+        "H": 64,
+        "O": 32
+      },
+      "need": 8,
+      "scale": 16,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 41,
+      "medianWaste": 0.2265625,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 41,
+          "wasteRatio": 0.227,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 53,
+          "wasteRatio": 0.32,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 29,
+          "wasteRatio": 0.164,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 108,
+          "wasteRatio": 0.758,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0.117,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.9375,
+        "depth": 0.08333333333333333,
+        "loss": 0.2265625,
+        "duration": 0.37962962962962965,
+        "score": 46.25434027777778
+      },
+      "key": "finite12"
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 13,
+        "otherStatus": "unstable1",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·二碳·一步不产渣",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 26,
+        "H": 52,
+        "O": 26
+      },
+      "need": 8,
+      "scale": 13,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 34,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "stuck",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 22,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v3",
+          "outcome": "stuck",
+          "steps": 34,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9230769230769231,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.3148148148148148,
+        "score": 39.113247863247864
+      }
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 64,
+        "otherStatus": "unstable1",
+        "policy": "knownMoleculeInert"
+      },
+      "name": "有限·二碳·一步惰分子",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 128,
+        "H": 256,
+        "O": 128
+      },
+      "need": 8,
+      "scale": 64,
+      "pairs": 815,
+      "reactive": 90,
+      "substances": 114,
+      "cleared": 1,
+      "clearRate": 0.2,
+      "medianSteps": 101,
+      "medianWaste": 0.125,
+      "outcomes": [
+        "cap",
+        "stuck",
+        "cleared",
+        "stuck",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 108,
+          "wasteRatio": 0.178,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "stuck",
+          "steps": 101,
+          "wasteRatio": 0.145,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 41,
+          "wasteRatio": 0.061,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v4",
+          "outcome": "stuck",
+          "steps": 104,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 64,
+          "wasteRatio": 0.07,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.984375,
+        "depth": 0.08333333333333333,
+        "loss": 0.125,
+        "duration": 0.9351851851851852,
+        "score": 53.689236111111114
+      }
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 2,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·三碳·五步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 6,
+        "H": 12,
+        "O": 6
+      },
+      "need": 12,
+      "scale": 2,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 23,
+      "medianWaste": 0.125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "dry",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 18,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "dry",
+          "steps": 27,
+          "wasteRatio": 0.833,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 20,
+          "wasteRatio": 0,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0.458,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.5,
+        "depth": 0.125,
+        "loss": 0.125,
+        "duration": 0.17424242424242425,
+        "score": 26.363636363636363
+      },
+      "key": "finite02"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 8,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·三碳·五步不产渣",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 12,
+      "scale": 8,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 37,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 31,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.125,
+        "loss": 0,
+        "duration": 0.2803030303030303,
+        "score": 37.95454545454545
+      },
+      "key": "finite05"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·三碳·三步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 15,
+        "H": 30,
+        "O": 15
+      },
+      "need": 12,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 44,
+      "medianWaste": 0.36666666666666664,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 20,
+          "wasteRatio": 0.133,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 44,
+          "wasteRatio": 0.367,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 40,
+          "wasteRatio": 0.35,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 132,
+          "wasteRatio": 0.567,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0.6,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.125,
+        "loss": 0.36666666666666664,
+        "duration": 0.3333333333333333,
+        "score": 45.291666666666664
+      },
+      "key": "finite10"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 8,
+        "otherStatus": "unstable3",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·三碳·三步不产渣",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 12,
+      "scale": 8,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 37,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 31,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.125,
+        "loss": 0,
+        "duration": 0.2803030303030303,
+        "score": 37.95454545454545
+      }
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 10,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·三碳·一步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 30,
+        "H": 60,
+        "O": 30
+      },
+      "need": 12,
+      "scale": 10,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 41,
+      "medianWaste": 0.24166666666666667,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "dry",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 41,
+          "wasteRatio": 0.242,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 53,
+          "wasteRatio": 0.342,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0.225,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "dry",
+          "steps": 110,
+          "wasteRatio": 0.917,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 27,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.9,
+        "depth": 0.125,
+        "loss": 0.24166666666666667,
+        "duration": 0.3106060606060606,
+        "score": 45.32575757575757
+      },
+      "key": "finite11"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 8,
+        "otherStatus": "unstable1",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·三碳·一步不产渣",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 12,
+      "scale": 8,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 37,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 31,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.125,
+        "loss": 0,
+        "duration": 0.2803030303030303,
+        "score": 37.95454545454545
+      }
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·四碳·五步全合",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 26,
+        "H": 52,
+        "O": 26
+      },
+      "need": 16,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 44,
+      "medianWaste": 0.16346153846153846,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 44,
+          "wasteRatio": 0.154,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.173,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 78,
+          "wasteRatio": 0.375,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 36,
+          "wasteRatio": 0.163,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.16666666666666666,
+        "loss": 0.16346153846153846,
+        "duration": 0.28205128205128205,
+        "score": 42.09935897435898
+      },
+      "key": "finite06"
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·四碳·五步不产渣",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 20,
+        "H": 40,
+        "O": 20
+      },
+      "need": 16,
+      "scale": 5,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 47,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 47,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.16666666666666666,
+        "loss": 0,
+        "duration": 0.30128205128205127,
+        "score": 36.68589743589743
+      },
+      "key": "finite04"
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 4,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·四碳·三步全合",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 16,
+        "H": 32,
+        "O": 16
+      },
+      "need": 16,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 46,
+      "medianWaste": 0.390625,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 27,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 59,
+          "wasteRatio": 0.438,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 40,
+          "wasteRatio": 0.328,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 156,
+          "wasteRatio": 0.703,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 46,
+          "wasteRatio": 0.391,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.16666666666666666,
+        "loss": 0.390625,
+        "duration": 0.2948717948717949,
+        "score": 44.60536858974359
+      },
+      "key": "finite08"
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·四碳·三步不产渣",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 20,
+        "H": 40,
+        "O": 20
+      },
+      "need": 16,
+      "scale": 5,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 47,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 47,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.16666666666666666,
+        "loss": 0,
+        "duration": 0.30128205128205127,
+        "score": 36.68589743589743
+      }
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 13,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·四碳·一步全合",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 52,
+        "H": 104,
+        "O": 52
+      },
+      "need": 16,
+      "scale": 13,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 79,
+      "medianWaste": 0.30288461538461536,
+      "outcomes": [
+        "cap",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 156,
+          "wasteRatio": 0.688,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 69,
+          "wasteRatio": 0.255,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 79,
+          "wasteRatio": 0.303,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 156,
+          "wasteRatio": 0.683,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 53,
+          "wasteRatio": 0.173,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9230769230769231,
+        "depth": 0.16666666666666666,
+        "loss": 0.30288461538461536,
+        "duration": 0.5064102564102564,
+        "score": 51.642628205128204
+      }
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 5,
+        "otherStatus": "unstable1",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·四碳·一步不产渣",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 20,
+        "H": 40,
+        "O": 20
+      },
+      "need": 16,
+      "scale": 5,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 47,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 47,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.16666666666666666,
+        "loss": 0,
+        "duration": 0.30128205128205127,
+        "score": 36.68589743589743
+      }
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 6.6,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·五碳·五步全合",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 33,
+        "H": 66,
+        "O": 33
+      },
+      "need": 20,
+      "scale": 6.6,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 63,
+      "medianWaste": 0.19696969696969696,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 98,
+          "wasteRatio": 0.508,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.136,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.197,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 104,
+          "wasteRatio": 0.598,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8484848484848485,
+        "depth": 0.20833333333333334,
+        "loss": 0.19696969696969696,
+        "duration": 0.35,
+        "score": 45.07954545454545
+      },
+      "key": "finite09"
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 3,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·五碳·五步不产渣",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 15,
+        "H": 30,
+        "O": 15
+      },
+      "need": 20,
+      "scale": 3,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 42,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "stuck",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 32,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.6666666666666667,
+        "depth": 0.20833333333333334,
+        "loss": 0,
+        "duration": 0.23333333333333334,
+        "score": 32.04166666666667
+      }
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·五碳·三步全合",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 25,
+        "H": 50,
+        "O": 25
+      },
+      "need": 20,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 90,
+      "medianWaste": 0.67,
+      "outcomes": [
+        "cleared",
+        "dry",
+        "cleared",
+        "dry",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 51,
+          "wasteRatio": 0.3,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v2",
+          "outcome": "dry",
+          "steps": 103,
+          "wasteRatio": 0.84,
+          "maxFamilyX": 4,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 66,
+          "wasteRatio": 0.32,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v4",
+          "outcome": "dry",
+          "steps": 90,
+          "wasteRatio": 0.83,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 99,
+          "wasteRatio": 0.67,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.20833333333333334,
+        "loss": 0.67,
+        "duration": 0.5,
+        "score": 57.458333333333336
+      }
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 3,
+        "otherStatus": "unstable3",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·五碳·三步不产渣",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 15,
+        "H": 30,
+        "O": 15
+      },
+      "need": 20,
+      "scale": 3,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 42,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "stuck",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 32,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.6666666666666667,
+        "depth": 0.20833333333333334,
+        "loss": 0,
+        "duration": 0.23333333333333334,
+        "score": 32.04166666666667
+      }
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 10,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·五碳·一步全合",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 50,
+        "H": 100,
+        "O": 50
+      },
+      "need": 20,
+      "scale": 10,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 176,
+      "medianWaste": 0.775,
+      "outcomes": [
+        "cap",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 180,
+          "wasteRatio": 0.83,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 76,
+          "wasteRatio": 0.275,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 101,
+          "wasteRatio": 0.385,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 180,
+          "wasteRatio": 0.82,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 176,
+          "wasteRatio": 0.775,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9,
+        "depth": 0.20833333333333334,
+        "loss": 0.775,
+        "duration": 0.9777777777777777,
+        "score": 70.75
+      }
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 3,
+        "otherStatus": "unstable1",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·五碳·一步不产渣",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 15,
+        "H": 30,
+        "O": 15
+      },
+      "need": 20,
+      "scale": 3,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 42,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 42,
+          "wasteRatio": 0,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "stuck",
+          "steps": 29,
+          "wasteRatio": 0,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 32,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.6666666666666667,
+        "depth": 0.20833333333333334,
+        "loss": 0,
+        "duration": 0.23333333333333334,
+        "score": 32.04166666666667
+      }
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·六碳·五步全合",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 24,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 3,
+      "clearRate": 0.6,
+      "medianSteps": 63,
+      "medianWaste": 0.2708333333333333,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "dry",
+        "cleared",
+        "dry"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0.26,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "dry",
+          "steps": 97,
+          "wasteRatio": 0.771,
+          "maxFamilyX": 5,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.271,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "dry",
+          "steps": 81,
+          "wasteRatio": 0.792,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.25,
+        "loss": 0.2708333333333333,
+        "duration": 0.3088235294117647,
+        "score": 43.90318627450981
+      }
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·六碳·五步不产渣",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 24,
+      "scale": 4,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 50,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 75,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.25,
+        "loss": 0,
+        "duration": 0.24509803921568626,
+        "score": 36.1764705882353
+      },
+      "key": "finite03"
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·六碳·三步全合",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 39,
+        "H": 78,
+        "O": 39
+      },
+      "need": 24,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 128,
+      "medianWaste": 0.5641025641025641,
+      "outcomes": [
+        "dry",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 157,
+          "wasteRatio": 0.859,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 93,
+          "wasteRatio": 0.397,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 66,
+          "wasteRatio": 0.231,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 128,
+          "wasteRatio": 0.564,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 146,
+          "wasteRatio": 0.756,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.25,
+        "loss": 0.5641025641025641,
+        "duration": 0.6274509803921569,
+        "score": 59.37971342383107
+      }
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 4,
+        "otherStatus": "unstable3",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·六碳·三步不产渣",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 24,
+      "scale": 4,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 50,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 75,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.25,
+        "loss": 0,
+        "duration": 0.24509803921568626,
+        "score": 36.1764705882353
+      }
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 10,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·六碳·一步全合",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 60,
+        "H": 120,
+        "O": 60
+      },
+      "need": 24,
+      "scale": 10,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 2,
+      "clearRate": 0.4,
+      "medianSteps": 204,
+      "medianWaste": 0.7583333333333333,
+      "outcomes": [
+        "cap",
+        "cleared",
+        "cleared",
+        "cap",
+        "cap"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 204,
+          "wasteRatio": 0.767,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 167,
+          "wasteRatio": 0.596,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 101,
+          "wasteRatio": 0.321,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 204,
+          "wasteRatio": 0.842,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cap",
+          "steps": 204,
+          "wasteRatio": 0.758,
+          "maxFamilyX": 5,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.9,
+        "depth": 0.25,
+        "loss": 0.7583333333333333,
+        "duration": 1,
+        "score": 71.70833333333333
+      }
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 4,
+        "otherStatus": "unstable1",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·六碳·一步不产渣",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 24,
+      "scale": 4,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 50,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 75,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.25,
+        "loss": 0,
+        "duration": 0.24509803921568626,
+        "score": 36.1764705882353
+      }
+    },
+    {
+      "spec": {
+        "targetX": 7,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·七碳·五步全合",
+      "targetX": 7,
+      "targetKey": "C7H14O7",
+      "stocks": {
+        "C": 35,
+        "H": 70,
+        "O": 35
+      },
+      "need": 28,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 80,
+      "medianWaste": 0.35714285714285715,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 80,
+          "wasteRatio": 0.371,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 28,
+          "wasteRatio": 0,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 115,
+          "wasteRatio": 0.357,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.186,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 110,
+          "wasteRatio": 0.421,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.2916666666666667,
+        "loss": 0.35714285714285715,
+        "duration": 0.3508771929824561,
+        "score": 49.48339598997494
+      }
+    },
+    {
+      "spec": {
+        "targetX": 7,
+        "supplyScale": 6.57,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·七碳·三步全合",
+      "targetX": 7,
+      "targetKey": "C7H14O7",
+      "stocks": {
+        "C": 46,
+        "H": 92,
+        "O": 46
+      },
+      "need": 28,
+      "scale": 6.57,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 100,
+      "medianWaste": 0.33695652173913043,
+      "outcomes": [
+        "cap",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 228,
+          "wasteRatio": 0.837,
+          "maxFamilyX": 1,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 93,
+          "wasteRatio": 0.337,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 66,
+          "wasteRatio": 0.196,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 100,
+          "wasteRatio": 0.315,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 157,
+          "wasteRatio": 0.663,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.84779299847793,
+        "depth": 0.2916666666666667,
+        "loss": 0.33695652173913043,
+        "duration": 0.43859649122807015,
+        "score": 51.96728202529353
+      }
+    },
+    {
+      "spec": {
+        "targetX": 7,
+        "supplyScale": 8,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·七碳·一步全合",
+      "targetX": 7,
+      "targetKey": "C7H14O7",
+      "stocks": {
+        "C": 56,
+        "H": 112,
+        "O": 56
+      },
+      "need": 28,
+      "scale": 8,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 1,
+      "clearRate": 0.2,
+      "medianSteps": 210,
+      "medianWaste": 0.8839285714285714,
+      "outcomes": [
+        "dry",
+        "dry",
+        "cleared",
+        "dry",
+        "dry"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 210,
+          "wasteRatio": 0.884,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "dry",
+          "steps": 222,
+          "wasteRatio": 0.884,
+          "maxFamilyX": 6,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 144,
+          "wasteRatio": 0.518,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v4",
+          "outcome": "dry",
+          "steps": 198,
+          "wasteRatio": 0.879,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "dry",
+          "steps": 223,
+          "wasteRatio": 0.884,
+          "maxFamilyX": 6,
+          "clearedKey": ""
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.2916666666666667,
+        "loss": 0.8839285714285714,
+        "duration": 0.9210526315789473,
+        "score": 73.83067042606515
+      }
+    },
+    {
+      "spec": {
+        "targetX": 8,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·八碳·五步全合",
+      "targetX": 8,
+      "targetKey": "C8H16O8",
+      "stocks": {
+        "C": 40,
+        "H": 80,
+        "O": 40
+      },
+      "need": 32,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 91,
+      "medianWaste": 0.33125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 108,
+          "wasteRatio": 0.431,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 33,
+          "wasteRatio": 0,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 118,
+          "wasteRatio": 0.331,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.163,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 91,
+          "wasteRatio": 0.338,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.3333333333333333,
+        "loss": 0.33125,
+        "duration": 0.3611111111111111,
+        "score": 50.03124999999999
+      }
+    },
+    {
+      "spec": {
+        "targetX": 8,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·八碳·三步全合",
+      "targetX": 8,
+      "targetKey": "C8H16O8",
+      "stocks": {
+        "C": 52,
+        "H": 104,
+        "O": 52
+      },
+      "need": 32,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 117,
+      "medianWaste": 0.36538461538461536,
+      "outcomes": [
+        "dry",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 211,
+          "wasteRatio": 0.865,
+          "maxFamilyX": 7,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 116,
+          "wasteRatio": 0.365,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 93,
+          "wasteRatio": 0.236,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.322,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 123,
+          "wasteRatio": 0.37,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.3333333333333333,
+        "loss": 0.36538461538461536,
+        "duration": 0.4642857142857143,
+        "score": 54.047619047619044
+      },
+      "key": "finite15"
+    },
+    {
+      "spec": {
+        "targetX": 9,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·九碳·五步全合",
+      "targetX": 9,
+      "targetKey": "C9H18O9",
+      "stocks": {
+        "C": 45,
+        "H": 90,
+        "O": 45
+      },
+      "need": 36,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 94,
+      "medianWaste": 0.32222222222222224,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 140,
+          "wasteRatio": 0.467,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 38,
+          "wasteRatio": 0,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 121,
+          "wasteRatio": 0.428,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 81,
+          "wasteRatio": 0.144,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 94,
+          "wasteRatio": 0.322,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.375,
+        "loss": 0.32222222222222224,
+        "duration": 0.34057971014492755,
+        "score": 50.53925120772947
+      },
+      "key": "finite13"
+    },
+    {
+      "spec": {
+        "targetX": 9,
+        "supplyScale": 6.56,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·九碳·三步全合",
+      "targetX": 9,
+      "targetKey": "C9H18O9",
+      "stocks": {
+        "C": 59,
+        "H": 118,
+        "O": 59
+      },
+      "need": 36,
+      "scale": 6.56,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 139,
+      "medianWaste": 0.3771186440677966,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 229,
+          "wasteRatio": 0.792,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 185,
+          "wasteRatio": 0.559,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 99,
+          "wasteRatio": 0.229,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.284,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 139,
+          "wasteRatio": 0.377,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8475609756097561,
+        "depth": 0.375,
+        "loss": 0.3771186440677966,
+        "duration": 0.5036231884057971,
+        "score": 56.02194807412333
+      }
+    },
+    {
+      "spec": {
+        "targetX": 10,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十碳·五步全合",
+      "targetX": 10,
+      "targetKey": "C10H20O10",
+      "stocks": {
+        "C": 50,
+        "H": 100,
+        "O": 50
+      },
+      "need": 40,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 124,
+      "medianWaste": 0.385,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 140,
+          "wasteRatio": 0.42,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 52,
+          "wasteRatio": 0.015,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.385,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.295,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 146,
+          "wasteRatio": 0.46,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.4166666666666667,
+        "loss": 0.385,
+        "duration": 0.41333333333333333,
+        "score": 54.241666666666674
+      }
+    },
+    {
+      "spec": {
+        "targetX": 10,
+        "supplyScale": 8,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十碳·三步全合",
+      "targetX": 10,
+      "targetKey": "C10H20O10",
+      "stocks": {
+        "C": 80,
+        "H": 160,
+        "O": 80
+      },
+      "need": 40,
+      "scale": 8,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 139,
+      "medianWaste": 0.278125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 191,
+          "wasteRatio": 0.469,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 165,
+          "wasteRatio": 0.369,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 105,
+          "wasteRatio": 0.169,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.209,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 139,
+          "wasteRatio": 0.278,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.4166666666666667,
+        "loss": 0.278125,
+        "duration": 0.4633333333333333,
+        "score": 54.944791666666674
+      }
+    },
+    {
+      "spec": {
+        "targetX": 11,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十一碳·五步全合",
+      "targetX": 11,
+      "targetKey": "C11H22O11",
+      "stocks": {
+        "C": 44,
+        "H": 88,
+        "O": 44
+      },
+      "need": 44,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 130,
+      "medianWaste": 0.4375,
+      "outcomes": [
+        "cap",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cap",
+          "steps": 324,
+          "wasteRatio": 0.733,
+          "maxFamilyX": 9,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0.017,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 130,
+          "wasteRatio": 0.438,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.335,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 175,
+          "wasteRatio": 0.636,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.4583333333333333,
+        "loss": 0.4375,
+        "duration": 0.4012345679012346,
+        "score": 54.66435185185185
+      }
+    },
+    {
+      "spec": {
+        "targetX": 11,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十一碳·三步全合",
+      "targetX": 11,
+      "targetKey": "C11H22O11",
+      "stocks": {
+        "C": 55,
+        "H": 110,
+        "O": 55
+      },
+      "need": 44,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 144,
+      "medianWaste": 0.40454545454545454,
+      "outcomes": [
+        "dry",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 201,
+          "wasteRatio": 0.845,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 168,
+          "wasteRatio": 0.564,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 105,
+          "wasteRatio": 0.273,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.305,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 144,
+          "wasteRatio": 0.405,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.4583333333333333,
+        "loss": 0.40454545454545454,
+        "duration": 0.4444444444444444,
+        "score": 56.23863636363635
+      }
+    },
+    {
+      "spec": {
+        "targetX": 12,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十二碳·五步全合",
+      "targetX": 12,
+      "targetKey": "C12H24O12",
+      "stocks": {
+        "C": 48,
+        "H": 96,
+        "O": 48
+      },
+      "need": 48,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 138,
+      "medianWaste": 0.4010416666666667,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 163,
+          "wasteRatio": 0.516,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0.016,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 138,
+          "wasteRatio": 0.401,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.307,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 184,
+          "wasteRatio": 0.609,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.5,
+        "loss": 0.4010416666666667,
+        "duration": 0.39655172413793105,
+        "score": 54.72431752873564
+      }
+    },
+    {
+      "spec": {
+        "targetX": 12,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十二碳·三步全合",
+      "targetX": 12,
+      "targetKey": "C12H24O12",
+      "stocks": {
+        "C": 78,
+        "H": 156,
+        "O": 78
+      },
+      "need": 48,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 132,
+      "medianWaste": 0.25,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 204,
+          "wasteRatio": 0.487,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 130,
+          "wasteRatio": 0.25,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 132,
+          "wasteRatio": 0.244,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.215,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 144,
+          "wasteRatio": 0.285,
+          "maxFamilyX": 13,
+          "clearedKey": "C13H26O13"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.5,
+        "loss": 0.25,
+        "duration": 0.3793103448275862,
+        "score": 54.05503978779841
+      }
+    },
+    {
+      "spec": {
+        "targetX": 14,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十四碳·五步全合",
+      "targetX": 14,
+      "targetKey": "C14H28O14",
+      "stocks": {
+        "C": 56,
+        "H": 112,
+        "O": 56
+      },
+      "need": 56,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 151,
+      "medianWaste": 0.38392857142857145,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "dry"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 199,
+          "wasteRatio": 0.598,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 96,
+          "wasteRatio": 0.121,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 150,
+          "wasteRatio": 0.384,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 151,
+          "wasteRatio": 0.348,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v5",
+          "outcome": "dry",
+          "steps": 230,
+          "wasteRatio": 0.768,
+          "maxFamilyX": 13,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.5833333333333334,
+        "loss": 0.38392857142857145,
+        "duration": 0.3813131313131313,
+        "score": 56.15124458874459
+      }
+    },
+    {
+      "spec": {
+        "targetX": 14,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十四碳·三步全合",
+      "targetX": 14,
+      "targetKey": "C14H28O14",
+      "stocks": {
+        "C": 70,
+        "H": 140,
+        "O": 70
+      },
+      "need": 56,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 158,
+      "medianWaste": 0.34285714285714286,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 240,
+          "wasteRatio": 0.611,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 218,
+          "wasteRatio": 0.557,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 145,
+          "wasteRatio": 0.282,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 148,
+          "wasteRatio": 0.321,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 158,
+          "wasteRatio": 0.343,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.5833333333333334,
+        "loss": 0.34285714285714286,
+        "duration": 0.398989898989899,
+        "score": 57.13961038961039
+      },
+      "key": "finite16"
+    },
+    {
+      "spec": {
+        "targetX": 15,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十五碳·五步全合",
+      "targetX": 15,
+      "targetKey": "C15H30O15",
+      "stocks": {
+        "C": 60,
+        "H": 120,
+        "O": 60
+      },
+      "need": 60,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 160,
+      "medianWaste": 0.35833333333333334,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 164,
+          "wasteRatio": 0.371,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 96,
+          "wasteRatio": 0.113,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 118,
+          "wasteRatio": 0.196,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 166,
+          "wasteRatio": 0.358,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 160,
+          "wasteRatio": 0.404,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.625,
+        "loss": 0.35833333333333334,
+        "duration": 0.38095238095238093,
+        "score": 56.54761904761905
+      }
+    },
+    {
+      "spec": {
+        "targetX": 15,
+        "supplyScale": 6.53,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十五碳·三步全合",
+      "targetX": 15,
+      "targetKey": "C15H30O15",
+      "stocks": {
+        "C": 98,
+        "H": 196,
+        "O": 98
+      },
+      "need": 60,
+      "scale": 6.53,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 234,
+      "medianWaste": 0.4413265306122449,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 384,
+          "wasteRatio": 0.801,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 141,
+          "wasteRatio": 0.207,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 234,
+          "wasteRatio": 0.441,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 151,
+          "wasteRatio": 0.23,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 315,
+          "wasteRatio": 0.599,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8468606431852986,
+        "depth": 0.625,
+        "loss": 0.4413265306122449,
+        "duration": 0.5571428571428572,
+        "score": 64.65542863393443
+      },
+      "key": "finite18"
+    },
+    {
+      "spec": {
+        "targetX": 16,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十六碳·五步全合",
+      "targetX": 16,
+      "targetKey": "C16H32O16",
+      "stocks": {
+        "C": 64,
+        "H": 128,
+        "O": 64
+      },
+      "need": 64,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 166,
+      "medianWaste": 0.3359375,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 191,
+          "wasteRatio": 0.469,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 96,
+          "wasteRatio": 0.105,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 118,
+          "wasteRatio": 0.184,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 166,
+          "wasteRatio": 0.336,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 251,
+          "wasteRatio": 0.695,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.6666666666666666,
+        "loss": 0.3359375,
+        "duration": 0.3738738738738739,
+        "score": 56.92321227477477
+      }
+    },
+    {
+      "spec": {
+        "targetX": 16,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十六碳·三步全合",
+      "targetX": 16,
+      "targetKey": "C16H32O16",
+      "stocks": {
+        "C": 104,
+        "H": 208,
+        "O": 104
+      },
+      "need": 64,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 264,
+      "medianWaste": 0.47115384615384615,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 340,
+          "wasteRatio": 0.654,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 249,
+          "wasteRatio": 0.433,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 264,
+          "wasteRatio": 0.471,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 161,
+          "wasteRatio": 0.221,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 315,
+          "wasteRatio": 0.575,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.6666666666666666,
+        "loss": 0.47115384615384615,
+        "duration": 0.5945945945945946,
+        "score": 66.97981635481636
+      }
+    },
+    {
+      "spec": {
+        "targetX": 18,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·十八碳·五步全合",
+      "targetX": 18,
+      "targetKey": "C18H36O18",
+      "stocks": {
+        "C": 90,
+        "H": 180,
+        "O": 90
+      },
+      "need": 72,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 174,
+      "medianWaste": 0.22777777777777777,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 151,
+          "wasteRatio": 0.194,
+          "maxFamilyX": 20,
+          "clearedKey": "C20H40O20"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 108,
+          "wasteRatio": 0.086,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 174,
+          "wasteRatio": 0.228,
+          "maxFamilyX": 19,
+          "clearedKey": "C19H38O19"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 199,
+          "wasteRatio": 0.317,
+          "maxFamilyX": 20,
+          "clearedKey": "C20H40O20"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 232,
+          "wasteRatio": 0.422,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.75,
+        "loss": 0.22777777777777777,
+        "duration": 0.35365853658536583,
+        "score": 57.74932249322493
+      }
+    },
+    {
+      "spec": {
+        "targetX": 18,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十八碳·三步全合",
+      "targetX": 18,
+      "targetKey": "C18H36O18",
+      "stocks": {
+        "C": 117,
+        "H": 234,
+        "O": 117
+      },
+      "need": 72,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 260,
+      "medianWaste": 0.3974358974358974,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 260,
+          "wasteRatio": 0.397,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 328,
+          "wasteRatio": 0.538,
+          "maxFamilyX": 19,
+          "clearedKey": "C19H38O19"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 184,
+          "wasteRatio": 0.224,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 199,
+          "wasteRatio": 0.269,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 344,
+          "wasteRatio": 0.511,
+          "maxFamilyX": 20,
+          "clearedKey": "C20H40O20"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.75,
+        "loss": 0.3974358974358974,
+        "duration": 0.5284552845528455,
+        "score": 66.22811131957474
+      },
+      "key": "finite19"
+    },
+    {
+      "spec": {
+        "targetX": 21,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·二十一碳·五步全合",
+      "targetX": 21,
+      "targetKey": "C21H42O21",
+      "stocks": {
+        "C": 84,
+        "H": 168,
+        "O": 84
+      },
+      "need": 84,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 200,
+      "medianWaste": 0.25595238095238093,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 174,
+          "wasteRatio": 0.241,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 139,
+          "wasteRatio": 0.164,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 200,
+          "wasteRatio": 0.256,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 215,
+          "wasteRatio": 0.321,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 305,
+          "wasteRatio": 0.64,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.875,
+        "loss": 0.25595238095238093,
+        "duration": 0.3546099290780142,
+        "score": 59.84295845997974
+      },
+      "key": "finite17"
+    },
+    {
+      "spec": {
+        "targetX": 21,
+        "supplyScale": 6.52,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·二十一碳·三步全合",
+      "targetX": 21,
+      "targetKey": "C21H42O21",
+      "stocks": {
+        "C": 137,
+        "H": 274,
+        "O": 137
+      },
+      "need": 84,
+      "scale": 6.52,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 331,
+      "medianWaste": 0.4306569343065693,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 242,
+          "wasteRatio": 0.276,
+          "maxFamilyX": 22,
+          "clearedKey": "C22H44O22"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 349,
+          "wasteRatio": 0.458,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 228,
+          "wasteRatio": 0.261,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 331,
+          "wasteRatio": 0.431,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 353,
+          "wasteRatio": 0.436,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8466257668711656,
+        "depth": 0.875,
+        "loss": 0.4306569343065693,
+        "duration": 0.5868794326241135,
+        "score": 71.07651668751673
+      },
+      "key": "finiteChallenge"
+    },
+    {
+      "spec": {
+        "targetX": 24,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·二十四碳·五步全合",
+      "targetX": 24,
+      "targetKey": "C24H48O24",
+      "stocks": {
+        "C": 120,
+        "H": 240,
+        "O": 120
+      },
+      "need": 96,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 247,
+      "medianWaste": 0.27291666666666664,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 247,
+          "wasteRatio": 0.271,
+          "maxFamilyX": 24,
+          "clearedKey": "C24H48O24"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 280,
+          "wasteRatio": 0.352,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 253,
+          "wasteRatio": 0.327,
+          "maxFamilyX": 24,
+          "clearedKey": "C24H48O24"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 235,
+          "wasteRatio": 0.24,
+          "maxFamilyX": 24,
+          "clearedKey": "C24H48O24"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 232,
+          "wasteRatio": 0.273,
+          "maxFamilyX": 25,
+          "clearedKey": "C25H50O25"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 1,
+        "loss": 0.27291666666666664,
+        "duration": 0.38836477987421386,
+        "score": 65.64838836477988
+      }
+    },
+    {
+      "spec": {
+        "targetX": 24,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·二十四碳·三步全合",
+      "targetX": 24,
+      "targetKey": "C24H48O24",
+      "stocks": {
+        "C": 120,
+        "H": 240,
+        "O": 120
+      },
+      "need": 96,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 366,
+      "medianWaste": 0.5333333333333333,
+      "outcomes": [
+        "dry",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 477,
+          "wasteRatio": 0.802,
+          "maxFamilyX": 21,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 366,
+          "wasteRatio": 0.533,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 305,
+          "wasteRatio": 0.415,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 362,
+          "wasteRatio": 0.519,
+          "maxFamilyX": 27,
+          "clearedKey": "C27H54O27"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 439,
+          "wasteRatio": 0.688,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        }
+      ],
+      "kept": false,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 1,
+        "loss": 0.5333333333333333,
+        "duration": 0.5754716981132075,
+        "score": 74.96540880503144
+      }
+    }
+  ],
+  "chosen": [
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 1.5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·二碳·五步全合",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 3,
+        "H": 6,
+        "O": 3
+      },
+      "need": 8,
+      "scale": 1.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 11,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 12,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 11,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 8,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.33333333333333337,
+        "depth": 0.08333333333333333,
+        "loss": 0,
+        "duration": 0.10185185185185185,
+        "score": 15.277777777777779
+      },
+      "key": "finite01"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 2,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·三碳·五步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 6,
+        "H": 12,
+        "O": 6
+      },
+      "need": 12,
+      "scale": 2,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 23,
+      "medianWaste": 0.125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "dry",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 18,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "dry",
+          "steps": 27,
+          "wasteRatio": 0.833,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 20,
+          "wasteRatio": 0,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0.458,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.5,
+        "depth": 0.125,
+        "loss": 0.125,
+        "duration": 0.17424242424242425,
+        "score": 26.363636363636363
+      },
+      "key": "finite02"
+    },
+    {
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·六碳·五步不产渣",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 24,
+      "scale": 4,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 50,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 75,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 50,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.25,
+        "loss": 0,
+        "duration": 0.24509803921568626,
+        "score": 36.1764705882353
+      },
+      "key": "finite03"
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·四碳·五步不产渣",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 20,
+        "H": 40,
+        "O": 20
+      },
+      "need": 16,
+      "scale": 5,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 47,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 56,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 47,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 58,
+          "wasteRatio": 0,
+          "maxFamilyX": 2,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.16666666666666666,
+        "loss": 0,
+        "duration": 0.30128205128205127,
+        "score": 36.68589743589743
+      },
+      "key": "finite04"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 8,
+        "otherStatus": "unstable5",
+        "policy": "spillOverUnproducible"
+      },
+      "name": "有限·三碳·五步不产渣",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 24,
+        "H": 48,
+        "O": 24
+      },
+      "need": 12,
+      "scale": 8,
+      "pairs": 440,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 37,
+      "medianWaste": 0,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "stuck"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 35,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 31,
+          "wasteRatio": 0,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 43,
+          "wasteRatio": 0,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v5",
+          "outcome": "stuck",
+          "steps": 37,
+          "wasteRatio": 0,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.125,
+        "loss": 0,
+        "duration": 0.2803030303030303,
+        "score": 37.95454545454545
+      },
+      "key": "finite05"
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·四碳·五步全合",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 26,
+        "H": 52,
+        "O": 26
+      },
+      "need": 16,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 44,
+      "medianWaste": 0.16346153846153846,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 44,
+          "wasteRatio": 0.154,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.173,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 78,
+          "wasteRatio": 0.375,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 36,
+          "wasteRatio": 0.163,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.16666666666666666,
+        "loss": 0.16346153846153846,
+        "duration": 0.28205128205128205,
+        "score": 42.09935897435898
+      },
+      "key": "finite06"
+    },
+    {
+      "key": "finiteIntro",
+      "source": "keeper",
+      "bumped": 1.5,
+      "spec": {
+        "targetX": 6,
+        "supplyScale": 6,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·六碳·五步全合",
+      "targetX": 6,
+      "targetKey": "C6H12O6",
+      "stocks": {
+        "C": 36,
+        "H": 72,
+        "O": 36
+      },
+      "need": 24,
+      "scale": 6,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 63,
+      "medianWaste": 0.18055555555555555,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 71,
+          "wasteRatio": 0.278,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.181,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 110,
+          "wasteRatio": 0.438,
+          "maxFamilyX": 7,
+          "clearedKey": "C7H14O7"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8333333333333334,
+        "depth": 0.25,
+        "loss": 0.18055555555555555,
+        "duration": 0.3088235294117647,
+        "score": 44.56290849673203
+      }
+    },
+    {
+      "spec": {
+        "targetX": 4,
+        "supplyScale": 4,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·四碳·三步全合",
+      "targetX": 4,
+      "targetKey": "C4H8O4",
+      "stocks": {
+        "C": 16,
+        "H": 32,
+        "O": 16
+      },
+      "need": 16,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 46,
+      "medianWaste": 0.390625,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 27,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 59,
+          "wasteRatio": 0.438,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 40,
+          "wasteRatio": 0.328,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 156,
+          "wasteRatio": 0.703,
+          "maxFamilyX": 3,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 46,
+          "wasteRatio": 0.391,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.16666666666666666,
+        "loss": 0.390625,
+        "duration": 0.2948717948717949,
+        "score": 44.60536858974359
+      },
+      "key": "finite08"
+    },
+    {
+      "spec": {
+        "targetX": 5,
+        "supplyScale": 6.6,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·五碳·五步全合",
+      "targetX": 5,
+      "targetKey": "C5H10O5",
+      "stocks": {
+        "C": 33,
+        "H": 66,
+        "O": 33
+      },
+      "need": 20,
+      "scale": 6.6,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 63,
+      "medianWaste": 0.19696969696969696,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 98,
+          "wasteRatio": 0.508,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 25,
+          "wasteRatio": 0,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 54,
+          "wasteRatio": 0.136,
+          "maxFamilyX": 6,
+          "clearedKey": "C6H12O6"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 63,
+          "wasteRatio": 0.197,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 104,
+          "wasteRatio": 0.598,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8484848484848485,
+        "depth": 0.20833333333333334,
+        "loss": 0.19696969696969696,
+        "duration": 0.35,
+        "score": 45.07954545454545
+      },
+      "key": "finite09"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·三碳·三步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 15,
+        "H": 30,
+        "O": 15
+      },
+      "need": 12,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 44,
+      "medianWaste": 0.36666666666666664,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 20,
+          "wasteRatio": 0.133,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 44,
+          "wasteRatio": 0.367,
+          "maxFamilyX": 5,
+          "clearedKey": "C5H10O5"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 40,
+          "wasteRatio": 0.35,
+          "maxFamilyX": 4,
+          "clearedKey": "C4H8O4"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 132,
+          "wasteRatio": 0.567,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 48,
+          "wasteRatio": 0.6,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.125,
+        "loss": 0.36666666666666664,
+        "duration": 0.3333333333333333,
+        "score": 45.291666666666664
+      },
+      "key": "finite10"
+    },
+    {
+      "spec": {
+        "targetX": 3,
+        "supplyScale": 10,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·三碳·一步全合",
+      "targetX": 3,
+      "targetKey": "C3H6O3",
+      "stocks": {
+        "C": 30,
+        "H": 60,
+        "O": 30
+      },
+      "need": 12,
+      "scale": 10,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 41,
+      "medianWaste": 0.24166666666666667,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "dry",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 41,
+          "wasteRatio": 0.242,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 53,
+          "wasteRatio": 0.342,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 39,
+          "wasteRatio": 0.225,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v4",
+          "outcome": "dry",
+          "steps": 110,
+          "wasteRatio": 0.917,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 27,
+          "wasteRatio": 0.125,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.9,
+        "depth": 0.125,
+        "loss": 0.24166666666666667,
+        "duration": 0.3106060606060606,
+        "score": 45.32575757575757
+      },
+      "key": "finite11"
+    },
+    {
+      "spec": {
+        "targetX": 2,
+        "supplyScale": 16,
+        "otherStatus": "unstable1",
+        "policy": "all"
+      },
+      "name": "有限·二碳·一步全合",
+      "targetX": 2,
+      "targetKey": "C2H4O2",
+      "stocks": {
+        "C": 32,
+        "H": 64,
+        "O": 32
+      },
+      "need": 8,
+      "scale": 16,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 41,
+      "medianWaste": 0.2265625,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cap",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 41,
+          "wasteRatio": 0.227,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 53,
+          "wasteRatio": 0.32,
+          "maxFamilyX": 3,
+          "clearedKey": "C3H6O3"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 29,
+          "wasteRatio": 0.164,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cap",
+          "steps": 108,
+          "wasteRatio": 0.758,
+          "maxFamilyX": 0,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 23,
+          "wasteRatio": 0.117,
+          "maxFamilyX": 2,
+          "clearedKey": "C2H4O2"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.9375,
+        "depth": 0.08333333333333333,
+        "loss": 0.2265625,
+        "duration": 0.37962962962962965,
+        "score": 46.25434027777778
+      },
+      "key": "finite12"
+    },
+    {
+      "spec": {
+        "targetX": 9,
+        "supplyScale": 5,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·九碳·五步全合",
+      "targetX": 9,
+      "targetKey": "C9H18O9",
+      "stocks": {
+        "C": 45,
+        "H": 90,
+        "O": 45
+      },
+      "need": 36,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 94,
+      "medianWaste": 0.32222222222222224,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 140,
+          "wasteRatio": 0.467,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 38,
+          "wasteRatio": 0,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 121,
+          "wasteRatio": 0.428,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 81,
+          "wasteRatio": 0.144,
+          "maxFamilyX": 11,
+          "clearedKey": "C11H22O11"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 94,
+          "wasteRatio": 0.322,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.375,
+        "loss": 0.32222222222222224,
+        "duration": 0.34057971014492755,
+        "score": 50.53925120772947
+      },
+      "key": "finite13"
+    },
+    {
+      "key": "finiteStandard",
+      "source": "keeper",
+      "spec": {
+        "targetX": 12,
+        "supplyScale": 8,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十二碳·三步全合",
+      "targetX": 12,
+      "targetKey": "C12H24O12",
+      "stocks": {
+        "C": 96,
+        "H": 192,
+        "O": 96
+      },
+      "need": 48,
+      "scale": 8,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 130,
+      "medianWaste": 0.203125,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 295,
+          "wasteRatio": 0.617,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 130,
+          "wasteRatio": 0.203,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 111,
+          "wasteRatio": 0.138,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 124,
+          "wasteRatio": 0.174,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 136,
+          "wasteRatio": 0.229,
+          "maxFamilyX": 12,
+          "clearedKey": "C12H24O12"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.875,
+        "depth": 0.5,
+        "loss": 0.203125,
+        "duration": 0.3735632183908046,
+        "score": 53.80657327586207
+      }
+    },
+    {
+      "spec": {
+        "targetX": 8,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·八碳·三步全合",
+      "targetX": 8,
+      "targetKey": "C8H16O8",
+      "stocks": {
+        "C": 52,
+        "H": 104,
+        "O": 52
+      },
+      "need": 32,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 4,
+      "clearRate": 0.8,
+      "medianSteps": 117,
+      "medianWaste": 0.36538461538461536,
+      "outcomes": [
+        "dry",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "dry",
+          "steps": 211,
+          "wasteRatio": 0.865,
+          "maxFamilyX": 7,
+          "clearedKey": ""
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 116,
+          "wasteRatio": 0.365,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 93,
+          "wasteRatio": 0.236,
+          "maxFamilyX": 8,
+          "clearedKey": "C8H16O8"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 117,
+          "wasteRatio": 0.322,
+          "maxFamilyX": 9,
+          "clearedKey": "C9H18O9"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 123,
+          "wasteRatio": 0.37,
+          "maxFamilyX": 10,
+          "clearedKey": "C10H20O10"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.3333333333333333,
+        "loss": 0.36538461538461536,
+        "duration": 0.4642857142857143,
+        "score": 54.047619047619044
+      },
+      "key": "finite15"
+    },
+    {
+      "spec": {
+        "targetX": 14,
+        "supplyScale": 5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十四碳·三步全合",
+      "targetX": 14,
+      "targetKey": "C14H28O14",
+      "stocks": {
+        "C": 70,
+        "H": 140,
+        "O": 70
+      },
+      "need": 56,
+      "scale": 5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 158,
+      "medianWaste": 0.34285714285714286,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 240,
+          "wasteRatio": 0.611,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 218,
+          "wasteRatio": 0.557,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 145,
+          "wasteRatio": 0.282,
+          "maxFamilyX": 16,
+          "clearedKey": "C16H32O16"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 148,
+          "wasteRatio": 0.321,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 158,
+          "wasteRatio": 0.343,
+          "maxFamilyX": 14,
+          "clearedKey": "C14H28O14"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8,
+        "depth": 0.5833333333333334,
+        "loss": 0.34285714285714286,
+        "duration": 0.398989898989899,
+        "score": 57.13961038961039
+      },
+      "key": "finite16"
+    },
+    {
+      "spec": {
+        "targetX": 21,
+        "supplyScale": 4,
+        "otherStatus": "unstable5",
+        "policy": "all"
+      },
+      "name": "有限·二十一碳·五步全合",
+      "targetX": 21,
+      "targetKey": "C21H42O21",
+      "stocks": {
+        "C": 84,
+        "H": 168,
+        "O": 84
+      },
+      "need": 84,
+      "scale": 4,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 200,
+      "medianWaste": 0.25595238095238093,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 174,
+          "wasteRatio": 0.241,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 139,
+          "wasteRatio": 0.164,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 200,
+          "wasteRatio": 0.256,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 215,
+          "wasteRatio": 0.321,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 305,
+          "wasteRatio": 0.64,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.75,
+        "depth": 0.875,
+        "loss": 0.25595238095238093,
+        "duration": 0.3546099290780142,
+        "score": 59.84295845997974
+      },
+      "key": "finite17"
+    },
+    {
+      "spec": {
+        "targetX": 15,
+        "supplyScale": 6.53,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十五碳·三步全合",
+      "targetX": 15,
+      "targetKey": "C15H30O15",
+      "stocks": {
+        "C": 98,
+        "H": 196,
+        "O": 98
+      },
+      "need": 60,
+      "scale": 6.53,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 234,
+      "medianWaste": 0.4413265306122449,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 384,
+          "wasteRatio": 0.801,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 141,
+          "wasteRatio": 0.207,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 234,
+          "wasteRatio": 0.441,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 151,
+          "wasteRatio": 0.23,
+          "maxFamilyX": 15,
+          "clearedKey": "C15H30O15"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 315,
+          "wasteRatio": 0.599,
+          "maxFamilyX": 17,
+          "clearedKey": "C17H34O17"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8468606431852986,
+        "depth": 0.625,
+        "loss": 0.4413265306122449,
+        "duration": 0.5571428571428572,
+        "score": 64.65542863393443
+      },
+      "key": "finite18"
+    },
+    {
+      "spec": {
+        "targetX": 18,
+        "supplyScale": 6.5,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·十八碳·三步全合",
+      "targetX": 18,
+      "targetKey": "C18H36O18",
+      "stocks": {
+        "C": 117,
+        "H": 234,
+        "O": 117
+      },
+      "need": 72,
+      "scale": 6.5,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 260,
+      "medianWaste": 0.3974358974358974,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 260,
+          "wasteRatio": 0.397,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 328,
+          "wasteRatio": 0.538,
+          "maxFamilyX": 19,
+          "clearedKey": "C19H38O19"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 184,
+          "wasteRatio": 0.224,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 199,
+          "wasteRatio": 0.269,
+          "maxFamilyX": 18,
+          "clearedKey": "C18H36O18"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 344,
+          "wasteRatio": 0.511,
+          "maxFamilyX": 20,
+          "clearedKey": "C20H40O20"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8461538461538461,
+        "depth": 0.75,
+        "loss": 0.3974358974358974,
+        "duration": 0.5284552845528455,
+        "score": 66.22811131957474
+      },
+      "key": "finite19"
+    },
+    {
+      "spec": {
+        "targetX": 21,
+        "supplyScale": 6.52,
+        "otherStatus": "unstable3",
+        "policy": "all"
+      },
+      "name": "有限·二十一碳·三步全合",
+      "targetX": 21,
+      "targetKey": "C21H42O21",
+      "stocks": {
+        "C": 137,
+        "H": 274,
+        "O": 137
+      },
+      "need": 84,
+      "scale": 6.52,
+      "pairs": 1329,
+      "reactive": 114,
+      "substances": 114,
+      "cleared": 5,
+      "clearRate": 1,
+      "medianSteps": 331,
+      "medianWaste": 0.4306569343065693,
+      "outcomes": [
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared",
+        "cleared"
+      ],
+      "records": [
+        {
+          "seed": "v1",
+          "outcome": "cleared",
+          "steps": 242,
+          "wasteRatio": 0.276,
+          "maxFamilyX": 22,
+          "clearedKey": "C22H44O22"
+        },
+        {
+          "seed": "v2",
+          "outcome": "cleared",
+          "steps": 349,
+          "wasteRatio": 0.458,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v3",
+          "outcome": "cleared",
+          "steps": 228,
+          "wasteRatio": 0.261,
+          "maxFamilyX": 21,
+          "clearedKey": "C21H42O21"
+        },
+        {
+          "seed": "v4",
+          "outcome": "cleared",
+          "steps": 331,
+          "wasteRatio": 0.431,
+          "maxFamilyX": 23,
+          "clearedKey": "C23H46O23"
+        },
+        {
+          "seed": "v5",
+          "outcome": "cleared",
+          "steps": 353,
+          "wasteRatio": 0.436,
+          "maxFamilyX": 26,
+          "clearedKey": "C26H52O26"
+        }
+      ],
+      "kept": true,
+      "difficulty": {
+        "tightness": 0.8466257668711656,
+        "depth": 0.875,
+        "loss": 0.4306569343065693,
+        "duration": 0.5868794326241135,
+        "score": 71.07651668751673
+      },
+      "key": "finiteChallenge"
+    }
+  ]
+}

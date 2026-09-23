@@ -535,9 +535,13 @@ function reportClear() {
   const wasted = world.wasted.reduce((sum, amount) => sum + amount, 0);
   const record = presetByKey(app.presetKey) ? writeLevelRecord(app.presetKey, app.game.step) : null;
   const best = record ? record.best : app.game.step;
+  const built = world.clearedKey || world.targetKey;
+  // The goal is a minimum depth, so what cleared the level may be deeper than what the level asked
+  // for. Saying both is what keeps the result readable next to a header that names the requirement.
+  const deeper = built === world.targetKey ? '' : `（本关要求不低于 ${world.targetKey}，合成得更深同样算通关）`;
   confirmDialog({
     title: '通关',
-    message: `用 ${app.game.step} 步合成出了 ${world.clearedKey || world.targetKey}。`
+    message: `用 ${app.game.step} 步合成出了 ${built}${deeper}。`
       + `剩余原料 ${remaining} 个原子，消失带走 ${wasted} 个原子，本机最佳 ${best} 步。`,
     confirmText: '再来一局',
     cancelText: '继续玩',
