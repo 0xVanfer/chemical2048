@@ -19,9 +19,11 @@
 
 import { boardSizeText } from '../../core/board-shape.js';
 import { CONFIG_FORMAT_VERSION } from '../../core/config/codec.js';
+import { presetByKey } from '../../core/config/index.js';
 import { el } from '../dom.js';
 import { icon } from '../icons.js';
 import { isFiniteConfig, levelProgress, readFiniteLevels } from '../level-catalog.js';
+import { loadSnapshot } from '../storage.js';
 
 /** Preset the endless mode falls back to when the current configuration is a finite level. */
 const ENDLESS_PRESET = 'standard';
@@ -172,6 +174,35 @@ export function createHomePage(input) {
   }
 
   /**
+   * Describe the endless entry: which round it opens, and whether that is a start or a continuation.
+   *
+   * The entry opens the round of one configuration — the one being played when that one is endless
+   * already, and the standard preset when the current one is a level. Whether that counts as starting
+   * or as continuing is a fact about the round, not about the mode: it continues whenever there is a
+   * round to come back to, which is the board on screen or a stored round of the configuration it
+   * would load. Worded from the mode instead, the card says "start" to a player who is standing in a
+   * level while an endless round waits in storage, and pressing it then continues to their surprise.
+   *
+   * @returns {{ key: string, resumes: boolean, hint: string }} Entry description.
+   */
+  function endlessEntry() {
+    const currentIsFinite = isFiniteConfig(api.config);
+    const key = currentIsFinite ? ENDLESS_PRESET : api.presetKey;
+    // A configuration that is not one of the built in presets has no key to look up, and the round it
+    // opens is the one already loaded.
+    const id = presetByKey(key)?.id ?? api.configId;
+    const resumes = id === api.configId || loadSnapshot(id) !== null;
+    if (!currentIsFinite) return { key, resumes, hint: `当前配置：${api.presetName}` };
+    return {
+      key,
+      resumes,
+      hint: resumes
+        ? '标准预设里还留着一局没走完，进去会接着那一局；这一关的进度会留着'
+        : '当前配置是有限关卡，进入无尽玩法会载入标准预设；这一关的进度会留着',
+    };
+  }
+
+  /**
    * Build the mode block: the two ways this game is played.
    *
    * The finite levels come first. A level is a whole round with a beginning and an end, so it is the
@@ -182,9 +213,7 @@ export function createHomePage(input) {
    * @returns {HTMLElement} Field element.
    */
   function modeBlock(levels) {
-    // The endless card continues the configuration the player is already on; when that configuration
-    // is a finite level there is no endless round to continue and the standard one is loaded instead.
-    const currentIsFinite = isFiniteConfig(api.config);
+    const endless = endlessEntry();
     const progress = levelProgress(levels);
     return el('div.field', {
       children: [
@@ -207,13 +236,11 @@ export function createHomePage(input) {
               name: '无尽玩法',
               summary: '原子不断出现，合成没有上限。',
               action: el('button', {
-                text: currentIsFinite ? '开始无尽' : '继续无尽',
+                text: endless.resumes ? '继续无尽' : '开始无尽',
                 attrs: { type: 'button', 'data-mode': 'endless' },
-                on: { click: () => input.startLevel(currentIsFinite ? ENDLESS_PRESET : api.presetKey) },
+                on: { click: () => input.startLevel(endless.key) },
               }),
-              hint: currentIsFinite
-                ? '当前配置是有限关卡，进入无尽玩法会载入标准预设；这一关的进度会留着'
-                : `当前配置：${api.presetName}`,
+              hint: endless.hint,
             }),
           ],
         }),

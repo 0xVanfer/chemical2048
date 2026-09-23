@@ -33,7 +33,7 @@ import { boardSize } from '../../src/core/board-shape.js';
 import { REGISTRY } from '../../src/core/config/registry/index.js';
 import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
-import { combineForPlay, combineProduct } from '../../src/core/combining.js';
+import { combineProduct, combineRun } from '../../src/core/combining.js';
 import { familyCounts, materializeSubstance } from '../../src/core/library.js';
 import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
 import { UNSTABLE_STATUS_POLICIES } from '../../src/core/status-policy.js';
@@ -356,7 +356,7 @@ test('任意两个 x 都能合成，包括物质库未列出的更深一级', ()
     const left = materializeSubstance(library, familyCounts(library.elements, leftX).at(-1));
     const right = materializeSubstance(library, familyCounts(library.elements, rightX).at(-1));
     const expected = materializeSubstance(library, familyCounts(library.elements, leftX + rightX).at(-1));
-    const product = combineForPlay(library, left, right);
+    const product = combineRun(library, [left, right]);
     assert.equal(
       product,
       expected,

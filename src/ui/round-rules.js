@@ -19,7 +19,7 @@ import { describeLevelPolicy, levelPolicy, levelPolicyKeyOf } from '../core/reac
 import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
 import { createWorld, isFiniteWorld } from '../core/world.js';
 import { el } from './dom.js';
-import { supplyText } from './level-catalog.js?v=20260923-1';
+import { supplyText } from './level-catalog.js?v=20260923-2';
 
 /** Label of the policy that narrows nothing, used to decide whether a restriction is worth a row. */
 const UNRESTRICTED_POLICY = 'all';
@@ -49,7 +49,7 @@ function goalGroup(config, world) {
           : `目标就要用掉 ${need} 个原子，这份原料还没凑够。`),
       },
       { label: '发放', text: '每出现一个方块就扣掉它的原子，取完不再补' },
-      { label: '浪费', text: '方块到期消失会把原子一起带走，凑不出目标就只能重开' },
+      { label: '浪费', text: '方块到期消失会把原子一起带走，凑不出目标就只能开始新的一局' },
     ];
     if (config.spawn?.timing === 'manual') {
       rows.push({ label: '生成', text: '这一局不会自动生成新方块，方块只由手动放置产生' });
@@ -109,7 +109,11 @@ function undoRule(config, world) {
 }
 
 /**
- * Build the group that explains how two tiles become one.
+ * Build the group that explains how a group of tiles becomes one.
+ *
+ * The rule is stated as the move resolves it: a run of adjacent cells is summed and judged once, so
+ * a player who sees three tiles in a row knows they are one molecule's worth of atoms rather than a
+ * chain the game has to walk. Saying it two at a time would describe a round that is not being played.
  *
  * @param {object} config Configuration object.
  * @param {object} world World state of the configuration.
@@ -119,8 +123,8 @@ function undoRule(config, world) {
 function combineGroup(config, world, library) {
   const rows = [
     { label: '滑动', text: '一次滑动把所有方块压实到同一条边，方向由你选' },
-    { label: '合成', text: '压实之后相邻的两个方块合成一个，产物是两者原子相加的结果' },
-    { label: '合成条件', text: '相加得到的组成能作为产物出现；若它正好是糖类家族 (CH2O)x 的成员，则一律成立' },
+    { label: '合成', text: '压到同一条边上的一组相邻方块一次合成一个，产物是这一整组的原子之和' },
+    { label: '合成条件', text: '整组的组成能作为产物出现即可，中途不需要每一步都成立；若它就是糖类家族 (CH2O)x 的一员，则一律成立' },
     { label: '撤销', text: undoRule(config, world) },
   ];
   const policy = levelPolicyKeyOf(library);
@@ -138,11 +142,9 @@ function combineGroup(config, world, library) {
 /**
  * Build the group that explains which substances stay and which expire.
  *
- * Every substance that cannot be kept disappears on its own. That is not the same set as the one a
- * level policy narrows: a radical is real chemistry that will not sit still, so it appears under
- * every policy and leaves on the countdown, while a level whose policy refuses what chemistry has
- * never had only removes the second kind. Both facts are stated, because a panel that said a level
- * never sees a composition without a structure would be describing a rule the round does not play.
+ * A substance the board cannot hold is unstable, and a level may go further and refuse to bring one
+ * into being at all — in which case there is no countdown to describe, and saying one would describe
+ * a rule that never runs.
  *
  * @param {object} config Configuration object.
  * @param {object} world World state of the configuration.
@@ -156,7 +158,7 @@ function stabilityGroup(config, world, library) {
   const countdown = `${tier}：出现即开始倒计时，每走一步减 ${decay}，归零就从棋盘上消失`;
   let spill;
   if (levelPolicyKeyOf(library) === 'spillOverUnproducible') {
-    spill = `${countdown}；此外化学上没有的组成不会出现，合不成的组合直接不发生`;
+    spill = '不稳定的组成被当作不存在，不会出现在棋盘上；这一关不会发生倒计时';
   } else if (key === 'disabled') {
     spill = '没有真实结构的组成不会出现';
   } else {
@@ -166,7 +168,9 @@ function stabilityGroup(config, world, library) {
     name: '物质与稳定',
     rows: [
       { label: '无结构物质', text: spill },
-      { label: '稳定物质', text: '元素单质与糖类家族不带倒计时，不会自己消失' },
+      // Every substance the board can hold is stable, not only the elements and the sugar family:
+      // naming two of the three groups would describe a rule the round does not play.
+      { label: '稳定物质', text: '单原子、糖类家族与已知的稳定分子（水、氧气、二氧化碳、甲烷这类）不带倒计时，不会自己消失' },
       {
         label: '可用物质',
         text: `这一局启用 ${world.elements.join(' · ')}，共 ${library.substances.length} 种物质`,

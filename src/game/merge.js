@@ -2,26 +2,25 @@
  * Line combination.
  *
  * A move first packs every line towards the sliding edge, then combines what is left. The
- * resolution rule is fixed and carries no configuration, because whether two substances combine
- * is decided by the substances themselves: the product is the element wise sum, and it is allowed
- * to exist exactly when the library holds that composition or the composition is a target ladder
- * member deeper than the enumerated range. See `core/combining.js`.
+ * resolution rule is fixed and carries no configuration, because whether a run of cells combines is
+ * decided by the substances themselves: the product is the element wise sum of the whole run, and it
+ * is allowed to exist exactly when the library holds that composition or the composition is a target
+ * ladder member deeper than the enumerated range. See `core/combining.js`.
  *
  * What is left to decide is the order, and that follows from the sliding direction alone:
  *
  * - the scan starts at the edge the tiles travel towards, so the cells nearest that edge are
  *   combined first and a product always lands on that side;
- * - at every position the longest run is tried first: four adjacent cells folded into one, then
- *   three, then two. A shorter run is used only when the longer one cannot be folded all the way
- *   through, which is what a world missing an intermediate composition forces.
+ * - at every position the longest run is tried first: four adjacent cells into one, then three, then
+ *   two. A shorter run is used only when the longer one cannot come into being as a whole, which is
+ *   what a world with no molecule for that sum forces.
  *
- * Folding a run combines its first two cells, then combines that product with the next cell, and
- * so on, so every step remains a two-into-one combination that conserves atoms. A product that is
- * still followed by more cells can fold again, which is a new run and gets the same four / three /
- * two treatment.
+ * A run is resolved in one step: its cells are summed and the sum is judged once, so no composition
+ * in between has to exist. After a fold the scan continues one cell past the product, and the rest
+ * of the line gets the same four / three / two treatment.
  */
 
-import { combineForPlay, foldRun } from '../core/combining.js';
+import { combineRun } from '../core/combining.js';
 
 /** Longest run of adjacent cells that one fold may consume. */
 export const MAX_FOLD_CELLS = 4;
@@ -48,7 +47,7 @@ export function resolveLine(tiles, context) {
 
     for (let length = longest; length >= 2; length -= 1) {
       const run = working.slice(cursor, cursor + length);
-      const productIndex = foldRun(context.library, run.map((tile) => tile.substance), combineForPlay);
+      const productIndex = combineRun(context.library, run.map((tile) => tile.substance));
       if (productIndex === null) continue;
 
       const product = context.makeTile(productIndex, {

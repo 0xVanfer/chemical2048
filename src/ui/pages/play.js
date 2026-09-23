@@ -23,7 +23,7 @@ import { createDoubleTapDetector } from '../double-tap.js';
 import { dismissHint } from '../hints.js?v=20260923-2';
 import { createHud } from '../hud.js?v=20260923-1';
 import { lessonBlock } from '../lesson-block.js?v=20260922-2';
-import { roundRules, rulesBlock } from '../round-rules.js?v=20260923-3';
+import { roundRules, rulesBlock } from '../round-rules.js?v=20260923-6';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;
@@ -46,6 +46,7 @@ const KEY_DIRECTIONS = Object.freeze({
  * @param {object} input.api Application controller.
  * @param {() => void} input.onOpenSettings Navigates to the settings page.
  * @param {() => void} input.onOpenHome Navigates back to the menu.
+ * @param {() => void} input.onOpenLevels Navigates to the level catalogue.
  * @returns {{ render: () => void, layout: () => void, activate: () => void, deactivate: () => void }} Page.
  */
 export function createPlayPage(input) {
@@ -85,12 +86,19 @@ export function createPlayPage(input) {
   /**
    * Rebuild the toolbar with the actions that belong to the running round.
    *
+   * Three actions, and each one does something the other two cannot. Undo takes back a step. The
+   * level list replaces the round without a detour through the menu, which is where a player who
+   * wants another level is going anyway. A new round restarts the same configuration, which is the
+   * only reset a round has: restarting the same configuration a second way would be the same action
+   * under a second name.
+   *
+   * Undo is disabled when there is nothing to undo, which is the normal state of a finite level: its
+   * configuration keeps no history, because undoing would hand back the atoms of a tile that ran out
+   * of steps, and that loss is the whole difficulty of the mode.
+   *
    * @returns {void}
    */
   function buildToolbar() {
-    // Undo is disabled when there is nothing to undo, which is the normal state of a finite level:
-    // its configuration keeps no history, because undoing would hand back the atoms of a tile that
-    // ran out of steps, and that loss is the whole difficulty of the mode.
     const undoable = api.game.history.length > 0;
     elements.toolbar.replaceChildren(
       el('button', {
@@ -98,7 +106,11 @@ export function createPlayPage(input) {
         attrs: { type: 'button', disabled: !undoable && 'disabled' },
         on: { click: () => api.undo() },
       }),
-      el('button', { text: '重开', attrs: { type: 'button' }, on: { click: () => api.restart() } }),
+      el('button', {
+        text: '选关',
+        attrs: { type: 'button' },
+        on: { click: () => input.onOpenLevels() },
+      }),
       el('button', {
         text: '新的一局',
         class: 'primary',
@@ -275,7 +287,6 @@ export function createPlayPage(input) {
         return;
       }
       if (key === 'u' || key === 'U') api.undo();
-      if (key === 'r' || key === 'R') api.restart();
     });
   }
 

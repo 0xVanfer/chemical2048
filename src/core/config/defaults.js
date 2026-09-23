@@ -289,7 +289,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'finite03',
     name: '有限·二碳·三步不产渣',
-    summary: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
+    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
     ...finiteLevel({
       targetX: 2,
       supplyScale: 5,
@@ -300,7 +300,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'finite04',
     name: '有限·三碳·三步不产渣',
-    summary: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
+    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
     ...finiteLevel({
       targetX: 3,
       supplyScale: 6.67,
@@ -311,7 +311,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'finite05',
     name: '有限·四碳·三步不产渣',
-    summary: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
+    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
     ...finiteLevel({
       targetX: 4,
       supplyScale: 5,
@@ -446,7 +446,7 @@ export const PRESETS = Object.freeze([
     summary: '全部物质都能参与合成，产物也能继续参与合成',
     ...finiteLevel({
       targetX: 21,
-      supplyScale: 4,
+      supplyScale: 5,
       otherStatus: 'unstable5',
       policy: 'all',
     }),

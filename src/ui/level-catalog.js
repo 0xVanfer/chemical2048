@@ -19,7 +19,7 @@
 
 import { scaleOfStocks, targetAtoms } from '../core/config/index.js';
 import { buildAssets } from '../core/config/assets.js';
-import { describeLevelPolicy } from '../core/reaction-policy.js';
+import { describeLevelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js';
 import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
 import { isFiniteWorld, createWorld } from '../core/world.js';
 import { listPresets, presetConfig } from '../core/config/index.js';
@@ -97,6 +97,9 @@ export function readFiniteLevels(currentConfigId) {
         scale: scaleOfStocks(config.world?.stocks, world.targetX),
         tier: tierText(config),
         policy: describeLevelPolicy(library),
+        // The key is what decides whether the level has a countdown at all, while the label is what a
+        // reader sees: a level that cannot bring an unstable composition into being never runs one.
+        policyKey: levelPolicyKeyOf(library),
         best: Number.isFinite(record?.steps) ? record.steps : null,
         current: currentConfigId === preset.id,
       };

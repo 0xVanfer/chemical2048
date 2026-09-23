@@ -380,7 +380,7 @@ test('启动后进入游戏页并渲染棋盘、信息区与对局工具栏', ()
   assert.equal(stepCount(), 0);
 
   const toolbar = environment.byId.get('toolbar');
-  for (const label of ['撤销', '重开', '新的一局']) {
+  for (const label of ['撤销', '选关', '新的一局']) {
     buttonByLabel(toolbar, label);
   }
   // The boot note (#boot-note) is removed before the first frame, otherwise a loading line would
@@ -407,7 +407,31 @@ test('对局工具栏里不出现任何配置入口', () => {
   for (const forbidden of ['默认配置', '导入导出', '物质库', '反应表', 'UGC', '调试面板']) {
     assert.equal(labels.includes(forbidden), false, `对局工具栏不得出现配置入口「${forbidden}」`);
   }
-  assert.deepEqual(labels, ['撤销', '重开', '新的一局']);
+  assert.deepEqual(labels, ['撤销', '选关', '新的一局']);
+});
+
+test('对局底栏的「选关」直接进入关卡目录，不必先回主页', () => {
+  assertSurface('play');
+  buttonByLabel(environment.byId.get('toolbar'), '选关').click();
+  const levels = assertSurface('levels');
+  assert.ok(levels.querySelectorAll('.level-card').length > 0, '选关应当直接列出全部关卡');
+  // Back means the board that offered it, so the detour through the menu is gone; and looking costs
+  // nothing, because the round that was running is still the one that comes back.
+  const stepBefore = stepCount();
+  barButton('对局').click();
+  assertSurface('play');
+  assert.equal(stepCount(), stepBefore, '看一眼关卡目录不得改动这一局');
+});
+
+test('从主页进入关卡目录时，返回指向主页', () => {
+  openMenu();
+  const levels = openLevels();
+  assert.ok(levels, '主页应当能进入关卡目录');
+  barButton('主页').click();
+  assertSurface('home');
+  // Left on the board, which is where every later case in this file expects to find the application.
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  assertSurface('play');
 });
 
 test('对局进行中应用栏保持为空，导航控件不会出现在棋盘上方', () => {
@@ -1003,8 +1027,6 @@ test('对局过程中不出现任何信息提示', () => {
   );
   buttonByLabel(environment.byId.get('toolbar'), '撤销').click();
   assert.equal(toasts().length, 0, '撤销也不得弹出通知气泡');
-  buttonByLabel(environment.byId.get('toolbar'), '重开').click();
-  assert.equal(toasts().length, 0, '重开也不得弹出通知气泡');
   buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
   assert.equal(toasts().length, 0, '开始新的一局也不得弹出通知气泡');
 });
@@ -1301,4 +1323,60 @@ test('调试面板的配置项按分组浏览，不再是一张三屏长的表',
   assert.equal(panel?.getAttribute('role'), 'tabpanel', '应当有一个标记为 tabpanel 的分组内容面板');
   assert.equal(panel?.getAttribute('id'), 'debug-entries');
   assert.equal(other.getAttribute('aria-controls'), 'debug-entries', '每个分组按钮应当指向内容面板');
+});
+
+test('无尽入口说的是开始还是继续，取决于那一局还在不在', async () => {
+  await bootApp(presetConfig('finite01'));
+  /** The endless entry of the menu, found by the word both of its wordings share. */
+  const endlessButton = () => {
+    const button = assertSurface('home').querySelectorAll('button')
+      .find((node) => node.textContent.includes('无尽'));
+    assert.ok(button, '主页应当提供无尽玩法入口');
+    return button;
+  };
+
+  // A level is loaded and no endless round has ever been played, so there is nothing to come back to.
+  levelCard('finite01').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  assertSurface('home');
+  assert.equal(endlessButton().textContent.trim(), '开始无尽', '没有存过无尽对局时，入口是开始');
+  assert.match(assertSurface('home').collectText(), /载入标准预设/, '入口要说明会载入标准预设');
+
+  // Play the endless round: it is stored as it is played, which is what the menu has to read.
+  endlessButton().click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  let moved = false;
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    environment.window.dispatch('keydown', { key });
+    if (stepCount() > 0) {
+      moved = true;
+      break;
+    }
+  }
+  assert.ok(moved, '至少有一个方向应当推进步数');
+  const steps = stepCount();
+
+  // Back into the level: the menu is now standing in a level while an endless round is stored, which
+  // is the state its wording used to get wrong — it promised to start what pressing it continues.
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  levelCard('finite01').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  buttonByLabel(environment.byId.get('hud'), '主页').click();
+  assertSurface('home');
+  assert.equal(endlessButton().textContent.trim(), '继续无尽', '存过一局之后，入口必须说明是继续');
+  assert.match(
+    assertSurface('home').collectText(),
+    /还留着一局没走完/,
+    '入口应当说明那一局还在',
+  );
+
+  // And what it says is what it does: the round that comes back is the one that was being played.
+  endlessButton().click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.equal(stepCount(), steps, '「继续无尽」必须真的回到那一局');
 });

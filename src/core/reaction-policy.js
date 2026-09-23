@@ -12,12 +12,11 @@
  * Four policies are defined, each naming a class of substances and what stops happening to it:
  *
  * - `all`: nothing is narrowed, every substance behaves as its status says;
- * - `spillOverUnproducible`: a composition chemistry does not have at all cannot be produced. A
- *   combination into mere spill-over — H8O4, HO3, C2H8O2 and the rest of what enumerating the
- *   element limits produces — simply does not happen, so the tiles involved stay where they are and
- *   keep their atoms. A reactive species is a different case and is not touched: hydroxyl, a radical
- *   or a ketene is a real species, so it can be produced, and it is unstable, so it has to be folded
- *   into something else before it runs out;
+ * - `spillOverUnproducible`: a composition the board cannot hold cannot be produced. The rule reads
+ *   the game's notion of existence, in which an unstable substance does not exist, so what it
+ *   refuses is every unstable composition — the counting artifacts enumeration produces and the real
+ *   species that cannot be stored alike. Nothing is lost by that: a combination is judged on the
+ *   whole run at once, so H + O + H still becomes water even though H + O on its own does nothing;
  * - `spillOverInert`: such a composition can still be produced, but cannot react. It appears, it runs
  *   out of steps, and it leaves, and it can never be folded into anything else, so the atoms on it are
  *   lost. This is the harshest of the four: the supply is spent whether or not anything is built;
@@ -29,7 +28,7 @@
  * a policy that made them unusable would describe a board that cannot move at all.
  */
 
-import { isRealSpecies } from './status-policy.js';
+import { existsInGame } from './status-policy.js';
 import { isKnownStructure } from './known-structures.js';
 import { canBeProductWithStatus, STATUS } from './status.js';
 
@@ -50,15 +49,15 @@ export const LEVEL_POLICIES = Object.freeze([
   },
   {
     key: 'spillOverUnproducible',
-    label: '不存在的组成合不出来',
-    summary: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
+    label: '不稳定物质不能出现',
+    summary: '不稳定的组成被当作不存在，不能作为产物出现在棋盘上；整段线路的总组成成立时仍然一次合成',
     effect: 'product',
     target: 'spillOver',
   },
   {
     key: 'spillOverInert',
-    label: '不存在的组成不可合成',
-    summary: '化学上没有的组成不能参与合成，只能留在棋盘上等到过期',
+    label: '不稳定物质不能再合成',
+    summary: '不稳定的组成可以出现，但出现之后不能再参与合成，只能等到过期，原子随它一起消失',
     effect: 'react',
     target: 'spillOver',
   },
@@ -87,26 +86,25 @@ export function levelPolicy(key) {
 /**
  * Check whether a policy wants a specific substance to change.
  *
- * The question is asked about the composition, not about the record's current flags, so it answers
- * the same way before and after a policy has been applied and can therefore be used to recognise a
- * policy from the flags it produced.
+ * The question is asked about the composition's standing in the game, not about the record's current
+ * flags, so it answers the same way before and after a policy has been applied and can therefore be
+ * used to recognise a policy from the flags it produced.
  *
- * The two spill-over policies ask whether chemistry has the composition at all rather than whether it
- * can be stored. A radical is a real species that cannot be kept, so it is left alone by both; what
- * they narrow is the compositions enumeration produces and chemistry does not have.
+ * The two spill-over policies ask whether the game has the substance at all, and in this game a
+ * substance the board cannot hold does not exist: instability is what absence looks like, so a
+ * radical is narrowed by them exactly like a counting artifact is.
  *
  * @param {string} policy Policy key.
  * @param {object} substance Substance record.
- * @param {string[]} elements Active element set.
  * @returns {boolean} True when the policy changes this substance.
  */
-export function isTargetedBy(policy, substance, elements) {
+export function isTargetedBy(policy, substance) {
   const entry = levelPolicy(policy);
   if (!entry || entry.effect === 'none') return false;
   if (!substance) return false;
   // A single atom is the raw material of every level, so no policy touches it.
   if (substance.atoms <= 1) return false;
-  if (entry.target === 'spillOver') return !isRealSpecies(substance.counts, elements);
+  if (entry.target === 'spillOver') return !existsInGame(substance);
   if (entry.target === 'knownMolecule') {
     if (substance.familyX > 0) return false;
     return isKnownStructure(substance.key);
@@ -131,7 +129,7 @@ export function applyLevelPolicy(library, policy = 'all') {
   if (entry.effect === 'none') return [];
   const changed = [];
   for (const substance of library.substances) {
-    if (!isTargetedBy(policy, substance, library.elements)) continue;
+    if (!isTargetedBy(policy, substance)) continue;
     if (entry.effect === 'react') {
       if (substance.canReact === false) continue;
       substance.canReact = false;
@@ -167,7 +165,7 @@ export function levelPolicyKeyOf(library) {
   for (const policy of LEVEL_POLICIES) {
     if (policy.effect === 'none') continue;
     const expected = library.substances.filter(
-      (substance) => isTargetedBy(policy.key, substance, library.elements),
+      (substance) => isTargetedBy(policy.key, substance),
     );
     const matches = expected.length === flagged.length && expected.every((substance) => {
       if (policy.effect === 'react') return substance.canReact === false;

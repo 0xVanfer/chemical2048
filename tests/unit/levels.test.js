@@ -24,8 +24,7 @@ import {
   validateConfigAssets,
 } from '../../src/core/config/index.js';
 import { MAX_STOCK } from '../../src/core/config/registry/groups/world.js';
-import { combineForPlay, combineProduct } from '../../src/core/combining.js';
-import { combineOutcome } from '../../src/core/combining.js';
+import { combineOutcome, combineProduct, combineRun, combineRunOutcome } from '../../src/core/combining.js';
 import { familyCounts, materializeSubstance } from '../../src/core/library.js';
 import {
   applyLevelPolicy,
@@ -35,7 +34,7 @@ import {
   LEVEL_POLICY_KEYS,
   levelPolicyKeyOf,
 } from '../../src/core/reaction-policy.js';
-import { hasRealStructure, isRealSpecies } from '../../src/core/status-policy.js';
+import { hasRealStructure, isUnstableStatus } from '../../src/core/status-policy.js';
 
 /** Parameters shared by the level used in the tests. */
 const SPEC = Object.freeze({ targetX: 6, supplyScale: 3, otherStatus: 'unstable3' });
@@ -106,43 +105,45 @@ test('全部物质可合成时不做任何改动', () => {
   assert.equal(describeLevelPolicy(library), '全部物质可合成');
 });
 
-test('不存在的组成不可合成：真实物种、单原子与糖不受影响，台阶照旧能搭', () => {
+test('不稳定物质不能再合成：单原子、糖与已知分子保留，台阶照旧能搭', () => {
   const { library } = levelOf({ ...SPEC, policy: 'spillOverInert' });
-  const alien = library.substances.filter(
-    (substance) => substance.atoms > 1 && !isRealSpecies(substance.counts, library.elements),
+  const unstable = library.substances.filter(
+    (substance) => substance.atoms > 1 && isUnstableStatus(substance.status),
   );
-  assert.ok(alien.length > 0, '物质库里必须有组合溢出的物质');
-  for (const substance of alien) {
-    assert.equal(substance.canReact, false, `${substance.key} 化学上没有这个组成，必须不能参与合成`);
+  assert.ok(unstable.length > 0, '物质库里必须有组合溢出的物质');
+  for (const substance of unstable) {
+    assert.equal(substance.canReact, false, `${substance.key} 不稳定，必须不能参与合成`);
     assert.equal(substance.canBeProduct, true, `${substance.key} 仍然可以合成出来`);
   }
-  // A reactive species is real chemistry that cannot be stored, so this policy leaves it alone:
-  // hydroxyl has to stay foldable, otherwise H + O + H could never reach water.
-  for (const key of ['C', 'H', 'O', 'H2O', 'CO2', 'CH2O', 'C2H4O2', 'HO', 'CH3', 'C2H2O']) {
+  // Everything the board can hold keeps its permission: the elements, the known molecules and the
+  // sugar ladder are what such a level is built from.
+  for (const key of ['C', 'H', 'O', 'H2O', 'CO2', 'CH4', 'CH2O', 'C2H4O2', 'C6H12O6']) {
     assert.notEqual(library.byFormula.get(key).canReact, false, `${key} 必须仍然可以参与合成`);
   }
-  assert.equal(describeLevelPolicy(library), '不存在的组成不可合成');
-  // The sugar is still reachable through the structures the world does have: C + H2O -> CH2O.
+  assert.equal(describeLevelPolicy(library), '不稳定物质不能再合成');
+  // The sugar is still reachable through the molecules the world does have: C + H2O -> CH2O.
   assert.notEqual(combineProduct(library, library.index.get('C'), library.index.get('H2O')), null);
 });
 
-test('不存在的组成合不出来：凭空才算的组合直接不发生', () => {
+test('不稳定物质不能出现：不稳定组成不出现，整段的组成成立就一次合成', () => {
   const { library } = levelOf({ ...SPEC, policy: 'spillOverUnproducible' });
   const alien = library.byFormula.get('CH6O');
-  assert.equal(alien.canBeProduct, false, '化学上没有这个组成，不能作为产物');
+  assert.equal(alien.canBeProduct, false, '不稳定的组成不能作为产物出现');
   assert.notEqual(alien.canReact, false, '它仍然可以参与合成');
-  // Methane plus water adds up to CH6O: more hydrogen than methanol can hold, so chemistry has no
-  // such species and the pair cannot combine at all.
+  // Methane plus water adds up to CH6O: more hydrogen than methanol can hold, so the pair cannot
+  // combine at all.
   assert.equal(combineOutcome(library, library.index.get('CH4'), library.index.get('H2O')), null);
-  // A reactive species is real chemistry, so it is not what the policy narrows: hydroxyl comes into
-  // being, which is what makes H + O + H a way to water.
-  const hydroxyl = combineOutcome(library, library.index.get('H'), library.index.get('O'));
-  assert.notEqual(hydroxyl, null, 'H + O 是羟基自由基，必须可以合成');
-  assert.equal(hydroxyl.key, 'HO');
-  assert.notEqual(combineOutcome(library, library.index.get('HO'), library.index.get('H')), null);
-  // A pair whose sum the world does have is unaffected.
+  // Hydroxyl is unstable, so in this level it does not exist and H + O on its own does nothing…
+  assert.equal(combineOutcome(library, library.index.get('H'), library.index.get('O')), null);
+  // …but the run is judged as a whole, so the same three tiles are water in one step.
+  const water = combineRunOutcome(
+    library,
+    [library.index.get('H'), library.index.get('O'), library.index.get('H')],
+  );
+  assert.equal(water?.key, 'H2O', 'H + O + H 必须一次合成水');
+  // A pair whose sum the world does hold is unaffected.
   assert.notEqual(combineOutcome(library, library.index.get('C'), library.index.get('H2O')), null);
-  assert.equal(describeLevelPolicy(library), '不存在的组成合不出来');
+  assert.equal(describeLevelPolicy(library), '不稳定物质不能出现');
 });
 
 test('已知小分子不可合成：糖链与单原子保留', () => {
@@ -165,7 +166,7 @@ test('每种策略都让目标糖保持可达', () => {
     // The ladder itself never depends on the policy: two members always add up to the next one.
     const left = materializeSubstance(library, familyCounts(library.elements, 3).at(-1));
     const right = materializeSubstance(library, familyCounts(library.elements, 3).at(-1));
-    assert.notEqual(combineForPlay(library, left, right), null, `${key} 下阶梯必须仍然可以继续合成`);
+    assert.notEqual(combineRun(library, [left, right]), null, `${key} 下阶梯必须仍然可以继续合成`);
   }
 });
 
@@ -207,7 +208,7 @@ test('导入的配置可以还原出它用的是哪一条策略', () => {
     assert.equal(levelPolicyKeyOf(library), entry.key);
   }
   const { library } = levelOf(SPEC);
-  const targeted = library.substances.filter((substance) => isTargetedBy('all', substance, library.elements));
+  const targeted = library.substances.filter((substance) => isTargetedBy('all', substance));
   assert.deepEqual(targeted, []);
 });
 

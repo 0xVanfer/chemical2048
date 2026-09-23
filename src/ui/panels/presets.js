@@ -37,7 +37,7 @@ export function createPresetPanel(app, context) {
   ]));
 
   body.push(el('p.hint', {
-    text: '内置默认配置只提供名称与哈希，物质库由参数枚举生成。选择任意预设会立即替换当前配置并重开一局。',
+    text: '内置默认配置只提供名称与哈希，物质库由参数枚举生成。选择任意预设会立即替换当前配置并开始新的一局。',
   }));
 
   const presetGrid = el('div.preset-grid');

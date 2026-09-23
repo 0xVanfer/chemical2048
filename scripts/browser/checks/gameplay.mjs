@@ -58,15 +58,161 @@ export async function checkGameplay(client, ctx) {
   for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowUp', 38]]) {
     await pressKey(client, key, code);
   }
-  for (const label of ['撤销', '重开', '新的一局']) {
+  for (const label of ['撤销', '新的一局']) {
     await clickButton(client, label);
   }
   const noisy = await evaluate(client, `document.querySelectorAll('.toast').length`);
   if (noisy !== 0) problems.push(`对局操作产生了 ${noisy} 条通知，对局过程中不得出现信息提示`);
   steps.push('对局操作后的通知数量：0');
 
+  await checkLevelEntryFromRound(client, ctx);
+  await checkEndlessEntry(client, ctx);
   await checkLessonOnDoubleTap(client, ctx);
   await checkRoundRules(client, ctx);
+}
+
+/**
+ * Enter the level list from the round itself and come back.
+ *
+ * The board offers the level list directly, so a player who wants another level does not have to pass
+ * through the menu. Looking at the list must not cost the round that is being played: the step count
+ * is compared before and after, and the way back is the one a player would take.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @param {{problems: string[], steps: string[]}} ctx Check context.
+ * @returns {Promise<void>} Resolves when the round was reached again.
+ */
+async function checkLevelEntryFromRound(client, ctx) {
+  const { problems, steps } = ctx;
+  const stepBefore = await readStep(client);
+  if (!await clickButton(client, '选关')) {
+    problems.push('对局底栏找不到「选关」入口');
+    return;
+  }
+  const levels = await evaluate(client, `
+    (() => ({
+      shown: !document.getElementById('view-levels').hidden,
+      playHidden: document.getElementById('view-play').hidden,
+      cards: document.querySelectorAll('#view-levels .level-card').length,
+    }))()
+  `);
+  if (!levels.shown) problems.push('点「选关」没有进入关卡目录');
+  if (!levels.playHidden) problems.push('进入关卡目录后对局界面仍然显示');
+  if (levels.cards < 3) problems.push(`关卡目录只列出 ${levels.cards} 关`);
+  steps.push(`选关：直接进入关卡目录，列出 ${levels.cards} 关`);
+  await screenshot(client, 'phone-levels-from-round');
+
+  // Back the way a player would: the list came from the board, so its bar leads back to the board,
+  // and choosing a level and changing your mind then costs one click and no detour through the menu.
+  if (!await clickButton(client, '对局')) problems.push('从对局进入的关卡页，返回应指向对局');
+  const returned = await evaluate(client, `!document.getElementById('view-play').hidden`);
+  if (!returned) problems.push('从关卡目录回来没有回到对局');
+  const stepAfter = await readStep(client);
+  if (stepAfter !== stepBefore) problems.push(`看一眼关卡目录就改了步数：${stepBefore} → ${stepAfter}`);
+}
+
+/**
+ * Check that the endless entry of the menu says what pressing it will do.
+ *
+ * Whether entering the endless mode starts a round or continues one is a fact about the round rather
+ * than about the mode, and the menu used to read it from the mode: standing in a level with an
+ * endless round stored, the card promised to start and the button continued. The wording is therefore
+ * read in both states — while the endless round is the one being played, and from a level — and the
+ * entry is finally taken to see that it lands on the round it said it would.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @param {{problems: string[], steps: string[]}} ctx Check context.
+ * @returns {Promise<void>} Resolves when the endless round was reached again.
+ */
+async function checkEndlessEntry(client, ctx) {
+  const { problems, steps } = ctx;
+  // One move first: a round that has been played is a round the menu has something to continue.
+  for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40]]) {
+    await pressKey(client, key, code);
+  }
+  const stepBefore = await readStep(client);
+
+  // How the menu words the endless entry right now.
+  const wording = () => evaluate(client, `
+    (() => {
+      const card = [...document.querySelectorAll('#view-home .mode-card')]
+        .find((node) => node.textContent.includes('无尽玩法'));
+      if (!card) return null;
+      return {
+        label: card.querySelector('button')?.textContent.trim() ?? '',
+        hint: card.querySelector('.hint-inline')?.textContent.trim() ?? '',
+      };
+    })()
+  `);
+
+  if (!await clickButton(client, '主页')) {
+    problems.push('对局信息区找不到「主页」入口');
+    return;
+  }
+  const onEndless = await wording();
+  if (onEndless?.label !== '继续无尽') {
+    problems.push(`棋盘上正在玩无尽玩法，入口却写着「${onEndless?.label ?? '（找不到入口）'}」`);
+  }
+
+  // Now the state the wording used to get wrong: standing in a level, with an endless round stored.
+  const opened = await evaluate(client, `
+    (() => {
+      const button = [...document.querySelectorAll('#view-home button')]
+        .find((node) => node.textContent.trim() === '选择关卡');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()
+  `);
+  if (!opened) {
+    problems.push('主页找不到「选择关卡」入口');
+    return;
+  }
+  await new Promise((done) => setTimeout(done, 320));
+  const picked = await evaluate(client, `
+    (() => {
+      const card = document.querySelector('#view-levels .level-card');
+      if (!card) return false;
+      card.click();
+      return !document.getElementById('view-play').hidden;
+    })()
+  `);
+  if (!picked) {
+    problems.push('从主页进不了关卡，无法检查无尽入口的文案');
+    return;
+  }
+  await clickButton(client, '主页');
+  const fromLevel = await wording();
+  if (fromLevel?.label !== '继续无尽') {
+    problems.push(
+      `从关卡回主页时，无尽入口写着「${fromLevel?.label ?? '（找不到入口）'}」；那一局还在，应当是继续`,
+    );
+  }
+  if (!String(fromLevel?.hint ?? '').includes('标准预设')) {
+    problems.push(`无尽入口没有说明会载入标准预设：${fromLevel?.hint || '（没有说明）'}`);
+  }
+  steps.push(`无尽入口：棋盘上「${onEndless?.label ?? '—'}」，从关卡回主页「${fromLevel?.label ?? '—'}」`);
+  await screenshot(client, 'phone-endless-entry');
+
+  // And it does what it said: the round that comes back is the one that was being played.
+  const returned = await evaluate(client, `
+    (() => {
+      const button = [...document.querySelectorAll('#view-home button')]
+        .find((node) => node.textContent.includes('无尽'));
+      if (!button) return false;
+      button.click();
+      return !document.getElementById('view-play').hidden;
+    })()
+  `);
+  if (!returned) {
+    problems.push('从主页进不去无尽玩法');
+    return;
+  }
+  const stepAfter = await readStep(client);
+  if (stepAfter !== stepBefore) {
+    problems.push(`入口说继续，却没有回到那一局：步数 ${stepBefore} → ${stepAfter}`);
+  }
+  steps.push(`无尽入口说的是继续，也确实回到了 ${stepAfter} 步的那一局`);
 }
 
 /**

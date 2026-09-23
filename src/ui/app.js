@@ -36,7 +36,6 @@ import {
   debugSpawn as placeSubstance,
   move as applyMove,
   relinkTiles,
-  restart as restartGame,
   restoreState,
   snapshotState,
   undo as undoMove,
@@ -47,9 +46,9 @@ import { showHint } from './hints.js?v=20260923-2';
 import { copyText, el } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
-import { createHomePage } from './pages/home.js?v=20260923-2';
-import { createLevelsPage } from './pages/levels.js?v=20260923-1';
-import { createPlayPage } from './pages/play.js?v=20260923-2';
+import { createHomePage } from './pages/home.js?v=20260923-3';
+import { createLevelsPage } from './pages/levels.js?v=20260923-4';
+import { createPlayPage } from './pages/play.js?v=20260923-3';
 import { createSettingsPage } from './pages/settings.js?v=20260923-2';
 import { createRouter } from './router.js';
 import { createShell } from './shell.js?v=20260922-4';
@@ -62,7 +61,11 @@ const app = {
   game: null,
   configId: '',
   presetKey: 'custom',
+  // The surface the current one was entered from, which is what "back" means on a page that can be
+  // reached both from the menu and from the board.
+  hereFrom: null,
   shell: null,
+  routeName: null,
   pages: {
     home: null,
     levels: null,
@@ -339,17 +342,6 @@ function undo() {
 }
 
 /**
- * Restart the round with a new seed.
- *
- * @returns {void}
- */
-function restart() {
-  restartGame(app.game, makeSeed());
-  persist();
-  render();
-}
-
-/**
  * Start a brand new round.
  *
  * @returns {void}
@@ -412,7 +404,6 @@ const api = {
   recomputeHash,
   slide,
   undo,
-  restart,
   newRound,
   debugSpawn,
   boardText,
@@ -441,6 +432,10 @@ const api = {
  * @returns {void}
  */
 function showRoute(route) {
+  // Recorded before the surface renders, so a page that draws its own way back can name where the
+  // player came from.
+  app.hereFrom = app.routeName ?? null;
+  app.routeName = route.name;
   const views = {
     home: document.getElementById('view-home'),
     levels: document.getElementById('view-levels'),
@@ -669,6 +664,9 @@ function boot() {
       api,
       onOpenSettings: () => app.router.go({ name: 'settings', section: null }),
       onOpenHome: () => app.router.go({ name: 'home', section: null }),
+      // Choosing a level is reached from the board itself: a player who wants another level does not
+      // have to pass through the menu to get there.
+      onOpenLevels: () => app.router.go({ name: 'levels', section: null }),
     });
     app.pages.settings = createSettingsPage({
       api,
@@ -682,6 +680,9 @@ function boot() {
       shell: app.shell,
       startLevel,
       navigate: (route) => app.router.go(route),
+      // The level list is reached from the menu and from the board, so it has to know which of the
+      // two it came from to offer the way back that actually goes there.
+      origin: () => app.hereFrom,
     });
     app.pages.home = createHomePage({
       api,

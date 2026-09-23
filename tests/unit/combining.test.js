@@ -1,11 +1,12 @@
 /**
  * Direct combination tests.
  *
- * The rule under test is the one that replaced the reaction table: a pair combines when the sum of
- * its reactants can come into being. Inside the enumerated range that means the library holds the
- * composition and allows it as a product; outside it, only a (CH2O)x composition is allowed, and it
- * comes into being at that moment. The ladder is the reason: it has no depth limit, and every other
- * large combination stays impossible.
+ * The rule under test is the one that replaced the reaction table: a run of adjacent cells combines
+ * when the sum of the whole run can come into being, and the run is judged once rather than two cells
+ * at a time. Inside the enumerated range that means the library holds the composition and allows it as
+ * a product; outside it, only a (CH2O)x composition is allowed, and it comes into being at that
+ * moment. The ladder is the reason: it has no depth limit, and every other large combination stays
+ * impossible.
  *
  * Two invariants are guarded here because breaking either is silent. The configuration hash only
  * covers the enumerated range, so a member that comes into being during a round must not change the
@@ -18,7 +19,13 @@ import { test } from 'node:test';
 
 import { encodeConfig } from '../../src/core/config/hash.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
-import { combineForPlay, combineOutcome, combineProduct, foldRun, listProducerPairs } from '../../src/core/combining.js';
+import {
+  combineOutcome,
+  combineProduct,
+  combineRun,
+  combineRunOutcome,
+  listProducerPairs,
+} from '../../src/core/combining.js';
 import { materializeSubstance } from '../../src/core/library.js';
 import { STATUS } from '../../src/core/status.js';
 
@@ -80,12 +87,49 @@ test('超过枚举范围：只有 (CH2O)x 可以出现，且不需要预先枚�
   assert.ok(deepest >= 6, '默认预设至少要枚举到葡萄糖');
 });
 
+test('整段一次判定：产物是整段之和，中途的组成不必存在', () => {
+  // The level refuses every unstable composition, so hydroxyl does not exist in it. Water is still
+  // reachable, because a run is judged as a whole: H + O + H sums to water and the two steps are
+  // never asked about.
+  const { library } = assetsFor('finite03');
+  const h = indexOf(library, 'H');
+  const o = indexOf(library, 'O');
+  assert.equal(combineRunOutcome(library, [h, o]), null, 'H + O 不是任何存在的物质，不能合成');
+  const water = combineRunOutcome(library, [h, o, h]);
+  assert.notEqual(water, null, 'H + O + H 必须一次合成水');
+  assert.equal(water.key, 'H2O');
+  assert.equal(water.index, indexOf(library, 'H2O'), '水在库里，判定应当直接给出它');
+
+  // The same holds for a whole run of four: the sum is the product.
+  const four = combineRunOutcome(library, [indexOf(library, 'C'), h, h, o]);
+  assert.equal(four?.key, 'CH2O', 'C + H + H + O 一次合成甲醛');
+
+  // A single cell is not a run.
+  assert.equal(combineRunOutcome(library, [h]), null);
+  assert.equal(combineRunOutcome(library, []), null);
+});
+
+test('整段判定与逐个相加得到同一个产物', () => {
+  // Folding is additive, so the sum of a run is what pairwise folding would have produced. The rule
+  // therefore only widens what is possible; it never changes what a combination makes.
+  const { library } = assetsFor();
+  const c = indexOf(library, 'C');
+  const h = indexOf(library, 'H');
+  const o = indexOf(library, 'O');
+  const second = combineRun(library, [h, h]);
+  const third = combineRun(library, [second, o]);
+  const whole = combineRunOutcome(library, [h, h, o]);
+  assert.equal(whole.key, library.substances[third].key, 'H + H + O 与逐次相加必须是同一个物质');
+  assert.equal(combineRunOutcome(library, [c, h, h, o]).key, 'CH2O');
+  assert.equal(combineRunOutcome(library, [c, h, o]).key, 'CHO');
+});
+
 test('阶梯没有深度上限：一层层相加可以一直往上', () => {
   const { library } = assetsFor();
   let current = indexOf(library, 'C6H12O6');
   const trail = ['C6H12O6'];
   for (let round = 0; round < 6; round += 1) {
-    const next = combineForPlay(library, current, indexOf(library, 'C6H12O6'));
+    const next = combineRun(library, [current, indexOf(library, 'C6H12O6')]);
     assert.notEqual(next, null, `第 ${round + 1} 次相加必须成立`);
     current = next;
     trail.push(library.substances[current].key);
@@ -110,9 +154,9 @@ test('阶梯没有深度上限：一层层相加可以一直往上', () => {
 
 test('落地是幂等的，且同一组合永远得到同一个物质', () => {
   const { library } = assetsFor();
-  const first = combineForPlay(library, indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6'));
+  const first = combineRun(library, [indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6')]);
   const size = library.substances.length;
-  const second = combineForPlay(library, indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6'));
+  const second = combineRun(library, [indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6')]);
   assert.equal(first, second, '重复落地必须返回同一个下标');
   assert.equal(library.substances.length, size, '重复落地不得重复添加物质');
   assert.equal(materializeSubstance(library, library.substances[first].counts), first);
@@ -120,7 +164,7 @@ test('落地是幂等的，且同一组合永远得到同一个物质', () => {
 
 test('深层的合成路径可以反查，与浅层一致', () => {
   const { library } = assetsFor();
-  const materialized = combineForPlay(library, indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6'));
+  const materialized = combineRun(library, [indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6')]);
   const pairs = listProducerPairs(library, materialized, { limit: 8 });
   assert.ok(pairs.length > 0, '造出来的物质必须能反查合成路径');
   for (const [first, second] of pairs) {
@@ -139,7 +183,7 @@ test('造出深层成员不改变配置 ID', () => {
   // Bring several members into being, then encode the very same configuration again.
   let current = indexOf(library, 'C6H12O6');
   for (let round = 0; round < 4; round += 1) {
-    current = combineForPlay(library, current, indexOf(library, 'C6H12O6'));
+    current = combineRun(library, [current, indexOf(library, 'C6H12O6')]);
   }
   assert.ok(library.substances.length > Object.keys(config.substances).length, '库应当已经比配置记录的更长');
   assert.equal(encodeConfig(config).id, before, '配置 ID 必须只描述枚举范围，不随运行时增长而改变');
@@ -157,7 +201,9 @@ test('纯判定不会在遍历库的过程中扩展库', () => {
       combineProduct(library, first, second);
     }
   }
+  const sugar = indexOf(library, 'C6H12O6');
+  // The dry run answers about the ladder member without bringing it into being.
+  assert.notEqual(combineRunOutcome(library, [sugar, sugar]), null);
+  assert.equal(combineRunOutcome(library, [sugar, sugar]).index, null);
   assert.equal(library.substances.length, size, '纯判定与落地判定必须是两个不同的入口');
-  assert.equal(foldRun(library, [indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6')], combineProduct), null);
-  assert.equal(library.substances.length, size);
 });

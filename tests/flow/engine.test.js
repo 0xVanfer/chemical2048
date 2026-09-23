@@ -13,12 +13,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { analyzeConfiguration } from '../../src/core/analysis.js';
-import { combineProduct } from '../../src/core/combining.js';
+import { combineProduct, combineRun, combineRunOutcome } from '../../src/core/combining.js';
 import { addCounts } from '../../src/core/formula.js';
 import { assetsOf, presetConfig } from '../../src/core/config/index.js';
 import { materializeSubstance, familyCounts } from '../../src/core/library.js';
 import { describeWorld } from '../../src/core/world.js';
-import { isRealSpecies } from '../../src/core/status-policy.js';
+import { isUnstableStatus } from '../../src/core/status-policy.js';
 import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
 import { Rng } from '../../src/core/rng.js';
 import { STATUS } from '../../src/core/status.js';
@@ -30,12 +30,11 @@ import {
   debugPlacementReason,
   debugSpawn,
   gameSummary,
-  hasReactionPair,
+  hasCombinableRun,
   legalMoves,
   makeTile,
   move,
   relinkTiles,
-  restart,
   restoreState,
   retargetTile,
   snapshotState,
@@ -227,7 +226,7 @@ test('棋盘占满且没有任何可合成对时对局继续', () => {
     game.board.cells[index] = makeTile(game, game.library.index.get('H2O'));
   }
   assert.equal(isFull(game.board), true);
-  assert.equal(hasReactionPair(game), false);
+  assert.equal(hasCombinableRun(game), false);
   assert.equal(legalMoves(game).length, 0);
   // No direction can change the board, so no step is consumed; but the board itself is still fully usable.
   assert.equal(move(game, 'left').moved, false);
@@ -509,7 +508,7 @@ test('相邻但不构成任何合成的方块只发生位移', () => {
   // A sugar plus glycol is neither a substance this preset holds nor a sugar composition, so the two
   // tiles travel but never combine.
   setBoard(game, [['C6H12O6', 'C2H6O2', null, null]]);
-  assert.equal(hasReactionPair(game), false, '这一对相加既不落在世界里也不是糖');
+  assert.equal(hasCombinableRun(game), false, '这一组相加既不落在世界里也不是糖');
   assert.equal(move(game, 'right').moved, true, '没有合成时棋盘仍然可以位移');
   assert.equal(occupiedCount(game.board), 2, '位移不会吞掉方块');
   assert.deepEqual(readBoard(game)[0].filter(Boolean), ['C6H12O6', 'C2H6O2']);
@@ -533,19 +532,6 @@ test('倒计时归零、棋盘占满、无合法走子都不会结束对局', ()
   assert.equal(game.step, before, '无效方向不消耗步数，但也没有结束对局');
   debugSpawn(game, 'C');
   assert.equal(move(game, 'right').moved, true, '重新出现方块后对局继续');
-});
-
-test('重开保留配置并产生新的对局', () => {
-  const { game } = gameWith('standard', {}, 'restart');
-  for (let index = 0; index < 5; index += 1) {
-    const options = legalMoves(game);
-    if (options.length === 0) break;
-    move(game, options[0]);
-  }
-  restart(game, 'restart-2');
-  assert.equal(game.step, 0);
-  assert.equal(game.seed, 'restart-2');
-  assert.equal(game.history.length, 0);
 });
 
 test('调试生成会说出为什么放不下', () => {
@@ -735,8 +721,8 @@ test('有限玩法：目标是最低深度，更深的一级同样通关', () =>
   assert.equal(game.world.clearedKey, 'C7H14O7', '记录的是实际合成出的那一级');
 });
 
-test('重开会把原料补满，并重新开始计通关', () => {
-  const { game } = gameWith('finiteIntro', {}, 'finite-restart');
+test('新的一局：原料补满，通关重新开始计，配置不变', () => {
+  const { game, assets, config } = gameWith('finiteIntro', {}, 'finite-restart');
   const book = (counts) => counts.reduce((sum, amount) => sum + amount, 0);
   const before = describeWorld(game.world);
   for (let index = 0; index < 20; index += 1) {
@@ -746,12 +732,15 @@ test('重开会把原料补满，并重新开始计通关', () => {
   }
   assert.ok(describeWorld(game.world).remaining < before.remaining, '这一局已经花掉了一些原料');
 
-  restart(game, 'finite-restart');
-  const after = describeWorld(game.world);
-  const supply = Object.values(game.config.world.stocks).reduce((sum, amount) => sum + amount, 0);
-  assert.equal(after.remaining + book(after.placed), supply, '重开后原料回到整关数量');
-  assert.equal(game.world.clearedStep, null, '重开后重新开始计通关');
-  assert.equal(game.step, 0);
+  // A new round is the only reset a round has, and it is a fresh game over the same configuration.
+  const fresh = createGame({ config, assets, seed: 'finite-restart' });
+  const after = describeWorld(fresh.world);
+  const supply = Object.values(config.world.stocks).reduce((sum, amount) => sum + amount, 0);
+  assert.equal(after.remaining + book(after.placed), supply, '新的一局原料回到整关数量');
+  assert.equal(fresh.world.clearedStep, null, '新的一局重新开始计通关');
+  assert.equal(fresh.step, 0);
+  assert.equal(fresh.history.length, 0, '新的一局不带撤销历史');
+  assert.equal(fresh.config, config, '新的一局沿用同一份配置');
 });
 
 test('快照与恢复可以精确还原对局', () => {
@@ -774,37 +763,44 @@ test('快照与恢复可以精确还原对局', () => {
   assert.equal(game.step, snapshot.step);
 });
 
-test('不存在的组成合不出来的关卡：棋盘上永远不会出现化学上没有的组成', () => {
-  // The rule such a level rests on is that nothing chemistry has never had can come into being: no
-  // CH6O, no C2H8O2, no counting artifacts. A reactive species is the other half of the same rule and
-  // it does appear — hydroxyl, a radical, a ketene are real species — so the board is allowed to hold
-  // them, and because they cannot be stored they are unstable and take atoms with them when they run
-  // out. The level is taken from the catalogue instead of being built here, because what is being
-  // checked is that a level the game actually ships behaves the way its policy says it does.
+test('不稳定即不存在：棋盘上永远不会出现不稳定的组成，整段仍然一次合成', () => {
+  // The rule such a level rests on is that an unstable composition is absent from the game: nothing
+  // chemistry has never had and nothing that cannot be kept may come into being. Water is still
+  // reachable, because a run is judged as a whole — H + O + H sums to water, and the two steps of
+  // that sum are never asked about. The level is taken from the catalogue instead of being built
+  // here, because what is being checked is that a shipped level behaves the way its policy says.
   const { game, config } = gameWith('finite04', {}, 'no-junk-product');
   assert.equal(
     describeLevelPolicy(assetsOf(config).library),
-    '不存在的组成合不出来',
-    'finite04 应当是一条「不存在的组成合不出来」的关卡',
+    '不稳定物质不能出现',
+    'finite04 应当是一条「不稳定物质不能出现」的关卡',
   );
   const record = (tile) => game.library.substances[tile.substance];
-  const isAlien = (tile) => !isRealSpecies(record(tile).counts, game.elements);
-  const alienSeen = () => game.board.cells.filter(Boolean).filter(isAlien).map((tile) => tile.key);
-  assert.deepEqual(alienSeen(), [], '开局就不该有化学上没有的组成');
-  // The policy is exactly this narrowing and nothing else: every composition chemistry has keeps its
-  // permission, and every composition it does not have is unproducible.
+  const isUnstable = (tile) => isUnstableStatus(record(tile).status);
+  const unstableSeen = () => game.board.cells.filter(Boolean).filter(isUnstable).map((tile) => tile.key);
+  assert.deepEqual(unstableSeen(), [], '开局就不该有不稳定的组成');
+  // The policy is exactly this narrowing and nothing else: every substance the board can hold keeps
+  // its permission, and every substance it cannot hold loses it.
   for (const substance of game.library.substances) {
-    const real = isRealSpecies(substance.counts, game.elements);
-    assert.equal(substance.canBeProduct !== false, real, `${substance.key} 的产物权限与化学事实不符`);
+    assert.equal(
+      substance.canBeProduct !== false,
+      !isUnstableStatus(substance.status),
+      `${substance.key} 的产物权限与「不稳定即不存在」不符`,
+    );
   }
+  // Hydroxyl does not exist here, so the pair does nothing; the run of three is water.
+  const index = (key) => game.library.index.get(key);
+  assert.equal(combineRunOutcome(game.library, [index('H'), index('O')]), null, 'H + O 不是物质');
+  const water = combineRunOutcome(game.library, [index('H'), index('O'), index('H')]);
+  assert.equal(water?.key, 'H2O', 'H + O + H 必须一次合成水');
 
   let steps = 0;
-  for (let index = 0; index < 260; index += 1) {
+  for (let index2 = 0; index2 < 260; index2 += 1) {
     const options = legalMoves(game);
     if (options.length === 0) break;
-    move(game, options[index % options.length]);
+    move(game, options[index2 % options.length]);
     steps += 1;
-    assert.deepEqual(alienSeen(), [], `第 ${steps} 步之后棋盘上出现了化学上没有的组成`);
+    assert.deepEqual(unstableSeen(), [], `第 ${steps} 步之后棋盘上出现了不稳定的组成`);
   }
   assert.ok(steps > 40, '这一关应当能走上几十步');
   assert.equal(game.world.clearedStep !== null, true, '这一关在乱走之下也应当能通关');

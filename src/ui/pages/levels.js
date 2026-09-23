@@ -21,6 +21,7 @@ import { levelProgress, readFiniteLevels } from '../level-catalog.js';
  * @param {object} input.api Application controller.
  * @param {HTMLElement} input.element Mount point.
  * @param {object} input.shell Application shell.
+ * @param {() => (string|null)} [input.origin] Route name this page was entered from.
  * @param {(key: string) => void} input.startLevel Enters a preset as a round.
  * @param {(route: object) => void} input.navigate Router navigation.
  * @returns {{ render: () => void, clear: () => void }} Page.
@@ -41,6 +42,24 @@ export function createLevelsPage(input) {
     attrs: { 'data-levels': 'settings' },
     onClick: () => input.navigate({ name: 'settings', section: null }),
   });
+
+  /**
+   * Build the way back.
+   *
+   * Back means where the player came from. The board offers this page from its own bottom bar, so a
+   * player who came from a round and changes their mind returns to that round directly instead of
+   * taking the detour through the menu that the bottom bar entry exists to remove. From the menu —
+   * and on a direct visit to the address — the way back is the menu.
+   *
+   * @returns {object} Back description.
+   */
+  function backAction() {
+    // The label is kept as short as the menu's own: on the narrowest phone the bar holds the way back,
+    // the title and the actions on one line, and a longer word ellipsised the line under the title.
+    return input.origin?.() === 'play'
+      ? { label: '对局', onClick: () => input.navigate({ name: 'play', section: null }) }
+      : { label: '主页', onClick: () => input.navigate({ name: 'home', section: null }) };
+  }
 
   /**
    * Build one level card.
@@ -71,11 +90,14 @@ export function createLevelsPage(input) {
           children: [
             el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}），是目标所需 ${level.need} 个原子的 ${level.scale} 倍` }),
             el('span.stat-line', { text: `目标：合成出 ${level.target}` }),
-            // The tier is printed under every policy: a composition chemistry has but cannot keep —
-            // hydroxyl, a radical, a ketene — comes into being whatever the level narrows, and its
-            // countdown is therefore part of every round. Saying a level never sees one would
-            // describe a rule the round does not play, and would contradict the rules panel.
-            el('span.stat-line', { text: `无结构物质：${level.tier} · ${level.policy}` }),
+            // A level that treats unstable compositions as absent never has one on the board, so its
+            // countdown tier never runs and printing it would describe a rule the round does not play.
+            // Every other level runs its tier, because that is what the tier is for.
+            el('span.stat-line', {
+              text: level.policyKey === 'spillOverUnproducible'
+                ? '无结构物质：不会出现'
+                : `无结构物质：${level.tier} · ${level.policy}`,
+            }),
             level.current ? el('span.stat-line.current', { text: '当前配置' }) : null,
           ].filter(Boolean),
         }),
@@ -123,7 +145,7 @@ export function createLevelsPage(input) {
       view: element,
       title: '有限关卡',
       subtitle: `共 ${progress.total} 关 · 已通关 ${progress.cleared} 关`,
-      back: { label: '主页', onClick: () => input.navigate({ name: 'home', section: null }) },
+      back: backAction(),
       actions: [settingsAction()],
     });
     element.replaceChildren(

@@ -118,7 +118,7 @@ test('有限玩法写出目标糖、原料倍数与原子去向', () => {
   assert.equal(Number(allowance[1]) - Number(allowance[2]), Number(allowance[3]));
   assert.equal(Number(allowance[2]), 4 * world.targetX, '目标用掉的原子数就是目标糖的原子数');
   assert.match(rowOf(rules, '目标与原料', '发放').text, /取完不再补/);
-  assert.match(rowOf(rules, '目标与原料', '浪费').text, /凑不出目标就只能重开/);
+  assert.match(rowOf(rules, '目标与原料', '浪费').text, /凑不出目标就只能开始新的一局/);
   // A finite round takes its atoms from the supply, so there is no generation rule to describe.
   assert.equal(rowsOf(rules, '目标与原料').some((row) => row.label === '生成'), false);
   assert.match(rowOf(rules, '合成', '撤销').text, /不留撤销历史/);
@@ -150,16 +150,16 @@ test('合成限制只在配置真的限制了物质权限时才出现', () => {
   assert.match(rowOf(open, '物质与稳定', '无结构物质').text, /不稳定 5 步/);
 
   const unproducible = rulesOf(presetConfig('finite03'));
-  assert.match(rowOf(unproducible, '合成', '合成限制').text, /不存在的组成合不出来/);
-  // Such a level is still played against the countdown: a radical is real chemistry and appears
-  // under every policy, so what the policy removes is the compositions chemistry has never had.
+  assert.match(rowOf(unproducible, '合成', '合成限制').text, /不稳定物质不能出现/);
+  // Nothing unstable can come into being in such a level, so there is no countdown to describe and
+  // the tier is not printed: it belongs to the configuration, but it never runs.
   const spill = rowOf(unproducible, '物质与稳定', '无结构物质').text;
-  assert.match(spill, /化学上没有的组成不会出现/);
-  assert.match(spill, tierOf(presetConfig('finite03')));
+  assert.match(spill, /被当作不存在/);
+  assert.equal(tierOf(presetConfig('finite03')).test(spill), false, '没有倒计时的关卡不得写档位');
 
   // The two policies no shipped level uses are still described correctly, which is what makes the
   // panel about the configuration rather than about the catalogue.
-  for (const [policy, phrase] of [['spillOverInert', /不存在的组成不可合成/], ['knownMoleculeInert', /已知小分子不可合成/]]) {
+  for (const [policy, phrase] of [['spillOverInert', /不稳定物质不能再合成/], ['knownMoleculeInert', /已知小分子不可合成/]]) {
     const config = configFromDefinition({
       key: 'probe',
       name: '探针',

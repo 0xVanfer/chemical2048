@@ -21,7 +21,7 @@
 import { analyzeConfiguration } from '../core/analysis.js';
 import { boardSize } from '../core/board-shape.js';
 import { buildAssets } from '../core/config/assets.js';
-import { combineOutcome } from '../core/combining.js';
+import { combineRunOutcome } from '../core/combining.js';
 import { isTargetFamily, tryParseFormula } from '../core/formula.js';
 import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
@@ -37,7 +37,7 @@ import {
   occupiedCount,
   setCell,
 } from './board.js';
-import { resolveLine } from './merge.js';
+import { MAX_FOLD_CELLS, resolveLine } from './merge.js';
 
 /** Board ratio below which the board counts as sparse for conditional spawn rules. */
 const SPARSE_RATIO = 0.5;
@@ -221,7 +221,7 @@ function conditionalSpawnFlags(game) {
   const occupied = occupiedCount(game.board);
   return {
     sparse: occupied / capacity < SPARSE_RATIO,
-    stalled: !hasReactionPair(game),
+    stalled: !hasCombinableRun(game),
   };
 }
 
@@ -305,13 +305,16 @@ export function move(game, direction) {
 /**
  * Update the combination statistics and the best product bookkeeping.
  *
+ * A combination is one fold, whatever its length: a run of four cells that becomes one molecule is
+ * one reaction, because that is how the move judged it.
+ *
  * @param {object} game Game state.
  * @param {object[]} merges Combination log of the move.
  * @returns {void}
  */
 function recordCombinationStats(game, merges) {
   for (const merge of merges) {
-    game.stats.combinations += merge.cells - 1;
+    game.stats.combinations += 1;
     const substance = game.library.byFormula.get(merge.product);
     if (!substance) continue;
     game.produced.add(substance.key);
@@ -356,30 +359,44 @@ function tickCountdown(game, events) {
 }
 
 /**
- * Check whether the board contains any adjacent pair that can combine.
+ * Check whether one packed line contains a run that can combine.
  *
- * The question is asked without performing the combination, so a pair that would bring a deeper
- * ladder member into being counts as a pair that can combine.
+ * The line is given in the order its tiles travel in, so the runs a move would try are the runs
+ * starting at each of its cells: a cell with the next one, with the next two, with the next three.
+ * Longest first, exactly as the resolver tries them.
  *
- * @param {object} game Game state.
- * @returns {boolean} True when at least one adjacent pair can combine.
+ * @param {object[]} packed Tiles of the line, packed, nearest the sliding edge first.
+ * @param {object} library Library object.
+ * @returns {boolean} True when some run of the line can combine.
  */
-export function hasReactionPair(game) {
-  for (let row = 0; row < game.rows; row += 1) {
-    for (let col = 0; col < game.cols; col += 1) {
-      const tile = getCell(game.board, row, col);
-      if (!tile) continue;
-      if (col + 1 < game.cols) {
-        const right = getCell(game.board, row, col + 1);
-        if (right && combineOutcome(game.library, tile.substance, right.substance) !== null) return true;
-      }
-      if (row + 1 < game.rows) {
-        const down = getCell(game.board, row + 1, col);
-        if (down && combineOutcome(game.library, tile.substance, down.substance) !== null) return true;
-      }
+function lineHasRun(packed, library) {
+  for (let start = 0; start + 1 < packed.length; start += 1) {
+    const longest = Math.min(MAX_FOLD_CELLS, packed.length - start);
+    for (let length = longest; length >= 2; length -= 1) {
+      const indexes = packed.slice(start, start + length).map((tile) => tile.substance);
+      if (combineRunOutcome(library, indexes)) return true;
     }
   }
   return false;
+}
+
+/**
+ * Check whether the board contains any run of cells that can combine.
+ *
+ * The question is asked without performing the combination, so a run that would bring a deeper
+ * ladder member into being counts as a run that can combine. A run is what a move folds, so the
+ * answer is about every direction: three tiles in a row can be one molecule even when no two of
+ * them add up to anything.
+ *
+ * @param {object} game Game state.
+ * @returns {boolean} True when at least one run can combine.
+ */
+export function hasCombinableRun(game) {
+  const directions = ['left', 'right', 'up', 'down'];
+  return directions.some((direction) => lineCoords(game.board, direction).some((line) => {
+    const packed = line.map(({ row, col }) => getCell(game.board, row, col)).filter(Boolean);
+    return lineHasRun(packed, game.library);
+  }));
 }
 
 /**
@@ -396,15 +413,15 @@ export function legalMoves(game) {
 /**
  * Check whether a direction changes the board, without mutating the game.
  *
- * Two things can change a board: cells move because a gap sits closer to the sliding edge, or two
- * adjacent cells of a line combine. The second question goes through `combineOutcome`, which reports
- * a combination without performing it, so asking about a direction never brings a deeper ladder member
- * into being. Running the real resolver here instead used to add substances to the library as a side
- * effect of a legality check, which made a dry run change the round it was asked about.
+ * Two things can change a board: cells move because a gap sits closer to the sliding edge, or
+ * adjacent cells of a line combine. The second question goes through `combineRunOutcome`, which
+ * reports a combination without performing it, so asking about a direction never brings a deeper
+ * ladder member into being. Running the real resolver here instead used to add substances to the
+ * library as a side effect of a legality check, which made a dry run change the round it was asked
+ * about.
  *
- * A merge happens exactly when two neighbouring cells of the packed line combine: the resolver tries
- * the longest run first but always folds it from its first cell outwards, so a failed longer run falls
- * back to the pair at the same position.
+ * A merge happens exactly when some run of the packed line combines, and a run is longer than a
+ * pair: two tiles that add up to nothing may still be part of three that add up to a molecule.
  *
  * @param {object} game Game state.
  * @param {string} direction Slide direction.
@@ -421,12 +438,7 @@ export function wouldMove(game, direction) {
       }
       if (sawEmpty) return true;
     }
-    const packed = tiles.filter(Boolean);
-    for (let position = 0; position + 1 < packed.length; position += 1) {
-      if (combineOutcome(game.library, packed[position].substance, packed[position + 1].substance)) {
-        return true;
-      }
-    }
+    if (lineHasRun(tiles.filter(Boolean), game.library)) return true;
   }
   return false;
 }
@@ -516,19 +528,6 @@ export function undo(game) {
   if (!snapshot) return false;
   restoreState(game, snapshot);
   return true;
-}
-
-/**
- * Restart the game, keeping the configuration.
- *
- * @param {object} game Game state.
- * @param {number|string} [seed] New seed, the previous seed when omitted.
- * @returns {object} The same game object, reset.
- */
-export function restart(game, seed = game.seed) {
-  const fresh = createGame({ config: game.config, assets: { elements: game.elements, library: game.library }, seed });
-  Object.assign(game, fresh);
-  return game;
 }
 
 /**

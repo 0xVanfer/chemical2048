@@ -19,12 +19,15 @@
  *
  * A conditional status ("stable until marked unstable") is deliberately never the default for
  * spill-over, because a tile born from two quiet reactants would stay stable forever.
+ *
+ * Stability is also the game's notion of existence. A rule that narrows what a round may bring into
+ * being asks a simpler question than chemistry does — can the board hold this? — and treats an
+ * unstable composition as absent, which is what `existsInGame` answers.
  */
 
 import { formatFormula, isTargetFamily, totalAtoms } from './formula.js';
 import { isKnownStructure, KNOWN_STRUCTURE_LIMIT_ATOMS } from './known-structures.js';
-import { isReactiveSpecies, REACTIVE_SPECIES_LIMIT_ATOMS } from './reactive-species.js';
-import { STATUS, isWhitelisted, normalizeStatus } from './status.js';
+import { STATUS, isWhitelisted, normalizeStatus, statusTicks } from './status.js';
 
 /** Default status per substance category. Keys are what a config file stores. */
 export const STATUS_POLICIES = Object.freeze([
@@ -122,28 +125,36 @@ export function hasRealStructure(counts, elements) {
 }
 
 /**
- * Check whether chemistry has this composition as a species at all.
+ * Check whether a status means the substance cannot stay on the board.
  *
- * Two different questions are asked of a composition, and the answers are not the same one. The
- * status rules ask whether it can be kept: only an element, a (CH2O)x member or a named stable
- * structure may sit on the board, so a radical is refused there. A policy that narrows what a level
- * may bring into being asks the wider question, because a composition that chemistry does have but
- * cannot keep is still a real step in a real path: H + O is hydroxyl, and H + O + H is how water is
- * assembled, even though hydroxyl itself never sits in a bottle.
+ * Only the countdown statuses count: a substance that leaves on a timer is one the board cannot
+ * hold, while a disabled substance is not on the board at all and an experimental one has no
+ * countdown to run out of.
  *
- * This predicate is the wider answer. A composition is real when it is an element, a member of the
- * target family, a known stable structure, or a named reactive species. Listing a species as
- * reactive still grants it nothing: it takes the unstable status like any other composition without
- * a structure that can be stored.
- *
- * @param {number[]} counts Atom count per element.
- * @param {string[]} elements Active element set in canonical order.
- * @returns {boolean} True when the composition is a species chemistry has.
+ * @param {number} code Status code.
+ * @returns {boolean} True for the unstable statuses.
  */
-export function isRealSpecies(counts, elements) {
-  if (hasRealStructure(counts, elements)) return true;
-  const total = totalAtoms(counts);
-  return total <= REACTIVE_SPECIES_LIMIT_ATOMS && isReactiveSpecies(formatFormula(counts, elements));
+export function isUnstableStatus(code) {
+  return statusTicks(code) > 0 && !isWhitelisted(code);
+}
+
+/**
+ * Check whether a substance exists in the game.
+ *
+ * The game has one notion of existence and it is not the chemist's: a composition the board cannot
+ * hold does not exist, so an unstable substance is treated as absent by every rule that asks what a
+ * round may bring into being. Chemistry is a different question and the lessons answer it — hydroxyl,
+ * a radical and a ketene are real species, and a level whose rule reads "nothing unstable is produced"
+ * refuses them along with the counting artifacts, because what the rule asks is what the board can
+ * hold and the answer is the same for all of them.
+ *
+ * @param {object} substance Substance record.
+ * @returns {boolean} True when the substance exists in the game.
+ */
+export function existsInGame(substance) {
+  if (!substance) return false;
+  if (substance.status === STATUS.DISABLED) return false;
+  return !isUnstableStatus(substance.status);
 }
 
 /**

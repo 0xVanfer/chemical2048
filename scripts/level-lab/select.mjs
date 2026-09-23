@@ -77,8 +77,8 @@ const POLICY_WORDS = Object.freeze({
 /** Policies described in a level summary. */
 const POLICY_SUMMARY = Object.freeze({
   all: '全部物质都能参与合成，产物也能继续参与合成',
-  spillOverUnproducible: '化学上没有的组成不能作为产物出现；自由基这类真实但短暂的物种可以出现，只是留不住',
-  spillOverInert: '化学上没有的组成不能参与合成，只能等它过期消失',
+  spillOverUnproducible: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
+  spillOverInert: '不稳定的组成可以出现，但出现之后不能再参与合成，只能等它过期消失',
   knownMoleculeInert: '与糖链无关的已知分子不能参与合成',
 });
 

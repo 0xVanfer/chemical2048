@@ -1,17 +1,22 @@
 /**
  * Direct combination judgement.
  *
- * A combination is two into one: two substances on adjacent cells become a single new substance,
- * and the atoms are conserved, so the product is the element wise sum of its two reactants. That
- * single fact decides everything, which is why no reaction table exists: the product of a pair is
- * not looked up in a list, it is computed. A pair can combine exactly when both reactants may
- * react and the sum can come into being.
+ * A combination takes a run of adjacent cells and makes one substance out of it: the atoms are
+ * conserved, so the product is the element wise sum of the run, and that single fact decides
+ * everything. No reaction table exists because the product is not looked up, it is computed, and a
+ * run can combine exactly when every one of its cells may react and the sum can come into being.
+ *
+ * The run is judged as a whole, in one step. Nothing asks about the intermediate compositions of a
+ * longer run, because in this game a composition that cannot stay on the board is treated as if it
+ * did not exist: H + O + H is water because the sum is water, and not because hydroxyl exists on the
+ * way there. A judgement that walked the run two cells at a time would refuse that path — the very
+ * path this rule is here to allow — so the sum is the only question asked, and it is asked once.
  *
  * What "can come into being" means is where the target family is special. A composition that the
  * library already holds is allowed when it may be produced. Above the enumerated range only a
  * (CH2O)x composition is allowed, and it comes into being at that moment: the ladder is the spine
  * of the game, it has no depth limit, and every other large combination stays impossible. That is
- * one decision, made in `combineOutcome`, and the three callers below differ only in what they do
+ * one decision, made in `combineRunOutcome`, and the callers below differ only in what they do
  * with it — dry runs ask, the merge layer makes it exist.
  *
  * Two consequences follow from computing the product instead of storing it, and both are wanted:
@@ -23,9 +28,7 @@
  *   library or is a ladder member, so a substance can no longer be unreachable because a derived
  *   rule list stopped short of it.
  *
- * A run of several adjacent cells is reduced by folding it from the sliding edge inwards: the
- * first two become a product, that product combines with the next cell, and so on. How many cells
- * one move may fold is decided by the merge layer, not here.
+ * How long a run one move may fold is decided by the merge layer, not here.
  */
 
 import { addCounts, isTargetFamily } from './formula.js';
@@ -58,24 +61,28 @@ export function canActAsProduct(substance) {
 }
 
 /**
- * Decide what a pair of substances produces.
+ * Decide what a run of adjacent substances produces, in one step.
  *
- * This is the only place that answers the question, so every caller agrees on it. The returned
- * index is null when the composition is not in the library yet but is allowed to come into being,
- * which is the case for a target ladder member deeper than the enumerated range.
+ * This is the only place that answers the question, so every caller agrees on it. The run is summed
+ * as a whole and the sum is looked up once: a run of three cells is not three questions but one, and
+ * the compositions in between are never consulted. The returned index is null when the sum is not in
+ * the library yet but is allowed to come into being, which is the case for a target ladder member
+ * deeper than the enumerated range.
  *
  * @param {object} library Library object.
- * @param {number} firstIndex Index of the first reactant.
- * @param {number} secondIndex Index of the second reactant.
+ * @param {number[]} indexes Substance indexes of the run, from two cells upwards.
  * @returns {{ counts: number[], key: string, index: number|null }|null} Outcome, or null when the
- *   pair cannot combine.
+ *   run cannot combine.
  */
-export function combineOutcome(library, firstIndex, secondIndex) {
-  const first = library.substances[firstIndex];
-  const second = library.substances[secondIndex];
-  if (!canReactAsReactant(first) || !canReactAsReactant(second)) return null;
+export function combineRunOutcome(library, indexes) {
+  if (!Array.isArray(indexes) || indexes.length < 2) return null;
+  let counts = null;
+  for (const index of indexes) {
+    const substance = library.substances[index];
+    if (!canReactAsReactant(substance)) return null;
+    counts = counts === null ? [...substance.counts] : addCounts(counts, substance.counts);
+  }
 
-  const counts = addCounts(first.counts, second.counts);
   const key = substanceKey(counts, library.elements);
   const existing = library.index.get(key);
   if (existing !== undefined) {
@@ -91,12 +98,42 @@ export function combineOutcome(library, firstIndex, secondIndex) {
 }
 
 /**
+ * Combine a run the way a move does, bringing the product into being when needed.
+ *
+ * @param {object} library Library object, extended in place when the product is a new ladder member.
+ * @param {number[]} indexes Substance indexes of the run, from two cells upwards.
+ * @returns {number|null} Index of the product, or null when the run cannot combine.
+ */
+export function combineRun(library, indexes) {
+  const outcome = combineRunOutcome(library, indexes);
+  if (!outcome) return null;
+  if (outcome.index !== null) return outcome.index;
+  return materializeSubstance(library, outcome.counts);
+}
+
+/**
+ * Decide what two substances produce.
+ *
+ * A pair is the shortest run there is, so this is the same judgement as `combineRunOutcome` with two
+ * cells. It is kept apart because the questions that ask about a pair — may this direction change the
+ * board, is there anything left to combine — are about neighbouring cells rather than about a run.
+ *
+ * @param {object} library Library object.
+ * @param {number} firstIndex Index of the first reactant.
+ * @param {number} secondIndex Index of the second reactant.
+ * @returns {{ counts: number[], key: string, index: number|null }|null} Outcome, or null when the
+ *   pair cannot combine.
+ */
+export function combineOutcome(library, firstIndex, secondIndex) {
+  return combineRunOutcome(library, [firstIndex, secondIndex]);
+}
+
+/**
  * Combine two substances that are both already in the library.
  *
- * Used where a combination is only being considered, never performed: reachability analysis, the
- * legality of a slide, and the synthesis paths a lesson lists. A ladder member that has not come
- * into being yet is not reported here, because it is not part of the library those callers speak
- * about.
+ * Used where a combination is only being considered, never performed: reachability analysis, and the
+ * synthesis paths a lesson lists. A ladder member that has not come into being yet is not reported
+ * here, because it is not part of the library those callers speak about.
  *
  * @param {object} library Library object.
  * @param {number} firstIndex Index of the first reactant.
@@ -106,45 +143,6 @@ export function combineOutcome(library, firstIndex, secondIndex) {
 export function combineProduct(library, firstIndex, secondIndex) {
   const outcome = combineOutcome(library, firstIndex, secondIndex);
   return outcome ? outcome.index : null;
-}
-
-/**
- * Combine two substances the way a move does, bringing the product into being when needed.
- *
- * @param {object} library Library object, extended in place when the product is a new ladder member.
- * @param {number} firstIndex Index of the first reactant.
- * @param {number} secondIndex Index of the second reactant.
- * @returns {number|null} Index of the product, or null when the pair cannot combine.
- */
-export function combineForPlay(library, firstIndex, secondIndex) {
-  const outcome = combineOutcome(library, firstIndex, secondIndex);
-  if (!outcome) return null;
-  if (outcome.index !== null) return outcome.index;
-  return materializeSubstance(library, outcome.counts);
-}
-
-/**
- * Fold a run of adjacent cells into one product.
- *
- * The run is folded in line order, which the caller has already oriented so that the first entry
- * is the cell nearest the sliding edge: the product therefore always lands on that side, exactly
- * where a 2048 style merge puts it.
- *
- * @param {object} library Library object.
- * @param {number[]} indexes Substance indexes of the run, nearest the sliding edge first.
- * @param {(library: object, first: number, second: number) => number|null} [combine] Pair function
- *   to use, the play path by default.
- * @returns {number|null} Index of the final product, or null when the run cannot be folded.
- */
-export function foldRun(library, indexes, combine = combineForPlay) {
-  if (indexes.length < 2) return null;
-  let accumulated = indexes[0];
-  for (let position = 1; position < indexes.length; position += 1) {
-    const next = combine(library, accumulated, indexes[position]);
-    if (next === null) return null;
-    accumulated = next;
-  }
-  return accumulated;
 }
 
 /**
