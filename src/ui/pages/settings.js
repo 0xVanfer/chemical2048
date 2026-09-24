@@ -12,7 +12,11 @@
  * arrives with one of those three in mind, and each card states the value of its own setting next to
  * its name so the index answers "what is set right now" without being opened.
  *
- * Every section can be left with one tap, and the way back to the game is in the bar on every depth.
+ * Every section can be left with one tap, and the bar carries both ways out on every depth: the menu
+ * and the round. The menu is an action rather than the bar's back control because settings is reached
+ * from three places, so its back control already has a different job on each depth; the action means
+ * the same thing everywhere, and it mirrors the information area of a round, where the menu entry and
+ * the settings entry sit next to each other as siblings.
  */
 
 import { summarizeConfig } from '../../core/config/index.js';
@@ -64,6 +68,22 @@ export function createSettingsPage(input) {
     icon: 'play',
     className: 'primary',
     onClick: () => input.navigate({ name: 'play', section: null }),
+  });
+
+  /**
+   * Build the action that leaves the page for the menu.
+   *
+   * A player tuning a configuration can be in one of two minds: keep playing with it, or go back to
+   * the menu the game started on. This is the second one, and it is offered at both depths — the
+   * index and a section — so going home never means walking up through the index first.
+   *
+   * @returns {object} Action description.
+   */
+  const homeAction = () => ({
+    label: '主页',
+    icon: 'home',
+    attrs: { 'data-settings': 'home' },
+    onClick: () => input.navigate({ name: 'home', section: null }),
   });
 
   /**
@@ -186,7 +206,7 @@ export function createSettingsPage(input) {
       wide: true,
       title: '设置',
       subtitle: '改动立即写进配置 ID',
-      actions: [enterGameAction()],
+      actions: [homeAction(), enterGameAction()],
     });
     element.replaceChildren(
       el('div.settings-layout', {
@@ -241,7 +261,7 @@ export function createSettingsPage(input) {
       title,
       subtitle,
       back: { label: '返回设置', onClick: () => input.navigate(INDEX_ROUTE) },
-      actions: [enterGameAction()],
+      actions: [homeAction(), enterGameAction()],
     });
     element.replaceChildren(
       el('div.settings-layout', {

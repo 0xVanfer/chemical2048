@@ -88,15 +88,15 @@ export function createLevelsPage(input) {
         el('span.summary', { text: level.summary }),
         el('div.level-stats', {
           children: [
-            el('span.stat-line', { text: `原料共 ${level.total} 个原子（${level.supply}），是目标所需 ${level.need} 个原子的 ${level.scale} 倍` }),
-            el('span.stat-line', { text: `目标：合成出 ${level.target}` }),
+            el('span.stat-line', { text: `目标：做出 ${level.target}；做出比它更深的糖也一样算通关` }),
+            el('span.stat-line', { text: `原料：${level.supply}，共 ${level.total} 个原子；做出目标要用 ${level.need} 个，多出来的可以浪费` }),
             // A level that treats unstable compositions as absent never has one on the board, so its
             // countdown tier never runs and printing it would describe a rule the round does not play.
             // Every other level runs its tier, because that is what the tier is for.
             el('span.stat-line', {
               text: level.policyKey === 'spillOverUnproducible'
-                ? '无结构物质：不会出现'
-                : `无结构物质：${level.tier} · ${level.policy}`,
+                ? '凑不成分子的组合不会出现，棋盘上只留下真实存在的分子'
+                : `凑不成分子的方块${level.tierPhrase}。${level.policy}`,
             }),
             level.current ? el('span.stat-line.current', { text: '当前配置' }) : null,
           ].filter(Boolean),
@@ -121,7 +121,7 @@ export function createLevelsPage(input) {
           children: [
             el('strong', { text: `已通关 ${progress.cleared} / ${progress.total} 关` }),
             el('span.progress-note', {
-              text: '通关条件是达到最低深度：合成出目标那一级，或比它更深的一级糖，都算通关。记录只保存在本机。',
+              text: '过关不难：做出这一关要求的那一级糖就行，做得更深也算过关。成绩只记在这台设备上。',
             }),
           ],
         }),
@@ -152,7 +152,7 @@ export function createLevelsPage(input) {
       progressBlock(progress),
       el('div.level-list', { children: levels.map(levelCard) }),
       el('p.hint', {
-        text: '原料只发一次，方块到期消失会把原子一起带走，所以越省越容易通关。',
+        text: '原料只发这一次，用完不再补；方块到点消失会把原子一起带走，所以越省越容易过关。',
       }),
     );
   }

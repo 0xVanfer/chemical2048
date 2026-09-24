@@ -19,7 +19,7 @@ import { describeLevelPolicy, levelPolicy, levelPolicyKeyOf } from '../core/reac
 import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
 import { createWorld, isFiniteWorld } from '../core/world.js';
 import { el } from './dom.js';
-import { supplyText } from './level-catalog.js?v=20260923-2';
+import { supplyText } from './level-catalog.js?v=20260924-1';
 
 /** Label of the policy that narrows nothing, used to decide whether a restriction is worth a row. */
 const UNRESTRICTED_POLICY = 'all';
@@ -36,7 +36,7 @@ function goalGroup(config, world) {
     const need = targetAtoms(world.targetX);
     const total = world.stock.reduce((sum, amount) => sum + amount, 0);
     const rows = [
-      { label: '目标', text: `合成出 ${world.targetKey}，或比它更深的一级糖；两者都算通关` },
+      { label: '目标', text: `做出 ${world.targetKey} 就是通关；做出比它更深的糖也一样算过关` },
       // The header counts what is left of the supply while this row is the supply the level opens
       // with, so the two are named apart. The figures are counts rather than a multiple, because how
       // much may be lost is the difference between the two numbers and nothing a reader has to work
@@ -45,14 +45,14 @@ function goalGroup(config, world) {
       {
         label: '原料总量',
         text: `${supplyText(config)}，共 ${total} 个原子。` + (total - need > 0
-          ? `目标用掉 ${need} 个，多出来的 ${total - need} 个可以浪费。`
-          : `目标就要用掉 ${need} 个原子，这份原料还没凑够。`),
+          ? `做出目标要用 ${need} 个，多出来的 ${total - need} 个可以浪费。`
+          : `做出目标要用 ${need} 个原子，这份原料还差 ${need - total} 个。`),
       },
-      { label: '发放', text: '每出现一个方块就扣掉它的原子，取完不再补' },
-      { label: '浪费', text: '方块到期消失会把原子一起带走，凑不出目标就只能开始新的一局' },
+      { label: '发放', text: '每出现一个方块就扣掉它的原子，扣完不再补' },
+      { label: '浪费', text: '方块到点消失，原子跟着一起没了；原子不够做出目标就只能重开' },
     ];
     if (config.spawn?.timing === 'manual') {
-      rows.push({ label: '生成', text: '这一局不会自动生成新方块，方块只由手动放置产生' });
+      rows.push({ label: '生成', text: '这一局不会自动生成新方块，只能手动放' });
     }
     return { name: '目标与原料', rows };
   }
@@ -61,11 +61,11 @@ function goalGroup(config, world) {
     // after what it actually holds in each mode.
     name: '目标与生成',
     rows: [
-      { label: '目标', text: '合成出糖类家族 (CH2O)x 的成员，合成得越深越好，没有上限' },
+      { label: '目标', text: '做出糖（(CH2O)x 这一串）里的成员，越深越好，没有上限' },
       { label: '生成', text: supplyRule(config, world.elements) },
       // The endless round has no ending at all, which is a rule rather than an omission and is
       // therefore stated where the goal is stated.
-      { label: '终点', text: '棋盘占满或无处可动都不会结束这一局' },
+      { label: '终点', text: '棋盘占满、或者再也动不了，这一局也不会结束' },
     ],
   };
 }
@@ -81,10 +81,10 @@ function goalGroup(config, world) {
  * @returns {string} One sentence.
  */
 function supplyRule(config, elements) {
-  if (config.spawn?.timing === 'manual') return '这一局不会自动生成新方块，方块只由手动放置产生';
+  if (config.spawn?.timing === 'manual') return '这一局不会自动生成新方块，只能手动放';
   if (config.spawn?.poolMode === 'custom') {
     const size = (config.spawn?.bagSequence ?? []).length;
-    return `按这一局自定义的生成序列出现，一个循环 ${size} 个方块`;
+    return `按这一局自己定的顺序出现，一轮 ${size} 个方块`;
   }
   const ratio = elements
     .map((symbol) => `${symbol} ${config.spawn?.ratio?.[symbol] ?? 0}`)
@@ -122,9 +122,9 @@ function undoRule(config, world) {
  */
 function combineGroup(config, world, library) {
   const rows = [
-    { label: '滑动', text: '一次滑动把所有方块压实到同一条边，方向由你选' },
-    { label: '合成', text: '压到同一条边上的一组相邻方块一次合成一个，产物是这一整组的原子之和' },
-    { label: '合成条件', text: '整组的组成能作为产物出现即可，中途不需要每一步都成立；若它就是糖类家族 (CH2O)x 的一员，则一律成立' },
+    { label: '滑动', text: '滑动时所有方块一起往一个方向压实，方向由你选' },
+    { label: '合成', text: '压到一起的几块会一次合成一格，出来的东西就是这几块的原子之和' },
+    { label: '合成条件', text: '只看这几块加起来能不能成为棋盘上的一种物质，不用管半路怎么走；加起来正好是糖就一定成立' },
     { label: '撤销', text: undoRule(config, world) },
   ];
   const policy = levelPolicyKeyOf(library);
@@ -155,25 +155,32 @@ function stabilityGroup(config, world, library) {
   const key = config.statusPolicy?.otherStatus ?? 'unstable3';
   const tier = UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
   const decay = Number(config.countdown?.decayPerStep) || 1;
-  const countdown = `${tier}：出现即开始倒计时，每走一步减 ${decay}，归零就从棋盘上消失`;
+  // The tier is spelled out as the number of steps it survives rather than as the name of a
+  // status: "survives five steps" is what a player watches happen, while the status key is the
+  // vocabulary of the configuration. A configuration may hold a raw status code instead of a
+  // policy key, in which case there is no number to quote and the countdown is described alone.
+  const survives = Number((String(tier).match(/\d+/) ?? [])[0]);
+  const countdown = Number.isFinite(survives)
+    ? `凑不成分子的方块出现后开始倒计时，能留 ${survives} 步，每走一步少 ${decay}，数到 0 就从棋盘上消失`
+    : `凑不成分子的方块出现后开始倒计时，每走一步少 ${decay}，数到 0 就从棋盘上消失`;
   let spill;
   if (levelPolicyKeyOf(library) === 'spillOverUnproducible') {
-    spill = '不稳定的组成被当作不存在，不会出现在棋盘上；这一关不会发生倒计时';
+    spill = '凑不成分子的组合根本合不出来，棋盘上只有真实存在的分子；这一关不会倒计时';
   } else if (key === 'disabled') {
-    spill = '没有真实结构的组成不会出现';
+    spill = '凑不成分子的组合不会出现';
   } else {
     spill = countdown;
   }
   return {
     name: '物质与稳定',
     rows: [
-      { label: '无结构物质', text: spill },
+      { label: '凑不成分子', text: spill },
       // Every substance the board can hold is stable, not only the elements and the sugar family:
       // naming two of the three groups would describe a rule the round does not play.
-      { label: '稳定物质', text: '单原子、糖类家族与已知的稳定分子（水、氧气、二氧化碳、甲烷这类）不带倒计时，不会自己消失' },
+      { label: '稳定物质', text: '单原子、糖，以及水、氧气、二氧化碳、甲烷这类真实分子不带倒计时，不会自己消失' },
       {
         label: '可用物质',
-        text: `这一局启用 ${world.elements.join(' · ')}，共 ${library.substances.length} 种物质`,
+        text: `这一局用到 ${world.elements.join(' · ')}，一共 ${library.substances.length} 种物质`,
       },
     ],
   };

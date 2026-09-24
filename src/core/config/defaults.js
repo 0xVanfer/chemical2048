@@ -136,7 +136,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'tutorial',
     name: '入门',
-    summary: '小物质库，偏离目标配比的物质 5 步过期',
+    summary: '物质库很小，凑不成分子的方块留 5 步就消失',
     patch: {
       board: { cellScale: 'large' },
       initial: { tileCount: 2 },
@@ -156,7 +156,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'standard',
     name: '标准',
-    summary: 'C3H6O3 物质库，偏离目标配比的物质 3 步过期',
+    summary: '物质库不大，凑不成分子的方块留 3 步就消失',
     patch: {
       library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
       statusPolicy: { otherStatus: 'unstable3' },
@@ -169,7 +169,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'hard',
     name: '困难',
-    summary: '更大的物质库，生成波动更大，偏离目标配比的物质 3 步过期',
+    summary: '物质库更大、出现什么更随机，凑不成分子的方块留 3 步',
     patch: {
       library: { limits: { C: 4, H: 8, O: 4 }, maxAtoms: 12, familyMaxX: 6 },
       statusPolicy: { otherStatus: 'unstable3' },
@@ -182,7 +182,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'chaos',
     name: '混沌',
-    summary: '允许不稳定态与非单原子生成，偏离目标配比的物质 1 步就过期',
+    summary: '会出现凑不成分子的方块和成堆的原子，这类方块留 1 步就消失',
     patch: {
       initial: { tileCount: 3 },
       library: { limits: { C: 4, H: 8, O: 4 }, maxAtoms: 12, familyMaxX: 6 },
@@ -203,7 +203,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'zen',
     name: '禅',
-    summary: '偏离目标配比的物质 5 步后消失，节奏放慢',
+    summary: '凑不成分子的方块留 5 步，节奏放慢',
     patch: {
       library: { limits: { C: 4, H: 8, O: 4 }, maxAtoms: 12, familyMaxX: 6 },
       statusPolicy: { otherStatus: 'unstable5' },
@@ -215,8 +215,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'atom',
-    name: '原子',
-    summary: '极小物质库，目标态优先排序，偏离目标配比的物质 3 步过期',
+    name: '单原子',
+    summary: '物质库极小，只有单原子和甲醛这一级的小分子；凑不成分子的方块留 3 步',
     patch: {
       library: { limits: { C: 1, H: 2, O: 1 }, maxAtoms: 4, familyMaxX: 1, order: 'target-first' },
       statusPolicy: { otherStatus: 'unstable3' },
@@ -228,7 +228,7 @@ export const PRESETS = Object.freeze([
   {
     key: 'sandbox',
     name: '沙盒',
-    summary: '允许非单原子生成，偏离目标配比的物质 3 步过期',
+    summary: '会出现成堆的原子，凑不成分子的方块留 3 步就消失',
     patch: {
       initial: { tileCount: 4 },
       library: { limits: { C: 6, H: 12, O: 6 }, maxAtoms: 10, familyMaxX: 6 },
@@ -241,8 +241,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'ugcLab',
-    name: 'UGC 实验',
-    summary: '打开 UGC 与特殊生成，可自定义物质与特殊生成规则',
+    name: '自制物质',
+    summary: '打开自制物质与特殊生成，可以自己加物质、自己定出现顺序',
     patch: {
       library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
       statusPolicy: { otherStatus: 'unstable3' },
@@ -258,8 +258,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite01',
-    name: '有限·二碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '乙醇醛 · 初阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 2,
       supplyScale: 1.5,
@@ -269,8 +269,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite02',
-    name: '有限·三碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '甘油醛 · 初阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 3,
       supplyScale: 2,
@@ -280,8 +280,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite03',
-    name: '有限·二碳·三步不产渣',
-    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
+    name: '乙醇醛 · 进阶',
+    summary: '原子一个都不会丢，难的是别把棋盘塞满',
     ...finiteLevel({
       targetX: 2,
       supplyScale: 5,
@@ -291,8 +291,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite04',
-    name: '有限·三碳·三步不产渣',
-    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
+    name: '甘油醛 · 进阶',
+    summary: '原子一个都不会丢，难的是别把棋盘塞满',
     ...finiteLevel({
       targetX: 3,
       supplyScale: 6.67,
@@ -302,8 +302,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite05',
-    name: '有限·四碳·三步不产渣',
-    summary: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
+    name: '赤藓糖 · 初阶',
+    summary: '原子一个都不会丢，难的是别把棋盘塞满',
     ...finiteLevel({
       targetX: 4,
       supplyScale: 5,
@@ -313,8 +313,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite06',
-    name: '有限·四碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '赤藓糖 · 进阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 4,
       supplyScale: 6.5,
@@ -324,8 +324,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finiteIntro',
-    name: '有限·六碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '葡萄糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 6,
       supplyScale: 6,
@@ -335,8 +335,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite08',
-    name: '有限·四碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '赤藓糖 · 高阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 4,
       supplyScale: 4,
@@ -346,8 +346,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite09',
-    name: '有限·五碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '核糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 5,
       supplyScale: 6.6,
@@ -357,8 +357,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite10',
-    name: '有限·三碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '甘油醛 · 高阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 3,
       supplyScale: 5,
@@ -368,8 +368,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite11',
-    name: '有限·三碳·一步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '甘油醛 · 极阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 3,
       supplyScale: 10,
@@ -379,8 +379,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite12',
-    name: '有限·二碳·一步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '乙醇醛 · 高阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 2,
       supplyScale: 16,
@@ -390,8 +390,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite13',
-    name: '有限·九碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '壬糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 9,
       supplyScale: 5,
@@ -401,8 +401,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finiteStandard',
-    name: '有限·十二碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '十二碳糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 12,
       supplyScale: 8,
@@ -412,8 +412,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite15',
-    name: '有限·八碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '辛糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 8,
       supplyScale: 6.5,
@@ -423,8 +423,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite16',
-    name: '有限·十四碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '十四碳糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 14,
       supplyScale: 5,
@@ -434,8 +434,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite17',
-    name: '有限·二十一碳·五步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '二十一碳糖 · 初阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 21,
       supplyScale: 5,
@@ -445,8 +445,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite18',
-    name: '有限·十五碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '十五碳糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 15,
       supplyScale: 6.53,
@@ -456,8 +456,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finite19',
-    name: '有限·十八碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '十八碳糖',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 18,
       supplyScale: 6.5,
@@ -467,8 +467,8 @@ export const PRESETS = Object.freeze([
   },
   {
     key: 'finiteChallenge',
-    name: '有限·二十一碳·三步全合',
-    summary: '全部物质都能参与合成，产物也能继续参与合成',
+    name: '二十一碳糖 · 进阶',
+    summary: '丢掉方块就丢掉原子，省着用才容易过关',
     ...finiteLevel({
       targetX: 21,
       supplyScale: 6.52,

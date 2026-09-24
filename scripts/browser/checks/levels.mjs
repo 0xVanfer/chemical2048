@@ -99,12 +99,15 @@ export async function checkLevels(client, ctx) {
   if (!page.visible) problems.push('关卡页没有显示');
   if (!page.homeHidden) problems.push('进入关卡页后主页仍然参与显示');
   if (page.count < 3) problems.push(`关卡页应当列出至少 3 个有限关卡，实际 ${page.count}`);
-  // A level is four parameters, and the page has to state all four: a player choosing a level is
-  // choosing a goal, a supply, a countdown tier and what the level can make.
-  for (const phrase of ['原料', '目标：合成出', '无结构物质：']) {
+  // A level is four parameters, and the page has to state all four in a player's words: what to make,
+  // what the supply holds, how many atoms the goal costs, and what happens to a combination that adds
+  // up to nothing real.
+  for (const phrase of ['原料', '目标：做出', '凑不成分子的']) {
     if (!page.cardText.includes(phrase)) problems.push(`关卡卡片没有写出「${phrase}」`);
   }
-  if (!/是目标所需 \d+ 个原子的/.test(page.cardText)) problems.push('关卡卡片没有写出原料倍数');
+  if (!/共 \d+ 个原子；做出目标要用 \d+ 个/.test(page.cardText)) {
+    problems.push('关卡卡片没有写出原料与目标各要多少原子');
+  }
   for (const label of page.small) problems.push(`关卡卡片高度不足 ${MIN_TAP}px：${label}`);
   for (const label of ['主页', '设置']) {
     if (!page.barButtons.includes(label)) problems.push(`关卡页的应用栏缺少「${label}」`);

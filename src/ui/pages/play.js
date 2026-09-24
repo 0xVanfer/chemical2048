@@ -23,7 +23,7 @@ import { createDoubleTapDetector } from '../double-tap.js';
 import { dismissHint } from '../hints.js?v=20260923-2';
 import { createHud } from '../hud.js?v=20260923-1';
 import { lessonBlock } from '../lesson-block.js?v=20260922-2';
-import { roundRules, rulesBlock } from '../round-rules.js?v=20260923-6';
+import { roundRules, rulesBlock } from '../round-rules.js?v=20260924-1';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;

@@ -33,12 +33,12 @@ const ENDLESS_GROUPS = ['目标与生成', '合成', '物质与稳定'];
  * same way the panel reads it.
  *
  * @param {object} config Configuration object.
- * @returns {RegExp} Pattern matching the tier label.
+ * @returns {RegExp} Pattern matching the number of steps it survives.
  */
 function tierOf(config) {
   const key = config.statusPolicy?.otherStatus ?? 'unstable3';
   const label = UNSTABLE_STATUS_POLICIES.find((entry) => entry.key === key)?.label ?? key;
-  return new RegExp(`不稳定 ${label.replace(/[^\d]/g, '')} 步`);
+  return new RegExp(`能留 ${label.replace(/[^\d]/g, '')} 步`);
 }
 
 /**
@@ -92,7 +92,7 @@ function finiteLevels() {
 test('无尽玩法给出目标、生成与终点，不出现有限玩法的原料', () => {
   const rules = rulesOf(createBaseConfig());
   assert.deepEqual(rules.groups.map((group) => group.name), ENDLESS_GROUPS);
-  assert.match(rowOf(rules, '目标与生成', '目标').text, /糖类家族/);
+  assert.match(rowOf(rules, '目标与生成', '目标').text, /做出糖/);
   assert.match(rowOf(rules, '目标与生成', '生成').text, /C 1 · H 2 · O 1/);
   assert.match(rowOf(rules, '目标与生成', '终点').text, /不会结束/);
   assert.equal(rowsOf(rules, '目标与生成').some((row) => row.label === '原料总量'), false);
@@ -105,7 +105,7 @@ test('有限玩法写出目标糖、原料倍数与原子去向', () => {
   const world = createWorld(config, config.library.elements);
   const rules = rulesOf(config);
   assert.deepEqual(rules.groups.map((group) => group.name), FINITE_GROUPS);
-  assert.equal(rowOf(rules, '目标与原料', '目标').text, `合成出 ${world.targetKey}，或比它更深的一级糖；两者都算通关`);
+  assert.equal(rowOf(rules, '目标与原料', '目标').text, `做出 ${world.targetKey} 就是通关；做出比它更深的糖也一样算过关`);
   const supply = rowOf(rules, '目标与原料', '原料总量').text;
   assert.match(
     supply,
@@ -113,12 +113,12 @@ test('有限玩法写出目标糖、原料倍数与原子去向', () => {
   );
   // How much may be lost is stated as counts rather than as a multiple: it is the difference between
   // what the level hands out and what the goal costs, which a player should not have to work out.
-  const allowance = /共 (\d+) 个原子。目标用掉 (\d+) 个，多出来的 (\d+) 个可以浪费。$/.exec(supply);
+  const allowance = /共 (\d+) 个原子。做出目标要用 (\d+) 个，多出来的 (\d+) 个可以浪费。$/.exec(supply);
   assert.ok(allowance, `原料总量一行必须写出可以浪费的额度：${supply}`);
   assert.equal(Number(allowance[1]) - Number(allowance[2]), Number(allowance[3]));
   assert.equal(Number(allowance[2]), 4 * world.targetX, '目标用掉的原子数就是目标糖的原子数');
-  assert.match(rowOf(rules, '目标与原料', '发放').text, /取完不再补/);
-  assert.match(rowOf(rules, '目标与原料', '浪费').text, /凑不出目标就只能开始新的一局/);
+  assert.match(rowOf(rules, '目标与原料', '发放').text, /扣完不再补/);
+  assert.match(rowOf(rules, '目标与原料', '浪费').text, /原子不够做出目标就只能重开/);
   // A finite round takes its atoms from the supply, so there is no generation rule to describe.
   assert.equal(rowsOf(rules, '目标与原料').some((row) => row.label === '生成'), false);
   assert.match(rowOf(rules, '合成', '撤销').text, /不留撤销历史/);
@@ -147,19 +147,19 @@ test('合成限制只在配置真的限制了物质权限时才出现', () => {
   const open = rulesOf(presetConfig('finite01'));
   assert.equal(rowsOf(open, '合成').some((row) => row.label === '合成限制'), false);
   assert.ok(rowOf(open, '合成', '合成条件'), '合成的成立条件必须写出来');
-  assert.match(rowOf(open, '物质与稳定', '无结构物质').text, /不稳定 5 步/);
+  assert.match(rowOf(open, '物质与稳定', '凑不成分子').text, tierOf(presetConfig('finite01')));
 
   const unproducible = rulesOf(presetConfig('finite03'));
-  assert.match(rowOf(unproducible, '合成', '合成限制').text, /不稳定物质不能出现/);
+  assert.match(rowOf(unproducible, '合成', '合成限制').text, /只合得出真实分子/);
   // Nothing unstable can come into being in such a level, so there is no countdown to describe and
   // the tier is not printed: it belongs to the configuration, but it never runs.
-  const spill = rowOf(unproducible, '物质与稳定', '无结构物质').text;
-  assert.match(spill, /被当作不存在/);
+  const spill = rowOf(unproducible, '物质与稳定', '凑不成分子').text;
+  assert.match(spill, /根本合不出来/);
   assert.equal(tierOf(presetConfig('finite03')).test(spill), false, '没有倒计时的关卡不得写档位');
 
   // The two policies no shipped level uses are still described correctly, which is what makes the
   // panel about the configuration rather than about the catalogue.
-  for (const [policy, phrase] of [['spillOverInert', /不稳定物质不能再合成/], ['knownMoleculeInert', /已知小分子不可合成/]]) {
+  for (const [policy, phrase] of [['spillOverInert', /凑不成分子不能再合/], ['knownMoleculeInert', /小分子不再参与合成/]]) {
     const config = configFromDefinition({
       key: 'probe',
       name: '探针',
@@ -197,7 +197,7 @@ test('自定义袋序列的配置不会被描述成比例生成', () => {
   const custom = createBaseConfig();
   custom.spawn = { ...custom.spawn, poolMode: 'custom', bagSequence: ['C', 'H2O', 'O'] };
   const text = rowOf(rulesOf(custom), '目标与生成', '生成').text;
-  assert.match(text, /自定义的生成序列/);
+  assert.match(text, /自己定的顺序/);
   assert.match(text, /3 个方块/);
   assert.equal(/比例/.test(text), false);
 });
@@ -207,7 +207,7 @@ test('可用物质一行写的是这一局的元素与物质数', () => {
   const library = buildAssets(config).library;
   assert.equal(
     rowOf(roundRules(config, library), '物质与稳定', '可用物质').text,
-    `这一局启用 ${library.elements.join(' · ')}，共 ${library.substances.length} 种物质`,
+    `这一局用到 ${library.elements.join(' · ')}，一共 ${library.substances.length} 种物质`,
   );
   // The same panel built for a different configuration describes a different library, which is what
   // makes the row a description of the round rather than a written out fact.
@@ -231,7 +231,7 @@ test('原料不足目标的配置如实说明，而不是给出负的额度', ()
   short.world.stocks = { C: 1, H: 2, O: 1 };
   assert.match(
     rowOf(rulesOf(short), '目标与原料', '原料总量').text,
-    /，共 4 个原子。目标就要用掉 24 个原子，这份原料还没凑够。$/,
+    /，共 4 个原子。做出目标要用 24 个原子，这份原料还差 20 个。$/,
   );
 });
 

@@ -2201,11 +2201,26 @@ textarea.code {
 /* ---------- The narrowest phones ----------
    Below this width the badge no longer fits beside the title, so it costs a whole row of its own on
    the surface with the least room. It is a label rather than information, so the menu is where it
-   gives way; from this width up it shares the row with the title and costs nothing. */
+   gives way; from this width up it shares the row with the title and costs nothing.
+
+   The bar gives way the same way. At this width the way back plus two actions leave the page name
+   about a pixel, and losing the name of the section being edited costs more than two words that sit
+   next to icons already saying the same thing — so the words go and the icons stay, on every surface
+   that has a bar, and each button keeps its accessible name as an attribute. */
 
 @media (max-width: 359px) {
   .view-home .hero-badge {
     display: none;
+  }
+
+  .bar-action-has-icon .bar-action-label {
+    display: none;
+  }
+
+  /* An icon on its own is narrower than a word, so the padding is what keeps the target large
+     enough to hit rather than the text. */
+  .bar-action-has-icon {
+    padding: 0 14px;
   }
 }
 

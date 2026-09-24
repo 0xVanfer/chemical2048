@@ -52,7 +52,7 @@ function boardWith(count) {
     steps: 10 + position,
     achievedAt: Date.UTC(2026, 8, 24),
   }));
-  return { board: 'level', key: 'finite01', name: '有限·二碳·五步全合', version: '0001', rows, total: count, page: 1, pageCount: 1, pageSize: 50, own: rows[1] ?? null };
+  return { board: 'level', key: 'finite01', name: '乙醇醛 · 初阶', version: '0001', rows, total: count, page: 1, pageCount: 1, pageSize: 50, own: rows[1] ?? null };
 }
 
 /**
@@ -91,7 +91,7 @@ test('读到的榜单只画前几名，并说明其余在哪里', async () => {
   const text = block.element.collectText();
   assert.match(text, /这一关的榜单/, '要说明这一块是什么');
   assert.match(text, /浪费越少越靠前，浪费一样再比步数/, '要说明排名依据');
-  assert.match(text, /有限·二碳·五步全合/, '要说明是哪一关的榜单');
+  assert.match(text, /乙醇醛 · 初阶/, '要说明是哪一关的榜单');
   assert.match(text, /玩家1/, '榜上的成绩要画出来');
   assert.match(text, new RegExp(`玩家${REPORT_ROWS}`), '前几名都要在');
   assert.equal(

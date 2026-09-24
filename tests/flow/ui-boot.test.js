@@ -352,10 +352,10 @@ test('启动后停在主页，主页给出继续对局与两种玩法', () => {
 test('关卡页列出全部有限关卡及其原料与目标', () => {
   const levels = openLevels();
   const text = levels.collectText();
-  assert.match(text, /目标：合成出 C6H12O6/, '关卡页应当列出各关的目标糖');
-  assert.match(text, /原料共 \d+ 个原子/, '关卡页应当列出各关的原料');
-  assert.match(text, /是目标所需 \d+ 个原子的/, '关卡卡片应当给出原料是目标成本的几倍');
-  assert.match(text, /无结构物质：/, '关卡卡片应当说明倒计时档位与可合成性');
+  assert.match(text, /目标：做出 C6H12O6；/, '关卡页应当列出各关的目标糖');
+  assert.match(text, /原料：C \d+ · H \d+ · O \d+，共 \d+ 个原子/, '关卡页应当列出各关的原料');
+  assert.match(text, /做出目标要用 \d+ 个/, '关卡卡片应当给出目标要用掉多少原子');
+  assert.match(text, /凑不成分子的/, '关卡卡片应当说明凑不成分子的方块会怎样');
   assert.match(text, /已通关/, '关卡页应当给出通关进度');
   const cards = levels.querySelectorAll('.level-card');
   assert.equal(cards.length, finiteLevelCount(), `有限关卡数应当与预置一致，实际 ${cards.length}`);
@@ -854,6 +854,24 @@ test('设置入口进入独立的设置页，游戏视图同时隐藏', () => {
   }
 });
 
+test('设置页的每一层都能直接回到主页', () => {
+  // The index is the depth a player lands on, so it is where the menu has to be one tap away.
+  openSettingsIndex();
+  barButton('主页').click();
+  assertSurface('home');
+  // A section is deeper, and the way back there belongs to the index; the menu is still offered
+  // beside it, so leaving settings for the menu never means walking up through the index first.
+  barButton('设置').click();
+  assertSurface('settings');
+  const section = openSection('物质库');
+  assert.ok(section.querySelectorAll('.section-body').length > 0, '应当停在分区里');
+  barButton('主页').click();
+  assertSurface('home');
+  // Left on the settings index, which is where the cases below pick the surface up.
+  barButton('设置').click();
+  assertSurface('settings');
+});
+
 test('设置索引按玩家的问题分组，侧边导航指向同一批分区', () => {
   const settings = openSettingsIndex();
   const text = settings.collectText();
@@ -994,12 +1012,12 @@ test('默认配置分区可以切换预设并重建棋盘', () => {
   assert.match(shown, /生成方式/, '默认配置分区应当给出生成方式');
   assert.match(shown, /严格袋抽/, '生成方式应当写成界面上的说法，而不是配置里的键名');
   assert.equal(/\bbag\b/.test(shown), false, '这一块不得出现配置键名');
-  const card = cards.find((node) => nameOf(node) === '原子');
-  assert.ok(card, `默认配置分区里应当有「原子」这一项，实际 ${cards.map(nameOf).join('、')}`);
+  const card = cards.find((node) => nameOf(node) === '单原子');
+  assert.ok(card, `默认配置分区里应当有「单原子」这一项，实际 ${cards.map(nameOf).join('、')}`);
   card.click();
   assert.notEqual(configIdText(), before, '切换预设必须改变配置 ID');
   const title = environment.byId.get('hud').querySelectorAll('.hud-title')[0].collectText();
-  assert.match(title, /原子/, '顶部标题应当显示当前预设名称');
+  assert.match(title, /单原子/, '顶部标题应当显示当前预设名称');
   // Loading a preset must stay on the settings page instead of throwing the player back to the board.
   assertSurface('settings');
 });
@@ -1218,7 +1236,7 @@ test('有限关卡通关后给出这一关的榜单', async () => {
   installService(requests, {
     board: 'level',
     key: 'finite01',
-    name: '有限·二碳·五步全合',
+    name: '乙醇醛 · 初阶',
     version: '0001',
     total: 2,
     page: 1,
@@ -1312,7 +1330,7 @@ test('再次进入同一关仍然按关卡记录成绩', async () => {
   // player the record of the level and the way onwards. Entering the level has to name it again.
   await bootApp(presetConfig('finite01'));
   const home = assertSurface('home');
-  assert.match(home.collectText(), /有限·二碳·五步全合/, '重启后应当认出这是哪一个内置关卡');
+  assert.match(home.collectText(), /乙醇醛 · 初阶/, '重启后应当认出这是哪一个内置关卡');
   levelCard('finite01').click();
   dismissHintIfOpen();
   assertSurface('play');
@@ -1646,7 +1664,7 @@ test('榜单页读出榜单，并把本机成绩上传上去', async () => {
   installService(requests, {
     board: 'level',
     key: 'finite01',
-    name: '有限·二碳·五步全合',
+    name: '乙醇醛 · 初阶',
     version: '0001',
     total: 1,
     page: 1,
@@ -1671,7 +1689,7 @@ test('榜单页读出榜单，并把本机成绩上传上去', async () => {
   // played on: a result without one cannot be placed on a board.
   buttonByLabel(leaderboard, '我的成绩').click();
   await settle();
-  assert.match(leaderboard.collectText(), /有限·二碳·五步全合/, '本机成绩要列出来');
+  assert.match(leaderboard.collectText(), /乙醇醛 · 初阶/, '本机成绩要列出来');
   // The two counts behind the ratio are read off the record kept on this machine, which spells them
   // differently from a wire row: reading the wire names off a local record left every row of this
   // table showing "0 / 0" next to a ratio that was not zero.
@@ -1703,7 +1721,7 @@ test('离开对局时会把本机成绩发给榜单', async () => {
   }));
   const requests = [];
   installService(requests, {
-    board: 'level', key: 'finite01', name: '有限·二碳·五步全合', version: '0001',
+    board: 'level', key: 'finite01', name: '乙醇醛 · 初阶', version: '0001',
     total: 0, page: 1, pageCount: 1, pageSize: 50, rows: [], own: null,
   });
 

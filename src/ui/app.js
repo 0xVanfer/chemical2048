@@ -40,7 +40,7 @@ import {
   snapshotState,
   undo as undoMove,
 } from '../game/engine.js';
-import { clearReport } from './clear-report.js?v=20260923-1';
+import { clearReport } from './clear-report.js?v=20260924-1';
 import { createClearBoard } from './clear-board.js';
 import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=20260923-2';
 import { showHint } from './hints.js?v=20260923-2';
@@ -49,13 +49,13 @@ import { copyText, el } from './dom.js';
 import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
 import { buildExportPayload } from './panels/import-export.js';
 import { createHomePage } from './pages/home.js?v=20260923-3';
-import { createLevelsPage } from './pages/levels.js?v=20260923-4';
-import { createPlayPage } from './pages/play.js?v=20260924-1';
+import { createLevelsPage } from './pages/levels.js?v=20260924-1';
+import { createPlayPage } from './pages/play.js?v=20260924-2';
 import { createLeaderboardPage } from './pages/leaderboard.js';
-import { createSettingsPage } from './pages/settings.js?v=20260923-2';
+import { createSettingsPage } from './pages/settings.js?v=20260924-1';
 import { createLeaderboardClient } from './leaderboard-client.js';
 import { createRouter } from './router.js';
-import { createShell } from './shell.js?v=20260922-4';
+import { createShell } from './shell.js?v=20260924-1';
 import {
   clearSnapshot,
   loadConfig,

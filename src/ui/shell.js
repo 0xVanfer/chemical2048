@@ -62,17 +62,22 @@ export function createShell(input) {
   /**
    * Build the action buttons of the bar.
    *
+   * The label is written twice: as the text of its own span, and as the accessible name of the
+   * button. On the narrowest phones the text is dropped by the stylesheet so the page name keeps its
+   * room — an action always carries an icon, which is what is left standing when the words go — and
+   * the accessible name is then the only thing that still says what the button does.
+   *
    * @param {Array<object>} actions Action descriptions.
    * @returns {HTMLElement} Action container.
    */
   function actionsNode(actions) {
     return el('div.bar-actions', {
       children: actions.map((action) => el('button.bar-action', {
-        class: action.className,
-        attrs: { type: 'button', ...(action.attrs ?? {}) },
+        class: [action.className, action.icon ? 'bar-action-has-icon' : null],
+        attrs: { type: 'button', 'aria-label': action.label, ...(action.attrs ?? {}) },
         children: [
           action.icon ? icon(action.icon, 'bar-action-icon') : null,
-          el('span', { text: action.label }),
+          el('span.bar-action-label', { text: action.label }),
         ].filter(Boolean),
         on: action.onClick ? { click: action.onClick } : {},
       })),

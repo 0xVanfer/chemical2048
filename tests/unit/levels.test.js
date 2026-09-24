@@ -97,15 +97,15 @@ test('有限关卡的面板是完整可玩的配置', () => {
   assert.equal(validation.analysis.family.reachable, true);
 });
 
-test('全部物质可合成时不做任何改动', () => {
+test('什么都能合时不做任何改动', () => {
   const { library } = levelOf({ ...SPEC, policy: 'all' });
   const changed = applyLevelPolicy(library, 'all');
   assert.deepEqual(changed, []);
   assert.equal(library.substances.every((substance) => substance.canReact !== false), true);
-  assert.equal(describeLevelPolicy(library), '全部物质可合成');
+  assert.equal(describeLevelPolicy(library), '什么都能合');
 });
 
-test('不稳定物质不能再合成：单原子、糖与已知分子保留，台阶照旧能搭', () => {
+test('凑不成分子不能再合：单原子、糖与已知分子保留，台阶照旧能搭', () => {
   const { library } = levelOf({ ...SPEC, policy: 'spillOverInert' });
   const unstable = library.substances.filter(
     (substance) => substance.atoms > 1 && isUnstableStatus(substance.status),
@@ -120,12 +120,12 @@ test('不稳定物质不能再合成：单原子、糖与已知分子保留，�
   for (const key of ['C', 'H', 'O', 'H2O', 'CO2', 'CH4', 'CH2O', 'C2H4O2', 'C6H12O6']) {
     assert.notEqual(library.byFormula.get(key).canReact, false, `${key} 必须仍然可以参与合成`);
   }
-  assert.equal(describeLevelPolicy(library), '不稳定物质不能再合成');
+  assert.equal(describeLevelPolicy(library), '凑不成分子不能再合');
   // The sugar is still reachable through the molecules the world does have: C + H2O -> CH2O.
   assert.notEqual(combineProduct(library, library.index.get('C'), library.index.get('H2O')), null);
 });
 
-test('不稳定物质不能出现：不稳定组成不出现，整段的组成成立就一次合成', () => {
+test('只合得出真实分子：凑不成分子的组成不出现，整段的总组成成立就一次合成', () => {
   const { library } = levelOf({ ...SPEC, policy: 'spillOverUnproducible' });
   const alien = library.byFormula.get('CH6O');
   assert.equal(alien.canBeProduct, false, '不稳定的组成不能作为产物出现');
@@ -143,10 +143,10 @@ test('不稳定物质不能出现：不稳定组成不出现，整段的组成�
   assert.equal(water?.key, 'H2O', 'H + O + H 必须一次合成水');
   // A pair whose sum the world does hold is unaffected.
   assert.notEqual(combineOutcome(library, library.index.get('C'), library.index.get('H2O')), null);
-  assert.equal(describeLevelPolicy(library), '不稳定物质不能出现');
+  assert.equal(describeLevelPolicy(library), '只合得出真实分子');
 });
 
-test('已知小分子不可合成：糖链与单原子保留', () => {
+test('小分子不再参与合成：糖链与单原子保留', () => {
   const { library } = levelOf({ ...SPEC, policy: 'knownMoleculeInert' });
   assert.equal(library.byFormula.get('H2O').canReact, false, '水是与糖链无关的已知分子');
   assert.equal(library.byFormula.get('CO2').canReact, false);
@@ -154,7 +154,7 @@ test('已知小分子不可合成：糖链与单原子保留', () => {
   for (const key of ['C', 'H', 'O', 'CH2O', 'C2H4O2', 'C3H6O3', 'C6H12O6']) {
     assert.notEqual(library.byFormula.get(key).canReact, false, `${key} 必须仍然可以参与合成`);
   }
-  assert.equal(describeLevelPolicy(library), '已知小分子不可合成');
+  assert.equal(describeLevelPolicy(library), '小分子不再参与合成');
 });
 
 test('每种策略都让目标糖保持可达', () => {
@@ -245,4 +245,18 @@ test('内置的有限关卡都通过校验且目标糖可达', () => {
     assert.equal(stocks[1], stocks[0] * 2, `${key} 的原料必须保持 1:2:1`);
     assert.equal(stocks[2], stocks[0], `${key} 的原料必须保持 1:2:1`);
   }
+});
+
+test('每一关的名字互不重复', () => {
+  // A name is how a player points at one level out of twenty, both in conversation and on the boards,
+  // so two levels sharing a name cannot be told apart. Names are free text — nothing derives them —
+  // which is exactly why the property has to be asserted somewhere.
+  const levels = listPresets().filter((preset) => presetConfig(preset.key).world?.mode === 'finite');
+  assert.ok(levels.length >= 3, '至少要有三个有限关卡');
+  const names = levels.map((preset) => preset.name);
+  for (const [index, name] of names.entries()) {
+    assert.ok(String(name ?? '').trim() !== '', `第 ${index + 1} 关必须有名字`);
+  }
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index);
+  assert.deepEqual(repeated, [], `关卡名字不得重复：${repeated.join('、')}`);
 });

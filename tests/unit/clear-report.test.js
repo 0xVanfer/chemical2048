@@ -65,10 +65,10 @@ test('下一关是目录里的下一个有限关卡，最后一关没有下一�
 test('通关结算写出步数、合成出的糖与原料去向', () => {
   const report = reportFor('finite02');
   assert.equal(report.title, '通关');
-  assert.match(report.message, /^用 12 步合成出了 C4H8O4。/);
-  assert.match(report.message, /剩余原料 20 个原子/);
-  assert.match(report.message, /消失带走 4 个原子/);
-  assert.match(report.message, /本机最佳 12 步/);
+  assert.match(report.message, /^用 12 步做出了 C4H8O4。/);
+  assert.match(report.message, /剩下的原料 20 个原子/);
+  assert.match(report.message, /方块到点消失带走了 4 个/);
+  assert.match(report.message, /本机最好成绩是 12 步/);
   // The sugar that cleared the level is the one the level asked for, so the minimum depth needs no
   // extra sentence.
   assert.equal(/本关要求不低于/.test(report.message), false);
@@ -76,7 +76,7 @@ test('通关结算写出步数、合成出的糖与原料去向', () => {
 
 test('合得更深的一级也算通关，结算写出实际合成的那一级', () => {
   const report = reportFor('finite02', { clearedKey: 'C8H16O8' });
-  assert.match(report.message, /合成出了 C8H16O8（本关要求不低于 C4H8O4，合成得更深同样算通关）/);
+  assert.match(report.message, /做出了 C8H16O8。这一关只要求不低于 C4H8O4，做得更深也一样算过关。/);
 });
 
 test('有下一关时给出「下一关」按钮，并说明下一关是哪一关', () => {

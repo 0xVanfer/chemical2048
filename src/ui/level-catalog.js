@@ -70,6 +70,22 @@ export function tierText(config) {
 }
 
 /**
+ * Describe how long a composition without a real structure survives, in a player's words.
+ *
+ * The card says what a player watches happen — a tile is kept for so many steps and then it is
+ * gone — while the status table's label ("instability, five steps") is the configuration's own
+ * vocabulary. The number is read back out of that label, and a configuration holding a raw status
+ * code instead of a policy key has no number to quote, so the phrase stays general.
+ *
+ * @param {object} config Configuration object.
+ * @returns {string} Phrase for a level card.
+ */
+export function tierSurvival(config) {
+  const steps = Number((tierText(config).match(/\d+/) ?? [])[0]);
+  return Number.isFinite(steps) ? `留 ${steps} 步就消失` : '一出现就开始倒计时';
+}
+
+/**
  * Read every finite level.
  *
  * @param {string} currentConfigId Configuration ID currently loaded, used to mark the level being played.
@@ -95,7 +111,7 @@ export function readFiniteLevels(currentConfigId) {
         target: world.targetKey,
         need,
         scale: scaleOfStocks(config.world?.stocks, world.targetX),
-        tier: tierText(config),
+        tierPhrase: tierSurvival(config),
         policy: describeLevelPolicy(library),
         // The key is what decides whether the level has a countdown at all, while the label is what a
         // reader sees: a level that cannot bring an unstable composition into being never runs one.

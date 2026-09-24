@@ -13,7 +13,7 @@
  * one the level asked for.
  */
 
-import { nextLevelOf } from './level-catalog.js?v=20260923-1';
+import { nextLevelOf } from './level-catalog.js?v=20260924-1';
 
 /**
  * Describe a cleared level.
@@ -35,9 +35,9 @@ export function clearReport(input) {
   // readable next to a header that names the requirement.
   const deeper = input.clearedKey === input.targetKey
     ? ''
-    : `（本关要求不低于 ${input.targetKey}，合成得更深同样算通关）`;
-  const message = `用 ${input.steps} 步合成出了 ${input.clearedKey}${deeper}。`
-    + `剩余原料 ${input.remaining} 个原子，消失带走 ${input.wasted} 个原子，本机最佳 ${input.best} 步。`;
+    : `这一关只要求不低于 ${input.targetKey}，做得更深也一样算过关。`;
+  const message = `用 ${input.steps} 步做出了 ${input.clearedKey}。${deeper}`
+    + `剩下的原料 ${input.remaining} 个原子，方块到点消失带走了 ${input.wasted} 个，本机最好成绩是 ${input.best} 步。`;
   const note = next ? `下一关是第 ${next.index + 1} 关「${next.name}」。` : '';
   // Staying on the board is a real answer — the round is not over — so it is always offered, and the
   // way onwards is only offered when the catalogue really has one.

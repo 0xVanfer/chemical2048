@@ -836,8 +836,8 @@ test('不稳定即不存在：棋盘上永远不会出现不稳定的组成，�
   const { game, config } = gameWith('finite04', {}, 'no-junk-product');
   assert.equal(
     describeLevelPolicy(assetsOf(config).library),
-    '不稳定物质不能出现',
-    'finite04 应当是一条「不稳定物质不能出现」的关卡',
+    '只合得出真实分子',
+    'finite04 应当是一条「只合得出真实分子」的关卡',
   );
   const record = (tile) => game.library.substances[tile.substance];
   const isUnstable = (tile) => isUnstableStatus(record(tile).status);

@@ -61,7 +61,7 @@ const CHALLENGE_KEY = 'finiteChallenge';
 /** Weight of each term of the difficulty score, in points out of a hundred. */
 const SCORE_WEIGHTS = Object.freeze({ tightness: 35, depth: 25, loss: 25, duration: 15 });
 
-/** Chinese numerals used in level names. */
+/** Chinese numerals used in candidate labels. */
 const NUMERALS = Object.freeze(['零', '一', '二', '三', '四', '五', '六', '七', '八', '九']);
 
 /** Countdown tiers named in a level name. */
@@ -74,12 +74,19 @@ const POLICY_WORDS = Object.freeze({
   all: '全合', spillOverUnproducible: '不产渣', spillOverInert: '惰渣', knownMoleculeInert: '惰分子',
 });
 
-/** Policies described in a level summary. */
+/**
+ * Policies as the game describes them.
+ *
+ * The sentences are the ones the shipped presets carry, so a report and the game describe the
+ * same policy the same way. The reports call a candidate by its parameters rather than by a level
+ * name: the shipped names are written for players and say nothing about parameters, so a report
+ * cannot reproduce them and must not pretend to.
+ */
 const POLICY_SUMMARY = Object.freeze({
-  all: '全部物质都能参与合成，产物也能继续参与合成',
-  spillOverUnproducible: '不稳定的组成被当作不存在，不会作为产物出现；整组的总组成成立时仍然一次合成',
-  spillOverInert: '不稳定的组成可以出现，但出现之后不能再参与合成，只能等它过期消失',
-  knownMoleculeInert: '与糖链无关的已知分子不能参与合成',
+  all: '任何组合都能合，凑不成分子的方块到点会自己消失',
+  spillOverUnproducible: '凑不成分子的组合根本合不出来，棋盘上只有真实存在的分子',
+  spillOverInert: '凑不成分子的方块会出现，但不能再用它去合，只能等到点消失',
+  knownMoleculeInert: '水、二氧化碳这类已知小分子不能参与合成',
 });
 
 /** Keys a level description may hold. */
@@ -101,15 +108,20 @@ function numeral(value) {
 }
 
 /**
- * Name a level after what makes it different.
+ * Label a candidate after its own parameters.
+ *
+ * A report cannot carry the name a level ships under: those names are written for players and say what
+ * a level asks for rather than which parameters it is built from, so a report would have to invent one.
+ * It therefore labels a candidate by the four parameters it actually holds, prefixed so it is never
+ * mistaken for a shipped level.
  *
  * @param {object} spec Level parameters.
- * @returns {string} Level name.
+ * @returns {string} Candidate label.
  */
 function levelName(spec) {
   const tier = TIER_WORDS[spec.otherStatus] ?? spec.otherStatus;
   const policy = POLICY_WORDS[spec.policy] ?? spec.policy;
-  return `有限·${numeral(spec.targetX)}碳·${tier}${policy}`;
+  return `候选 · ${numeral(spec.targetX)}碳糖 · ${tier} · ${policy}`;
 }
 
 /**
