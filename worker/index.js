@@ -14,11 +14,14 @@
  * The store is chosen from the environment. A deployment binds D1; the local development server hands
  * in the in-memory store instead, so the whole service — routing, authentication, rules and reading —
  * runs on a laptop with no database and no network.
+ *
+ * The assets binding is not optional here even though Wrangler treats it as such: the documents are
+ * routed to this Worker, so this Worker is what has to hand them back (see wrangler.jsonc).
  */
 
 import { boardCacheKey, cacheFor, storeBoard } from './board-cache.js';
 import { applySecurityHeaders } from './headers.js';
-import { extractToken, hashToken, json, readJson, respond } from './http.js';
+import { extractToken, hashToken, json, readJson, respond, text } from './http.js';
 import { handleBoard, handleMine } from './service/boards.js';
 import { handleIdentity } from './service/identity.js';
 import { handleProgress } from './service/progress.js';
@@ -146,8 +149,18 @@ export default {
       // Not an API path: the asset handler serves it, and what comes back is handed on with the
       // security headers a document needs (see headers.js). The 404 page arrives through here too,
       // because only the asset handler can produce it.
-      if (env?.ASSETS) return applySecurityHeaders(await env.ASSETS.fetch(request));
-      return json({ error: '未知的接口' }, 404);
+      //
+      // The binding to those assets is the one thing this branch cannot work without. A deployment
+      // that arrives without it cannot answer a document at all — the configuration routes documents
+      // here, so every one of them would end on this line — and it therefore says exactly that. An
+      // earlier version answered a missing binding with "unknown endpoint" and a 404, which describes
+      // a broken deployment as a missing page and sends the operator looking for a route that was
+      // never wrong.
+      if (!env?.ASSETS) {
+        console.error('静态资源绑定缺失：assets.binding 未声明为 ASSETS，页面无法返回');
+        return text('静态资源绑定缺失，页面无法返回', 503);
+      }
+      return applySecurityHeaders(await env.ASSETS.fetch(request));
     }
     const store = storeFor(env);
     if (!store) return json({ error: '榜单服务没有数据库绑定' }, 503);

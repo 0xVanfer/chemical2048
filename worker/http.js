@@ -37,6 +37,30 @@ export function json(body, status = 200) {
 }
 
 /**
+ * Write a plain text response.
+ *
+ * A failure of the service itself still travels as JSON, because the client reads it: the page shows
+ * the sentence the service wrote. This one is for the requests that are not the service's to answer
+ * at all — a document, which the interface never parses — so the body stays a plain sentence instead
+ * of being shaped like an API answer the reader was not expecting.
+ *
+ * @param {string} body Response body.
+ * @param {number} [status] Status code.
+ * @returns {Response} Response.
+ */
+export function text(body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      // Never cache a statement about this deployment's health.
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+/**
  * Read the identity token of a request.
  *
  * @param {Request} request Request.

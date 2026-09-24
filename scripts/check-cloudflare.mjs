@@ -22,6 +22,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   API_PREFIX,
+  ASSETS_BINDING,
   CONFIG_FILE,
   D1_BINDING,
   HTML_HANDLING,
@@ -33,6 +34,7 @@ import {
   isExcluded,
   parseJsonc,
   readIgnorePatterns,
+  workerServesDocuments,
 } from './cloudflare-config.mjs';
 import { PUBLISHED_SOURCES } from './published-content.mjs';
 
@@ -106,6 +108,18 @@ async function main() {
         problems.push(`assets.run_worker_first 必须让 ${API_PREFIX}/* 先交给 Worker`);
       } else {
         notes.push(`${API_PREFIX}/* 先由 Worker 处理`);
+      }
+      // The assets binding is the only way the Worker can hand a document back to the asset handler,
+      // and the routing above is what makes the Worker responsible for documents in the first place.
+      // Wrangler treats the binding as optional and `wrangler dev` injects one anyway, so a
+      // configuration missing it runs perfectly on a laptop and fails in production, where the
+      // failure is the whole site: every document request ends at the Worker's own fallback.
+      if (workerServesDocuments(first) && assets.binding !== ASSETS_BINDING) {
+        problems.push(
+          `assets.run_worker_first 把页面骨架交给 Worker，assets.binding 必须声明为 ${ASSETS_BINDING}`,
+        );
+      } else if (workerServesDocuments(first)) {
+        notes.push(`页面骨架先由 Worker 处理，资源绑定：${ASSETS_BINDING}`);
       }
       // A 404 page is only served if the file it names is actually there.
       if (assets.not_found_handling === '404-page' && !existsSync(join(projectRoot, NOT_FOUND_PAGE))) {

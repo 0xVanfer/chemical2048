@@ -18,9 +18,11 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
   API_PREFIX,
+  ASSETS_BINDING,
   CONFIG_FILE,
   D1_BINDING,
   D1_DATABASE,
+  DOCUMENT_ROUTES,
   HTML_HANDLING,
   IGNORE_FILE,
   MUST_BE_EXCLUDED,
@@ -30,6 +32,7 @@ import {
   isExcluded,
   parseJsonc,
   readIgnorePatterns,
+  workerServesDocuments,
 } from '../../scripts/cloudflare-config.mjs';
 import { PUBLISHED_SOURCES } from '../../scripts/published-content.mjs';
 
@@ -133,6 +136,37 @@ test('排行榜服务的入口、路由与数据库绑定都已声明', async ()
   const bound = databases.find((entry) => entry?.binding === D1_BINDING);
   assert.ok(bound, `d1_databases 必须有一个 binding 为 ${D1_BINDING} 的绑定`);
   assert.equal(bound.database_name, D1_DATABASE, '数据库名必须与服务端约定一致');
+});
+
+test('页面骨架交给 Worker 时，静态资源绑定必须声明', async () => {
+  const config = await readConfig();
+  const routes = config.assets?.run_worker_first;
+  assert.equal(
+    workerServesDocuments(routes),
+    true,
+    `页面骨架必须先经过 Worker，否则没有补安全头的位置：${DOCUMENT_ROUTES.join('、')}`,
+  );
+
+  // The binding is what lets the Worker hand a document back to the asset handler, and Wrangler
+  // treats it as optional: `wrangler dev` injects one, a deployment does not. A configuration
+  // without it therefore passes every local check and then answers every document request with the
+  // Worker's own fallback — the whole site goes down while the deploy reports success.
+  assert.equal(
+    config.assets.binding,
+    ASSETS_BINDING,
+    `assets.run_worker_first 把页面骨架交给 Worker，assets.binding 必须声明为 ${ASSETS_BINDING}`,
+  );
+});
+
+test('判断「Worker 是否负责文档」只看文档路由', () => {
+  // A boolean routes everything, documents included; the array routes what it lists, so the API
+  // pattern alone leaves the skeleton to the asset handler.
+  assert.equal(workerServesDocuments(true), true, '全部交给 Worker 时文档也在其中');
+  assert.equal(workerServesDocuments([`${API_PREFIX}/*`]), false, '只让 API 走 Worker 时不涉及文档');
+  assert.equal(workerServesDocuments([`${API_PREFIX}/*`, '/']), true, '首页在列时文档由 Worker 处理');
+  assert.equal(workerServesDocuments([`${API_PREFIX}/*`, '/*.html']), true, '文档在列时由 Worker 处理');
+  assert.equal(workerServesDocuments(undefined), false, '未配置时不涉及文档');
+  assert.equal(workerServesDocuments(false), false, '显式关掉时不涉及文档');
 });
 
 test('服务端代码不会被当作静态资源上传', async () => {

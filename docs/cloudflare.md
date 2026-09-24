@@ -13,6 +13,14 @@ Cloudflare 把 Pages 的能力并入 Workers 之后的统一形态是「Workers 
 
 `run_worker_first` 列的是具体路径而不是 `true`：模块与样式每次访问要取几十个，让它们也经过 Worker 等于把静态访问量按请求数计费，而文档级的策略对模块没有意义（见下一节）。未命中路径的 404 响应仍由静态资源直出，因此不带文档头——那是一页无脚本、无表单的静态说明。
 
+### 资源绑定必须显式声明
+
+`assets.binding` 写的是 `ASSETS`，它决定 Worker 里有没有 `env.ASSETS`，而「把文档交回静态资源」这件事只有这个绑定能做：文档已经由 `run_worker_first` 路由到 Worker，静态资源处理器根本看不到它们。
+
+它在 Wrangler 那里是**可选**字段，这正是它必须写出来的原因：`wrangler dev` 会自己注入这个绑定，线上部署不会。少了它，本地开发与全部本地检查都正常，线上则表现为**整站不可访问**——每个文档请求都落到 Worker 的兜底分支上，首页、`index.html`、`404.html` 一起返回 503（早期版本返回的是「未知的接口」404，把服务端故障描述成了页面不存在）。2026-09-24 的部署上真实发生过一次，起因是把页面骨架加进 `run_worker_first` 的那次改动。
+
+这类故障的守卫放在配置检查里而不是运行期：本地服务（`scripts/serve.mjs`）自己读文件、从不经过 Worker 的资源分支，浏览器检查因此看不到它。`scripts/cloudflare-config.mjs` 的 `workerServesDocuments` 判断「配置是否让 Worker 负责文档」，`scripts/check-cloudflare.mjs` 与 `tests/unit/cloudflare.test.js` 在判定为真时要求 `assets.binding` 必须是 `ASSETS`。
+
 ## 安全响应头
 
 页面响应带 `Content-Security-Policy`、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`、`Strict-Transport-Security` 与 `X-Frame-Options`，由 `worker/headers.js` 统一设置，只加在文档上；模块与样式只带 `nosniff`。
@@ -57,7 +65,7 @@ scripts       # 开发期脚本
 
 | 文件 | 职责 |
 | --- | --- |
-| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、HTML 与未命中处理、服务端入口、先交给 Worker 的路径、D1 绑定 |
+| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、静态资源绑定、HTML 与未命中处理、服务端入口、先交给 Worker 的路径、D1 绑定 |
 | `worker/` | 排行榜服务：入口、业务与两个存储实现 |
 | `worker/headers.js` | 文档响应的安全头（唯一出处，本地服务也用它） |
 | `worker/board-cache.js` | 榜单读的短时缓存与缓存键 |
@@ -124,6 +132,7 @@ bash scripts/deploy-cloudflare.sh           # 部署
 ## 排查入口
 
 - 部署后某个路径返回 404，但它确实在仓库里：先确认它没被 `.assetsignore` 排除。排除清单是黑名单，很容易验证过头。
+- 首页与所有 HTML 路径返回 503「静态资源绑定缺失，页面无法返回」（早期版本是 `{"error":"未知的接口"}` 的 404），而 `/src/` 下的模块与样式照常 200：部署少了静态资源绑定。`wrangler.jsonc` 的 `assets.binding` 必须是 `ASSETS`，补上后重新部署即可。这是 `wrangler dev` 会自动注入、线上不会的一处差异，只会在线上暴露，见「资源绑定必须显式声明」。
 - 新增了顶层文件后检查失败：这是预期行为，在 `.assetsignore` 里为它表态，或在 `scripts/published-content.mjs` 里把它列为发布内容。
 - 部署成功但线上仍是旧内容：确认部署是否真的成功（Wrangler 会打印版本号），并检查浏览器或中间层缓存。Cloudflare 的静态资源默认被缓存，`assets` 的版本切换对缓存键是有效的，一般不需要手动清缓存。
 - 静态资源被返回成下载而不是渲染：检查 `wrangler.jsonc` 的 `html_handling` 取值是否被改成了 `none`。

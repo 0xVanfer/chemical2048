@@ -26,6 +26,18 @@ export const D1_BINDING = 'DB';
 /** Database the leaderboard expects to be bound. Named here so the check can say what is missing. */
 export const D1_DATABASE = 'chemical2048-leaderboard';
 
+/** Environment binding the static assets are read from. */
+export const ASSETS_BINDING = 'ASSETS';
+
+/**
+ * Routes that decide whether the Worker is the only handler able to answer a document request.
+ *
+ * `/` and `/*.html` are the page skeleton: the homepage, the 404 page and any other document in the
+ * publish directory. Once the configuration routes them to the Worker, the asset handler never sees
+ * them, so handing them back is the Worker's job — and that takes the assets binding.
+ */
+export const DOCUMENT_ROUTES = ['/', '/*.html'];
+
 /** Page served for unmatched requests when assets.not_found_handling is "404-page". */
 export const NOT_FOUND_PAGE = '404.html';
 
@@ -65,6 +77,22 @@ export const MUST_BE_EXCLUDED = [
  * in the upload doing nothing, which is exactly why they need an explicit guard.
  */
 export const PAGES_ONLY_ARTIFACTS = ['functions', '_routes.json', '_headers', '_redirects', '_worker.js'];
+
+/**
+ * Decide whether the configuration makes the Worker answer document requests itself.
+ *
+ * `true` routes everything to the Worker, documents included. An array routes exactly the paths it
+ * lists, so only the document routes matter here: `/api/*` on its own leaves the page skeleton to
+ * the asset handler, which needs no binding to read a file.
+ *
+ * @param {boolean|string[]|undefined} runWorkerFirst Value of assets.run_worker_first.
+ * @returns {boolean} True when documents reach the Worker before the asset handler.
+ */
+export function workerServesDocuments(runWorkerFirst) {
+  if (runWorkerFirst === true) return true;
+  if (!Array.isArray(runWorkerFirst)) return false;
+  return DOCUMENT_ROUTES.some((route) => runWorkerFirst.includes(route));
+}
 
 /**
  * Parse a JSONC document.

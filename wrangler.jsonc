@@ -24,6 +24,14 @@
     // 仓库根即站点根：index.html、404.html 与 src/ 都在这一层。
     "directory": "./",
 
+    // 静态资源的绑定名。声明它，Worker 里才有 env.ASSETS，页面骨架才可能被交回静态资源。
+    //
+    // 这一项在 Wrangler 那里是可选的，而这正是它必须写出来的原因：`wrangler dev` 会自动注入这个
+    // 绑定，线上部署不会。少了它，本地开发一切正常，而线上每个由 Worker 接管的文档请求都会落到
+    // Worker 自己的兜底分支上——2026-09-24 就是这样让整站变成了 404，部署本身却报成功。
+    // 拦住这件事的判定见 scripts/cloudflare-config.mjs 的 workerServesDocuments 与两个检查点。
+    "binding": "ASSETS",
+
     // 地址只承担两个顶层视图，路由本身走 hash（见 src/ui/router.js），
     // 因此不需要 single-page-application 回退；未命中的路径交给 404.html。
     "html_handling": "auto-trailing-slash",

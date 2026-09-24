@@ -75,6 +75,19 @@ test('API 响应也声明了内容类型与不可缓存', async () => {
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('没有资源绑定时，Worker 如实说明，而不是伪装成页面不存在', async () => {
+  // The configuration routes documents here, so this branch is the only thing left when the assets
+  // binding is missing — which is what a deployment that forgot `assets.binding` looks like. The
+  // answer has to name the deployment, not the page: a 404 called "unknown endpoint" is how a total
+  // outage gets read as one missing route.
+  const response = await worker.fetch(new Request('https://example.com/'), {});
+  assert.equal(response.status, 503, '服务端少绑定是服务不可用，不是页面不存在');
+  assert.match(response.headers.get('content-type') ?? '', /text\/plain/, '不该以接口应答的形状回给页面');
+  const body = await response.text();
+  assert.match(body, /资源绑定/, '必须点名缺失的是资源绑定');
+  assert.equal(body.includes('未知的接口'), false, '不得把服务端故障描述成接口不存在');
+});
+
 test('部署配置把页面骨架路由到 Worker', async () => {
   const config = parseJsonc(await readFile(join(PROJECT_ROOT, CONFIG_FILE), 'utf8'));
   const routes = config.assets.run_worker_first;
