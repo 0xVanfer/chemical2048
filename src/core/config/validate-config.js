@@ -81,10 +81,17 @@ export function validateConfigAssets(config, assets = null) {
   if (pool.entries.length === 0) {
     errors.push('生成池为空，游戏无法生成新物质');
   }
-  // Whether two substances can combine is decided by the library, so the only way a board can be
-  // unable to advance is that no pair of substances combines at all.
-  if (analysis.summary.pairs === 0) {
-    errors.push('物质库中没有任何两种物质可以合成，棋盘无法推进');
+  // A configuration that can produce nothing at all is not playable, and neither of the two
+  // questions answers that on its own:
+  //
+  // - "no pair of the library combines" rejects a configuration whose only opening move is a longer
+  //   run, because two to four adjacent cells are summed and judged in one step: H + H + O is water
+  //   while no pair of those three adds up to anything;
+  // - "the pool cannot form a run" rejects a configuration whose raw material is deliberately inert,
+  //   which is still a round that plays: the board slides, the countdown runs, and a stalled board is
+  //   a state the game supports.
+  if (analysis.summary.pairs === 0 && !analysis.summary.advanceable) {
+    errors.push('物质库里没有任何一组方块可以合成，棋盘无法推进');
   }
   if (!analysis.family.reachable) {
     warnings.push(`目标态不可达：${analysis.family.message}`);

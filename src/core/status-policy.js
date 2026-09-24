@@ -11,11 +11,16 @@
  *
  * Everything else is combinatorial spill-over: HO3, H8O4, C2H8O2 and the rest have no structure,
  * so they can neither stay on the board nor be assembled into anything. They use `otherStatus`,
- * which is restricted to an unstable or disabled status, and `enforceStructureStatus` makes that
- * restriction hold for every path a status can arrive through: library generation, a stored
- * configuration, an imported configuration ID, the substance editor and user generated content.
- * A configuration therefore cannot silently turn a substance that does not exist into a tile that
- * never leaves.
+ * which is restricted to a status that leaves the board on its own: an unstable tier or disabled.
+ * `enforceStructureStatus` makes that restriction hold for every path a status can arrive through:
+ * library generation, a stored configuration, an imported configuration ID, the substance editor
+ * and user generated content. A configuration therefore cannot silently turn a substance that does
+ * not exist into a tile that never leaves.
+ *
+ * "Leaves the board on its own" is what the restriction is about, so the list of allowed statuses
+ * cannot be derived from the stable whitelist alone: `EXPERIMENTAL` is not whitelisted, but it
+ * carries no countdown either, and a spill-over substance given that status would stay forever.
+ * `isSpillOverStatus` is that list, and it is the single definition of it.
  *
  * A conditional status ("stable until marked unstable") is deliberately never the default for
  * spill-over, because a tile born from two quiet reactants would stay stable forever.
@@ -43,13 +48,30 @@ export const STATUS_POLICIES = Object.freeze([
 ]);
 
 /**
+ * Check whether a status is one a substance without a real structure may take.
+ *
+ * A composition the library enumerates but chemistry does not name has to leave the board by
+ * itself: either its countdown runs out or it is not on the board at all. Every other status keeps
+ * the tile alive for as long as the board is played, which is exactly what must not happen, so this
+ * predicate — and not the stable whitelist — is what the policy and the structure rule test against.
+ *
+ * @param {unknown} code Status code or policy key.
+ * @returns {boolean} True for the unstable tiers and for disabled.
+ */
+export function isSpillOverStatus(code) {
+  const status = resolvePolicyStatus(code, STATUS.STABLE);
+  if (status === STATUS.DISABLED) return true;
+  return statusTicks(status) > 0 && !isWhitelisted(status);
+}
+
+/**
  * Statuses a substance without a real structure may take.
  *
- * Every stable status is filtered out, so selecting one of these can never keep a structure that
- * does not exist on the board forever.
+ * Every status that would keep such a composition on the board forever is filtered out, so selecting
+ * one of these can never keep a structure that does not exist on the board.
  */
 export const UNSTABLE_STATUS_POLICIES = Object.freeze(
-  STATUS_POLICIES.filter((entry) => !isWhitelisted(entry.status)),
+  STATUS_POLICIES.filter((entry) => isSpillOverStatus(entry.status)),
 );
 
 /** Status used for spill-over when a configuration asks for a stable one. */
@@ -85,8 +107,8 @@ export function resolvePolicyStatus(value, fallback = STATUS.STABLE) {
 /**
  * Resolve a stored policy block into concrete statuses.
  *
- * `otherStatus` is clamped to an unstable status: spill-over must decay, no matter what the
- * stored configuration asks for.
+ * `otherStatus` is clamped to a status that leaves the board on its own: spill-over must decay, no
+ * matter what the stored configuration asks for.
  *
  * @param {object} [policy] Stored policy block.
  * @param {number|string} [policy.singleAtomStatus] Status of a single atom.
@@ -103,7 +125,7 @@ export function resolveStatusPolicy(policy = {}) {
     singleAtomStatus: resolvePolicyStatus(merged.singleAtomStatus, STATUS.STABLE),
     targetFamilyStatus: resolvePolicyStatus(merged.targetFamilyStatus, STATUS.STABLE),
     knownStructureStatus: resolvePolicyStatus(merged.knownStructureStatus, STATUS.STABLE),
-    otherStatus: isWhitelisted(other) ? SPILL_OVER_FALLBACK_STATUS : other,
+    otherStatus: isSpillOverStatus(other) ? other : SPILL_OVER_FALLBACK_STATUS,
   };
 }
 
@@ -183,6 +205,10 @@ export function defaultStatusFor(counts, elements, policy) {
  * a status is written onto a substance record, so a generated substance, a configured one, an
  * imported one, a user generated one and one edited by hand all end up with the same answer.
  *
+ * A request that keeps such a tile alive forever is replaced by the policy's spill-over status, and
+ * that is the question `isSpillOverStatus` answers rather than "is it stable": the only statuses such
+ * a composition may hold are the ones the board can let go of.
+ *
  * @param {unknown} status Requested status code or policy key.
  * @param {number[]} counts Atom count per element.
  * @param {string[]} elements Active element set in canonical order.
@@ -192,6 +218,6 @@ export function defaultStatusFor(counts, elements, policy) {
 export function enforceStructureStatus(status, counts, elements, policy = {}) {
   const normalized = normalizeStatus(resolvePolicyStatus(status, STATUS.STABLE), STATUS.STABLE);
   if (hasRealStructure(counts, elements)) return normalized;
-  if (!isWhitelisted(normalized)) return normalized;
+  if (isSpillOverStatus(normalized)) return normalized;
   return resolveStatusPolicy(policy).otherStatus;
 }

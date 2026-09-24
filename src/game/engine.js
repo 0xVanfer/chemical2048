@@ -21,7 +21,7 @@
 import { analyzeConfiguration } from '../core/analysis.js';
 import { boardSize } from '../core/board-shape.js';
 import { buildAssets } from '../core/config/assets.js';
-import { combineRunOutcome } from '../core/combining.js';
+import { combineRunOutcome, MAX_FOLD_CELLS } from '../core/combining.js';
 import { isTargetFamily, tryParseFormula } from '../core/formula.js';
 import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
 import { Rng, rngFromState, rngState } from '../core/rng.js';
@@ -37,7 +37,7 @@ import {
   occupiedCount,
   setCell,
 } from './board.js';
-import { MAX_FOLD_CELLS, resolveLine } from './merge.js';
+import { resolveLine } from './merge.js';
 
 /** Board ratio below which the board counts as sparse for conditional spawn rules. */
 const SPARSE_RATIO = 0.5;
@@ -95,12 +95,31 @@ export function createGame(input) {
 }
 
 /**
- * Create one tile.
+ * Decide how many steps a tile has left when it takes on a substance.
  *
  * A status that carries a countdown always starts one, because stability is a property of the
- * substance and not a switch: a tile of a substance with no real structure has to show the steps
- * it has left and has to leave the board when they run out. Only the conditional statuses
- * ("stable until marked unstable") wait for a marking rule, which is what distinguishes them.
+ * substance and not a switch: a tile of a substance with no real structure has to show the steps it
+ * has left and has to leave the board when they run out. Only the conditional statuses ("stable
+ * until marked unstable") wait for a marking rule, which is what distinguishes them — and which is
+ * why a tile that is merely being repointed at such a substance does not receive a countdown either:
+ * a configuration edit is not a marking event.
+ *
+ * @param {object} game Game state.
+ * @param {object} substance Substance the tile is to hold.
+ * @param {boolean} markInherited True when a reactant was actively unstable.
+ * @returns {number|null} Steps to start from, or null for no countdown.
+ */
+function initialTicks(game, substance, markInherited) {
+  const ticks = statusTicks(substance.status);
+  if (ticks === 0) return null;
+  if (!isConditionalStatus(substance.status)) return ticks;
+  const marking = game.config.countdown?.marking ?? 'inherit';
+  if (marking === 'always') return ticks;
+  return marking === 'inherit' && markInherited ? ticks : null;
+}
+
+/**
+ * Create one tile.
  *
  * The birth step decides whether the tile counts down in the step it appears in, so a caller that
  * creates a tile before the step counter advances has to say which step the tile belongs to.
@@ -117,17 +136,7 @@ export function createGame(input) {
  */
 export function makeTile(game, substanceIndex, extras = {}) {
   const substance = game.library.substances[substanceIndex];
-  const ticks = statusTicks(substance.status);
-  const marking = game.config.countdown?.marking ?? 'inherit';
-  let ticksLeft = null;
-
-  if (ticks > 0) {
-    if (!isConditionalStatus(substance.status)) {
-      ticksLeft = ticks;
-    } else if (marking === 'always' || (marking === 'inherit' && extras.markInherited)) {
-      ticksLeft = ticks;
-    }
-  }
+  const ticksLeft = initialTicks(game, substance, Boolean(extras.markInherited));
 
   return {
     id: game.nextTileId++,
@@ -449,7 +458,9 @@ export function wouldMove(game, direction) {
  * Configuration edits remap the board instead of restarting the round, so a tile can end up on a
  * substance whose stability changed. A tile that became unstable receives the full countdown of
  * its new status instead of keeping the absent one, which is what keeps every unstable tile on the
- * board showing the steps it has left.
+ * board showing the steps it has left. A tile that was already counting down only ever loses steps
+ * from the change, never gains them, and a conditional status starts one here only when the marking
+ * rule says every tile of it does: a remap is not a marking event.
  *
  * @param {object} game Game state.
  * @param {object} tile Tile to update in place.
@@ -468,7 +479,7 @@ export function retargetTile(game, tile, substanceIndex) {
   if (ticks === 0) {
     tile.ticksLeft = null;
   } else if (tile.ticksLeft === null) {
-    tile.ticksLeft = ticks;
+    tile.ticksLeft = initialTicks(game, substance, false);
   } else {
     tile.ticksLeft = Math.min(tile.ticksLeft, ticks);
   }
@@ -484,29 +495,43 @@ export function retargetTile(game, tile, substanceIndex) {
  * configuration. A ladder member deeper than the enumerated range is in neither, so its tile would
  * point at nothing.
  *
- * Those tiles are looked up by their element-count formula again, and a composition that is a
- * ladder member is brought back into being first, through the caller's `ensure`. Anything else that
- * the library no longer defines really is gone and its tile is removed.
+ * Every tile is re-pointed, including the ones whose composition does not address a different
+ * substance: a tile carries its own copy of the status, the colour and the countdown, and an edit of
+ * the substance library changes those without changing which substance the tile holds. Skipping a
+ * tile because its index still answers with its own formula is how a status change used to be
+ * invisible on the board.
+ *
+ * A composition the new library does not define is looked up by its element-count formula instead,
+ * and a composition that is a ladder member is brought back into being first, through the caller's
+ * `ensure`. Anything else really is gone and its tile is removed.
+ *
+ * The undo history is re-pointed in the same pass, because a stored step holds tiles by the same
+ * indexes: without it, undoing a move that was made before an edit would hand the board a tile that
+ * addresses whatever substance happens to sit at that index now.
  *
  * @param {object} game Game state.
  * @param {(counts: number[]) => number} ensure Brings a ladder member into being, returning its index.
- * @returns {number} Number of tiles that were removed.
+ * @returns {number} Number of tiles that were removed from the board.
  */
 export function relinkTiles(game, ensure) {
   let dropped = 0;
+  for (const snapshot of game.history) {
+    for (let position = 0; position < snapshot.cells.length; position += 1) {
+      const tile = snapshot.cells[position];
+      if (!tile) continue;
+      const next = resolveSubstanceIndex(game.library, tile.key, ensure);
+      if (next === undefined) {
+        snapshot.cells[position] = null;
+        continue;
+      }
+      retargetTile(game, tile, next);
+    }
+  }
+
   for (let position = 0; position < game.board.cells.length; position += 1) {
     const tile = game.board.cells[position];
     if (!tile) continue;
-    const current = game.library.substances[tile.substance];
-    if (current && current.key === tile.key) continue;
-
-    let next = game.library.index.get(tile.key);
-    if (next === undefined) {
-      const parsed = tryParseFormula(tile.key, game.library.elements);
-      if (parsed.ok && isTargetFamily(parsed.counts, game.library.elements)) {
-        next = ensure(parsed.counts);
-      }
-    }
+    const next = resolveSubstanceIndex(game.library, tile.key, ensure);
     if (next === undefined) {
       game.board.cells[position] = null;
       dropped += 1;
@@ -515,6 +540,22 @@ export function relinkTiles(game, ensure) {
     retargetTile(game, tile, next);
   }
   return dropped;
+}
+
+/**
+ * Resolve the index a composition has in a library, bringing a ladder member into being if needed.
+ *
+ * @param {object} library Library object.
+ * @param {string} key Element count notation of the composition.
+ * @param {(counts: number[]) => number} ensure Brings a ladder member into being, returning its index.
+ * @returns {number|undefined} Index, or undefined when the library does not define the composition.
+ */
+function resolveSubstanceIndex(library, key, ensure) {
+  const index = library.index.get(key);
+  if (index !== undefined) return index;
+  const parsed = tryParseFormula(key, library.elements);
+  if (!parsed.ok || !isTargetFamily(parsed.counts, library.elements)) return undefined;
+  return ensure(parsed.counts);
 }
 
 /**

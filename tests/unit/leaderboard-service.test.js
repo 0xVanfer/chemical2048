@@ -71,7 +71,7 @@ async function register(name, token = TOKEN_A) {
 function levelResult(key, patch = {}) {
   return {
     key,
-    configId: boardOf('level', key)?.configId ?? 'CHO-4-unknown',
+    configId: boardOf('level', key)?.configId ?? 'CHO-5-unknown',
     wasted: 4,
     total: 72,
     steps: 14,
@@ -140,7 +140,7 @@ test('上传逐条给结果，一条不行不影响其它条目', async () => {
     body: {
       levels: [
         levelResult('finite03'),
-        levelResult('finite03', { configId: 'CHO-4-something-else' }),
+        levelResult('finite03', { configId: 'CHO-5-something-else' }),
         levelResult('nope'),
         levelResult('finite04', { achievedAt: Date.now() + 7200000 }),
       ],
@@ -317,7 +317,7 @@ test('我的成绩带上名次与版本是否还成立', async () => {
   await store.writeLevelResult({
     subjectId: 1,
     levelKey: 'finite04',
-    configId: 'CHO-4-old',
+    configId: 'CHO-5-old',
     wastePpm: 0,
     wastedAtoms: 0,
     totalAtoms: 72,

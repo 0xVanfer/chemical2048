@@ -27,9 +27,15 @@ export const CONFIG_ID_PREFIX = 'CHO-';
  * The registry layout is the format, so a version is raised whenever an entry is added, removed or
  * reordered — the digit stream of an older configuration would otherwise be read with the wrong field
  * boundaries. Version 4 dropped the board row and column entries: every configuration now plays on the
- * same four by four grid, and the two digits those entries occupied are gone.
+ * same four by four grid, and the two digits those entries occupied are gone. Version 5 dropped seven
+ * entries that configured nothing: an atom conservation strength, a reachability analysis switch, a
+ * hint switch, a debug panel switch, an export format, and the two UGC allowances for experimental
+ * statuses and extra elements. Each of them was stored and shown in the settings while no part of the
+ * game read it, so a configuration could claim a behaviour the game did not have. The hint switch is
+ * the clearest case: whether a hint has been put away is a preference of this machine, kept apart from
+ * the configuration on purpose.
  */
-export const CONFIG_FORMAT_VERSION = 4;
+export const CONFIG_FORMAT_VERSION = 5;
 
 /** Sentinel digit prepended before packing, see the module comment. */
 const SENTINEL_DIGIT = 1;

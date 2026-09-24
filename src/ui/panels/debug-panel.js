@@ -2,9 +2,9 @@
  * Debug panel.
  *
  * Shows the whole configuration as the registry sees it: every entry with its value and its digit
- * width, the heaviest sections of the ternary stream, the assembled library and reaction table
- * statistics, the generation pool and the graph analysis. The entries are browsed one registry group
- * at a time, because sixty rows in one table is a page nobody reads to the end.
+ * width, the heaviest sections of the ternary stream, the assembled library statistics, the
+ * generation pool and the graph analysis. The entries are browsed one registry group at a time,
+ * because sixty rows in one table is a page nobody reads to the end.
  *
  * It also exposes the actions that are only useful while developing: forcing a substance onto the
  * board, printing the board as text, re-encoding the configuration to compare the hash, and ending

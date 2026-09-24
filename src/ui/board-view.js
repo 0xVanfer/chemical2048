@@ -221,7 +221,6 @@ export function createBoardView(input) {
     }
     if (tile.status === STATUS.EXPERIMENTAL) node.classList.add('experimental');
     if (animate && created) node.classList.add('enter');
-    if (!created && tile.flashUntil > Date.now()) node.classList.add('flash');
 
     const formulaClass = tile.key.length <= 3 ? 'formula' : tile.key.length <= 5 ? 'formula small' : 'formula tiny';
     const remaining = tile.ticksLeft === null ? '' : `剩 ${Math.max(0, tile.ticksLeft)} 步`;

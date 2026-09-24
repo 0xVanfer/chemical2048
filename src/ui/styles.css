@@ -1221,10 +1221,6 @@ textarea.mono {
   pointer-events: none;
 }
 
-.tile.flash {
-  animation: tile-flash 260ms ease;
-}
-
 .tile .formula {
   font-size: calc(var(--cell) * 0.26);
   line-height: 1.05;
@@ -1295,18 +1291,6 @@ textarea.mono {
   from {
     opacity: 0;
     transform: scale(0.6) translate(var(--x), var(--y));
-  }
-}
-
-@keyframes tile-flash {
-  0% {
-    filter: brightness(1);
-  }
-  40% {
-    filter: brightness(1.5);
-  }
-  100% {
-    filter: brightness(1);
   }
 }
 

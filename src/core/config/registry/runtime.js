@@ -26,7 +26,6 @@ export function createContext(mode) {
     config: {},
     elements: DEFAULT_ELEMENTS,
     library: null,
-    table: null,
     digits: [],
     cursor: 0,
     warnings: [],
@@ -96,7 +95,7 @@ export function runDecode(digits) {
  * Describe every registry entry with its current value, for the debug panel.
  *
  * Derived steps are executed as they are encountered so that the description of a later
- * section sees the same library and reaction table that an encode pass would see.
+ * section sees the same library that an encode pass would see.
  *
  * @param {object} config Configuration object.
  * @returns {Array<{key: string, label: string, group: string, digits: number, value: string}>} Rows.

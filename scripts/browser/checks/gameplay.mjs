@@ -54,12 +54,21 @@ export async function checkGameplay(client, ctx) {
   steps.push(`触摸滑动：步数 ${stepUndo} → ${stepAfterSwipe}`);
   await screenshot(client, 'phone-after-swipe');
 
-  // The round itself must stay quiet: sliding, merging, undoing and restarting raise no toast.
+  // The round itself must stay quiet: sliding, merging, undoing and restarting raise no toast. The
+  // restart asks for a confirmation first, because the board it discards cannot be recovered, so the
+  // question is answered the way a player answers it and the round really is replaced.
   for (const [key, code] of [['ArrowLeft', 37], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowUp', 38]]) {
     await pressKey(client, key, code);
   }
-  for (const label of ['撤销', '新的一局']) {
-    await clickButton(client, label);
+  const stepBeforeRestart = await readStep(client);
+  await clickButton(client, '撤销');
+  await clickButton(client, '新的一局');
+  if (!await clickButton(client, '开始新的一局')) {
+    problems.push('走过步数之后点「新的一局」没有先问一次');
+  } else {
+    const stepAfterRestart = await readStep(client);
+    if (stepAfterRestart !== 0) problems.push(`确认开始新的一局后步数没有归零，停在 ${stepAfterRestart}`);
+    steps.push(`新的一局：步数 ${stepBeforeRestart} → ${stepAfterRestart}`);
   }
   const noisy = await evaluate(client, `document.querySelectorAll('.toast').length`);
   if (noisy !== 0) problems.push(`对局操作产生了 ${noisy} 条通知，对局过程中不得出现信息提示`);

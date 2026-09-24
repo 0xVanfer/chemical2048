@@ -19,6 +19,7 @@ import {
 } from './defaults.js';
 import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
 import { finiteLevel, scaleOfStocks, targetAtoms } from './levels.js';
+import { SPAWN_POOL_MODES } from './options.js';
 import { PRESET_INFO, listPresets, presetByConfigId, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
 import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
 import { validateConfig, validateConfigAssets } from './validate-config.js';
@@ -66,10 +67,10 @@ export function createConfig(presetKey = 'standard') {
 }
 
 /**
- * Assemble the library and reaction table of a configuration.
+ * Assemble the library of a configuration.
  *
  * @param {object} config Configuration object.
- * @returns {{ elements: string[], library: object, table: object, issues: string[] }} Assets.
+ * @returns {{ elements: string[], library: object, issues: string[] }} Assets.
  */
 export function assetsOf(config) {
   return buildAssets(config);
@@ -144,17 +145,22 @@ export function mergeConfig(base, incoming, strategy = 'merge') {
 /**
  * Summarise a configuration for menus and the debug panel.
  *
+ * Every field is ready to be shown, including the generation mode: the value stored in the
+ * configuration is a key, and a menu that printed the key would show a word of the implementation
+ * ("bag") where every other field shows a phrase.
+ *
  * @param {object} config Configuration object.
  * @returns {object} Summary fields.
  */
 export function summarizeConfig(config) {
   const substances = Object.values(config.substances ?? {});
+  const poolMode = config.spawn?.poolMode ?? 'bag';
   return {
     board: boardSizeText(),
     elements: (config.library?.elements ?? []).join(''),
     substanceTotal: substances.length,
     substanceSpawnable: substances.filter((state) => state.canSpawn).length,
     countdown: `${config.countdown?.decayPerStep ?? 1} 步/次 · 归零即消失`,
-    spawnMode: config.spawn?.poolMode ?? 'bag',
+    spawnMode: SPAWN_POOL_MODES.find((entry) => entry.key === poolMode)?.label ?? poolMode,
   };
 }

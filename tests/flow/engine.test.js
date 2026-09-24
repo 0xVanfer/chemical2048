@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { analyzeConfiguration } from '../../src/core/analysis.js';
 import { combineProduct, combineRun, combineRunOutcome } from '../../src/core/combining.js';
 import { addCounts } from '../../src/core/formula.js';
-import { assetsOf, presetConfig } from '../../src/core/config/index.js';
+import { assetsOf, buildAssets, presetConfig } from '../../src/core/config/index.js';
 import { materializeSubstance, familyCounts } from '../../src/core/library.js';
 import { describeWorld } from '../../src/core/world.js';
 import { isUnstableStatus } from '../../src/core/status-policy.js';
@@ -292,6 +292,35 @@ test('把方块指向不稳定物质时会补上完整倒计时', () => {
   assert.equal(stable.marked, true);
   retargetTile(game, stable, game.library.index.get('O'));
   assert.equal(stable.ticksLeft, null, '改回稳定物质后不再倒计时');
+});
+
+test('重定位到条件触发状态不会凭空给出倒计时', () => {
+  // A conditional status ("stable until marked unstable") only starts counting down when a marking
+  // rule fires, and a configuration edit is not a marking event. Giving every remapped tile one would
+  // make the status behave like an unconditional one for a reason the player cannot see.
+  const { game } = gameWith('atom', {
+    substances: {
+      H2O: { status: STATUS.STABLE_UNSTABLE_3, canSpawn: true, canReact: true, canBeProduct: true },
+    },
+    countdown: { decayPerStep: 1, marking: 'inherit' },
+    spawn: { timing: 'manual' },
+  }, 'retarget-conditional');
+  setBoard(game, [['C', null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]]);
+  const tile = game.board.cells[0];
+  retargetTile(game, tile, game.library.index.get('H2O'));
+  assert.equal(tile.status, STATUS.STABLE_UNSTABLE_3);
+  assert.equal(tile.ticksLeft, null, '重定位不是标记事件，条件状态不该开始倒计时');
+  assert.equal(tile.marked, false);
+
+  // With the marking rule that marks every tile of such a substance, the same remap does start one.
+  game.config.countdown.marking = 'always';
+  retargetTile(game, tile, game.library.index.get('H2O'));
+  assert.equal(tile.ticksLeft, 3, '标记规则要求全部标记时才补上倒计时');
+
+  // A tile that was already counting down keeps the steps it had when it is remapped again.
+  game.config.countdown.marking = 'inherit';
+  retargetTile(game, tile, game.library.index.get('H2O'));
+  assert.equal(tile.ticksLeft, 3, '已经在倒计时的方块不会因为重定位而丢掉步数');
 });
 
 test('新块在生成的当步不倒计时', () => {
@@ -646,6 +675,41 @@ test('超出枚举范围的阶梯成员在重新装配后保留下来', () => {
     'C12H24O12',
     '恢复之后下标同样必须对齐',
   );
+});
+
+test('配置改动后，棋盘与撤销历史都指向新的物质记录', () => {
+  // A tile keeps its own copy of the status, the colour and the countdown, and a tile of a substance
+  // whose composition did not change is still the tile an edit is about: skipping it is how a status
+  // change used to be invisible on the board. The stored steps address substances by the same indexes,
+  // so they are re-pointed in the same pass.
+  const { game } = gameWith('standard', { spawn: { timing: 'manual' } }, 'relink-sync');
+  setBoard(game, [['H2O', null, null, null], ['C', null, null, null]]);
+  // A slide along the rows moves both tiles without letting them meet, so the step that is stored
+  // holds exactly the two substances this case is about.
+  assert.equal(move(game, 'right').moved, true);
+  assert.equal(game.board.cells.filter(Boolean).length, 2);
+
+  const config = structuredClone(presetConfig('standard'));
+  config.substances.H2O = { ...config.substances.H2O, status: STATUS.UNSTABLE_3 };
+  config.substances.C = { ...config.substances.C, status: STATUS.UNSTABLE_5 };
+  const library = buildAssets(config).library;
+  game.library = library;
+  assert.equal(relinkTiles(game, (counts) => materializeSubstance(library, counts)), 0);
+
+  const water = game.board.cells.find((tile) => tile?.key === 'H2O');
+  assert.equal(water.status, STATUS.UNSTABLE_3, '同一组成的方块也必须跟着新状态走');
+  assert.equal(water.ticksLeft, 3, '新的不稳定状态必须带来完整倒计时');
+  const carbon = game.board.cells.find((tile) => tile?.key === 'C');
+  assert.equal(carbon.ticksLeft, 5, '单原子同样跟着新状态走');
+
+  const stored = game.history.at(-1).cells.find((tile) => tile?.key === 'H2O');
+  assert.equal(stored.status, STATUS.UNSTABLE_3, '撤销历史里的方块同样要重新对齐');
+  assert.equal(stored.ticksLeft, 3);
+
+  // Undoing lands back on that step, and the restored tile addresses the substance it holds.
+  assert.equal(undo(game), true);
+  const restored = game.board.cells.find((tile) => tile?.key === 'H2O');
+  assert.equal(restored.substance, library.index.get('H2O'), '撤销回来的方块必须指向同一个物质');
 });
 
 test('有限玩法：原料从库存里出，消失的方块带走原子', () => {

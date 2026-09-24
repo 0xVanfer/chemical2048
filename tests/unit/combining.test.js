@@ -24,7 +24,6 @@ import {
   combineProduct,
   combineRun,
   combineRunOutcome,
-  listProducerPairs,
 } from '../../src/core/combining.js';
 import { materializeSubstance } from '../../src/core/library.js';
 import { STATUS } from '../../src/core/status.js';
@@ -162,16 +161,23 @@ test('落地是幂等的，且同一组合永远得到同一个物质', () => {
   assert.equal(materializeSubstance(library, library.substances[first].counts), first);
 });
 
-test('深层的合成路径可以反查，与浅层一致', () => {
+test('落地出来的深层成员，库里的一对物质就能再次合成它', () => {
+  // The ladder has no depth limit, so a member deeper than the enumerated range comes into being
+  // during play. Once it has, it is an ordinary member of the library: the pair that built it builds
+  // it again, and a deeper member is reachable from it in turn. This is what replaced the producer
+  // query that used to answer the same question by scanning the compositions below a substance; the
+  // question is now asked of the pair itself, which is the judgement the board uses.
   const { library } = assetsFor();
-  const materialized = combineRun(library, [indexOf(library, 'C6H12O6'), indexOf(library, 'C6H12O6')]);
-  const pairs = listProducerPairs(library, materialized, { limit: 8 });
-  assert.ok(pairs.length > 0, '造出来的物质必须能反查合成路径');
-  for (const [first, second] of pairs) {
+  const sugar = indexOf(library, 'C6H12O6');
+  const twelve = combineRun(library, [sugar, sugar]);
+  assert.equal(combineProduct(library, sugar, sugar), twelve, '造出 x=12 的那一对必须仍能合成它');
+  const eighteen = combineRun(library, [twelve, sugar]);
+  assert.equal(combineProduct(library, twelve, sugar), eighteen, '造出 x=18 的那一对必须仍能合成它');
+  for (const [left, right, product] of [[sugar, sugar, twelve], [twelve, sugar, eighteen]]) {
     assert.equal(
-      library.substances[first].atoms + library.substances[second].atoms,
-      library.substances[materialized].atoms,
-      '反查出来的路径必须守恒',
+      library.substances[left].atoms + library.substances[right].atoms,
+      library.substances[product].atoms,
+      '再次合成的路径必须守恒',
     );
   }
 });

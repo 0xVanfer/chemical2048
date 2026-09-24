@@ -5,8 +5,9 @@
  * followed by its atom count, elements in the order declared by the active element set,
  * counts of 1 and counts of 0 omitted. The parser here is strict on purpose: it rejects
  * functional group notation, condensed structural notation and abbreviated notation such
- * as COOH, CH3OH, CH3COOH or HCHO, because those notations are not element counts and
- * would break the atom conservation check that every reaction must satisfy.
+ * as COOH, CH3OH, CH3COOH or HCHO, because those notations are not element counts. A
+ * combination adds up the notation of its cells to get the composition of the product, so a
+ * text that does not say how many atoms of each element it holds cannot be played.
  */
 
 import {

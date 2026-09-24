@@ -212,6 +212,23 @@ test('导入的配置可以还原出它用的是哪一条策略', () => {
   assert.deepEqual(targeted, []);
 });
 
+test('认不出的改动按同一套判据统计', () => {
+  // A library can be narrowed without matching any named policy, and the count that describes it has
+  // to come from the same set of substances recognition used. Counting only the reactant permission
+  // reported a count of zero for a library whose products had all been removed, which reads as a
+  // library that was not touched at all.
+  const { library } = levelOf(SPEC);
+  assert.ok(library.substances.every((substance) => substance.status !== 0), '这一关没有禁用物质');
+  for (const substance of library.substances) {
+    substance.canBeProduct = false;
+  }
+  assert.equal(levelPolicyKeyOf(library), null, '这不是任何一条具名策略');
+  assert.equal(
+    describeLevelPolicy(library),
+    `${library.substances.length} 种物质的合成权限被改动`,
+  );
+});
+
 test('内置的有限关卡都通过校验且目标糖可达', () => {
   const levels = listPresets()
     .map((preset) => ({ key: preset.key, config: presetConfig(preset.key) }))

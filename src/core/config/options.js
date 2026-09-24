@@ -65,19 +65,6 @@ export const IMPORT_CONFLICTS = Object.freeze([
   { key: 'reject', label: '拒绝' },
 ]);
 
-/** Strength of the atom conservation check applied to imported and UGC rules. */
-export const CONSERVATION_LEVELS = Object.freeze([
-  { key: 'strict', label: '严格拒绝不守恒规则' },
-  { key: 'warn', label: '警告但允许导入' },
-  { key: 'ignore', label: '不校验' },
-]);
-
-/** Shape of the exported configuration ID. */
-export const EXPORT_FORMATS = Object.freeze([
-  { key: 'full', label: '完整配置 ID（含校验码）' },
-  { key: 'hashOnly', label: '仅哈希段' },
-]);
-
 /** Extra data block carried by the exported configuration ID. */
 export const ARCHIVE_MODES = Object.freeze([
   { key: 'none', label: '不携带附加数据块' },

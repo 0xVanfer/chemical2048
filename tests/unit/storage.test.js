@@ -50,7 +50,7 @@ after(() => {
  * @param {string} [configId] Configuration ID.
  * @returns {object} Result.
  */
-function level(steps, wasted, total, configId = 'CHO-4-board') {
+function level(steps, wasted, total, configId = 'CHO-5-board') {
   return { steps, wasted, total, configId };
 }
 
@@ -68,7 +68,7 @@ test('第一次通关写入整份成绩', () => {
   assert.equal(records.finiteIntro.steps, 40);
   assert.equal(records.finiteIntro.wasted, 6);
   assert.equal(records.finiteIntro.total, 96);
-  assert.equal(records.finiteIntro.configId, 'CHO-4-board');
+  assert.equal(records.finiteIntro.configId, 'CHO-5-board');
   assert.ok(records.finiteIntro.clearedAt, '记录应当带上时间');
 });
 
@@ -114,19 +114,19 @@ test('没有配置 ID 的记录不会被采纳', () => {
 
 test('无尽成绩记住深度，并按同一套规则保留更优的', () => {
   const first = writeEndlessRecord('standard', {
-    familyX: 48, steps: 300, wasted: 20, total: 240, configId: 'CHO-4-endless',
+    familyX: 48, steps: 300, wasted: 20, total: 240, configId: 'CHO-5-endless',
   });
   assert.equal(first.improved, true);
   assert.equal(readEndlessRecords().standard.familyX, 48);
 
   writeEndlessRecord('standard', {
-    familyX: 60, steps: 400, wasted: 30, total: 240, configId: 'CHO-4-endless',
+    familyX: 60, steps: 400, wasted: 30, total: 240, configId: 'CHO-5-endless',
   });
   assert.equal(readEndlessRecords().standard.familyX, 48, '更浪费的一次不该覆盖');
   assert.equal(readEndlessRecords().standard.steps, 300);
 
   writeEndlessRecord('standard', {
-    familyX: 52, steps: 280, wasted: 12, total: 240, configId: 'CHO-4-endless',
+    familyX: 52, steps: 280, wasted: 12, total: 240, configId: 'CHO-5-endless',
   });
   const records = readEndlessRecords();
   assert.equal(records.standard.wasted, 12);

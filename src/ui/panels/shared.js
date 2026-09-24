@@ -6,8 +6,8 @@
  * Keeping them here means each panel only describes its own data and actions.
  */
 
-import { STATUS_LABELS, STATUS_TABLE } from '../../core/status.js';
-import { chip, el, formatNumber, select } from '../dom.js';
+import { STATUS_TABLE } from '../../core/status.js';
+import { chip, el, select } from '../dom.js';
 
 /**
  * Create a status selector.
@@ -224,14 +224,6 @@ export function textInput(input) {
 }
 
 /**
- * Format a count with thousands separators.
- *
- * @param {number} value Value.
- * @returns {string} Formatted text.
- */
-export { formatNumber };
-
-/**
  * Create a small action button.
  *
  * @param {string} text Button label.
@@ -249,5 +241,3 @@ export function actionButton(text, onClick, options = {}) {
     on: { click: onClick },
   });
 }
-
-export { STATUS_LABELS };

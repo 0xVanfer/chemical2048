@@ -58,8 +58,6 @@ export const SUBSTANCE_ENTRIES = [
 
   boolEntry({ key: 'ugc.enabled', label: '启用 UGC', group: 'UGC', path: 'ugc.enabled', fallback: true }),
   boolEntry({ key: 'ugc.allowSpecialSpawn', label: '允许 UGC 特殊生成', group: 'UGC', path: 'ugc.allowSpecialSpawn', fallback: false }),
-  boolEntry({ key: 'ugc.allowExperimentalStatus', label: '允许实验保留状态', group: 'UGC', path: 'ugc.allowExperimentalStatus', fallback: false }),
-  boolEntry({ key: 'ugc.allowExtendedElements', label: '允许扩展元素', group: 'UGC', path: 'ugc.allowExtendedElements', fallback: false }),
 
   sectionStep({
     key: 'ugc.substances',

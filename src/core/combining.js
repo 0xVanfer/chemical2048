@@ -28,13 +28,20 @@
  *   library or is a ladder member, so a substance can no longer be unreachable because a derived
  *   rule list stopped short of it.
  *
- * How long a run one move may fold is decided by the merge layer, not here.
+ * How long a run one move may fold is `MAX_FOLD_CELLS`, and it is defined here rather than in the
+ * merge layer because it is part of what a run is: the resolver folds runs of that length, the
+ * engine asks whether any such run exists, and the analysis walks the same runs when it asks which
+ * substances a configuration can ever produce. Two of those three having their own copy of the
+ * number is how "the board cannot advance" gets reported for a board that plainly can.
  */
 
 import { addCounts, isTargetFamily } from './formula.js';
 import { materializeSubstance } from './library.js';
 import { STATUS } from './status.js';
 import { substanceKey } from './substance.js';
+
+/** Longest run of adjacent cells that one fold may consume. */
+export const MAX_FOLD_CELLS = 4;
 
 /**
  * Check whether a substance may take part in a combination as a reactant.
@@ -115,8 +122,9 @@ export function combineRun(library, indexes) {
  * Decide what two substances produce.
  *
  * A pair is the shortest run there is, so this is the same judgement as `combineRunOutcome` with two
- * cells. It is kept apart because the questions that ask about a pair — may this direction change the
- * board, is there anything left to combine — are about neighbouring cells rather than about a run.
+ * cells, spelled for a question that names its two reactants instead of handing over a run. The
+ * engine asks about runs because a move folds a run; this form is what the model tests use to state a
+ * single combination, and it is the reading that says two substances stand in no relation at all.
  *
  * @param {object} library Library object.
  * @param {number} firstIndex Index of the first reactant.
@@ -131,9 +139,10 @@ export function combineOutcome(library, firstIndex, secondIndex) {
 /**
  * Combine two substances that are both already in the library.
  *
- * Used where a combination is only being considered, never performed: reachability analysis, and the
- * synthesis paths a lesson lists. A ladder member that has not come into being yet is not reported
- * here, because it is not part of the library those callers speak about.
+ * The pair form of the judgement, reporting the product only when it is a substance the library
+ * already holds. A ladder member that has not come into being yet is not reported here, because it is
+ * not part of the library at that moment; a caller that wants the combination to happen, and the
+ * product to exist afterwards, uses `combineRun`.
  *
  * @param {object} library Library object.
  * @param {number} firstIndex Index of the first reactant.
@@ -143,41 +152,6 @@ export function combineOutcome(library, firstIndex, secondIndex) {
 export function combineProduct(library, firstIndex, secondIndex) {
   const outcome = combineOutcome(library, firstIndex, secondIndex);
   return outcome ? outcome.index : null;
-}
-
-/**
- * List the pairs that produce a given substance.
- *
- * This is the model's query entry: it answers how a substance could be built without changing
- * anything, which is what a caller needs when it is asking a question rather than resolving a move.
- * The product of a combination is computed rather than stored, so its producers are found by
- * scanning the compositions below it: for every substance small enough to be a reactant, the
- * complement is subtracted and looked up.
- *
- * @param {object} library Library object.
- * @param {number} productIndex Index of the wanted substance.
- * @param {object} [options] Listing options.
- * @param {number} [options.limit] Maximum number of pairs.
- * @returns {Array<[number, number]>} Reactant index pairs, first reactant ascending.
- */
-export function listProducerPairs(library, productIndex, options = {}) {
-  const limit = options.limit ?? Number.MAX_SAFE_INTEGER;
-  const product = library.substances[productIndex];
-  if (!product || !canActAsProduct(product)) return [];
-  const results = [];
-  for (let first = 0; first < library.substances.length; first += 1) {
-    if (results.length >= limit) break;
-    const complemented = complementCounts(product.counts, library.substances[first].counts);
-    if (!complemented) continue;
-    const secondIndex = library.index.get(substanceKey(complemented, library.elements));
-    if (secondIndex === undefined) continue;
-    if (combineProduct(library, first, secondIndex) !== productIndex) continue;
-    // The pair is symmetric, so the half where the complement sits below the first reactant is the
-    // duplicate of the other half; keeping one of the two is what makes the listing stable.
-    if (secondIndex < first) continue;
-    results.push([first, secondIndex]);
-  }
-  return results;
 }
 
 /**

@@ -32,6 +32,11 @@ export function createUgcEditor(app, context) {
   /**
    * Patch the UGC block of the configuration.
    *
+   * The round is remapped rather than restarted, for the same reason the substance library is: a
+   * substance that was added or removed is something the board can follow, and a player who is in the
+   * middle of a level should not lose it to an edit that does not have to cost them the board. A tile
+   * of a substance that is gone is the one thing that cannot be remapped, and the board says so.
+   *
    * @param {object} patchValue Partial UGC patch.
    * @param {string} [title] Notification title.
    * @returns {void}
@@ -39,7 +44,7 @@ export function createUgcEditor(app, context) {
   const patchUgc = (patchValue, title) => {
     app.commit((config) => {
       config.ugc = { ...(config.ugc ?? {}), ...patchValue };
-    }, { quiet: true });
+    }, { quiet: true, restart: false });
     if (title) notify('info', title);
   };
 
@@ -62,14 +67,6 @@ export function createUgcEditor(app, context) {
         }),
         checkbox('允许 UGC 特殊生成规则', Boolean(ugc.allowSpecialSpawn), (value) => {
           patchUgc({ allowSpecialSpawn: value });
-          render();
-        }),
-        checkbox('允许实验保留状态', Boolean(ugc.allowExperimentalStatus), (value) => {
-          patchUgc({ allowExperimentalStatus: value });
-          render();
-        }),
-        checkbox('允许扩展元素', Boolean(ugc.allowExtendedElements), (value) => {
-          patchUgc({ allowExtendedElements: value });
           render();
         }),
       ],
@@ -114,7 +111,7 @@ export function createUgcEditor(app, context) {
                   canReact: true,
                   canBeProduct: true,
                 };
-              }, { quiet: true });
+              }, { quiet: true, restart: false });
               notify('success', '已添加 UGC 物质', result.formula);
               draft.substance = '';
               render();
@@ -154,7 +151,7 @@ export function createUgcEditor(app, context) {
               app.commit((cfg) => {
                 cfg.ugc = cfg.ugc ?? {};
                 cfg.ugc.spawnRules = [...(cfg.ugc.spawnRules ?? []), { formula, rate, condition }];
-              }, { quiet: true });
+              }, { quiet: true, restart: false });
               notify('success', '已添加特殊生成规则', formula);
               draft.spawnFormula = '';
               render();
@@ -193,7 +190,7 @@ export function createUgcEditor(app, context) {
           actionButton('删除', () => {
             app.commit((config) => {
               config.ugc.substances = config.ugc.substances.filter((_, position) => position !== index);
-            }, { quiet: true });
+            }, { quiet: true, restart: false });
             render();
           }),
         ],
@@ -219,7 +216,7 @@ export function createUgcEditor(app, context) {
           actionButton('删除', () => {
             app.commit((config) => {
               config.ugc.spawnRules = config.ugc.spawnRules.filter((_, position) => position !== index);
-            }, { quiet: true });
+            }, { quiet: true, restart: false });
             render();
           }),
         ],

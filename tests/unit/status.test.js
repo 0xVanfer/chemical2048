@@ -29,8 +29,10 @@ import {
   defaultStatusFor,
   enforceStructureStatus,
   hasRealStructure,
+  isSpillOverStatus,
   resolveStatusPolicy,
 } from '../../src/core/status-policy.js';
+import { generateLibrary } from '../../src/core/library.js';
 import {
   KNOWN_STRUCTURES,
   KNOWN_STRUCTURE_LIMIT_ATOMS,
@@ -175,24 +177,69 @@ test('无结构物质的稳定态请求会被压回不稳定态', () => {
   assert.equal(spill(STATUS.STABLE_UNSTABLE_3), STATUS.UNSTABLE_1, '稳定加不稳定同样是稳定态，必须回落');
   assert.equal(spill(STATUS.UNSTABLE_5), STATUS.UNSTABLE_5, '不稳定档位可以自由选择');
   assert.equal(spill(STATUS.DISABLED), STATUS.DISABLED, '禁用是允许的');
-  assert.equal(spill(STATUS.EXPERIMENTAL), STATUS.EXPERIMENTAL, '实验保留不是稳定态');
+  // Experimental is not a stable status, but it carries no countdown either: a spill-over substance
+  // given that status would never leave the board, so it has to fall back like any other request.
+  assert.equal(spill(STATUS.EXPERIMENTAL), STATUS.UNSTABLE_1, '没有倒计时的状态同样必须回落');
   // Real structures are not affected by this rule.
   assert.equal(spill(STATUS.STABLE, 'H2O'), STATUS.STABLE);
   assert.equal(spill(STATUS.STABLE_UNSTABLE_5, 'CH2O'), STATUS.STABLE_UNSTABLE_5);
+  assert.equal(spill(STATUS.EXPERIMENTAL, 'H2O'), STATUS.EXPERIMENTAL, '真实结构可以取实验保留');
+});
+
+test('能自己离开棋盘的状态只有不稳定档位与禁用', () => {
+  assert.equal(isSpillOverStatus(STATUS.UNSTABLE_1), true);
+  assert.equal(isSpillOverStatus(STATUS.UNSTABLE_3), true);
+  assert.equal(isSpillOverStatus(STATUS.UNSTABLE_5), true);
+  assert.equal(isSpillOverStatus(STATUS.DISABLED), true);
+  assert.equal(isSpillOverStatus(STATUS.STABLE), false);
+  assert.equal(isSpillOverStatus(STATUS.STABLE_UNSTABLE_3), false, '条件触发状态默认不倒计时');
+  assert.equal(isSpillOverStatus(STATUS.EXPERIMENTAL), false, '实验保留没有倒计时');
+  assert.equal(isSpillOverStatus('unstable5'), true, '策略键名同样可以判定');
+  assert.equal(isSpillOverStatus('不存在的键'), false);
 });
 
 test('无结构物质的默认状态只能取不稳定或禁用', () => {
   for (const entry of UNSTABLE_STATUS_POLICIES) {
-    assert.equal(isWhitelisted(entry.status), false, `${entry.label} 不能让无结构物质稳定`);
+    assert.equal(isSpillOverStatus(entry.status), true, `${entry.label} 必须让无结构物质能离开棋盘`);
   }
   const keys = UNSTABLE_STATUS_POLICIES.map((entry) => entry.key);
   assert.ok(keys.includes('unstable1') && keys.includes('unstable3') && keys.includes('unstable5'));
   assert.ok(keys.includes('disabled'));
   assert.equal(keys.includes('stable'), false);
   assert.equal(keys.includes('conditional3'), false);
+  assert.equal(keys.includes('experimental'), false, '实验保留没有倒计时，不能作为无结构物质的默认状态');
   // When the stored configuration says stable, the resolved result must be unstable as well.
   assert.equal(resolveStatusPolicy({ otherStatus: 'stable' }).otherStatus, STATUS.UNSTABLE_3);
   assert.equal(resolveStatusPolicy({ otherStatus: 'conditional5' }).otherStatus, STATUS.UNSTABLE_3);
   assert.equal(resolveStatusPolicy({ otherStatus: STATUS.STABLE }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: 'experimental' }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: STATUS.EXPERIMENTAL }).otherStatus, STATUS.UNSTABLE_3);
+  assert.equal(resolveStatusPolicy({ otherStatus: 'disabled' }).otherStatus, STATUS.DISABLED);
   assert.equal(resolveStatusPolicy({ otherStatus: 'unstable5' }).otherStatus, STATUS.UNSTABLE_5);
+});
+
+test('按“实验保留”策略生成的物质库里没有一个无结构方块能留下', () => {
+  // The case this guards: the policy is about the default status of a composition without a
+  // structure, and experimental carries no countdown and never spawns on its own, so a composition
+  // that received it would occupy the board for the rest of the round.
+  const library = generateLibrary({
+    limits: { C: 2, H: 4, O: 2 },
+    maxAtoms: 8,
+    statusPolicy: { ...DEFAULT_STATUS_POLICY, otherStatus: 'experimental' },
+  });
+  const spillOver = library.substances.filter(
+    (substance) => !hasRealStructure(substance.counts, library.elements),
+  );
+  assert.ok(spillOver.length > 0, '这个物质库必须含有无结构的组成');
+  for (const substance of spillOver) {
+    assert.equal(
+      isSpillOverStatus(substance.status),
+      true,
+      `${substance.key} 必须能自己离开棋盘，实际状态 ${substance.status}`,
+    );
+    assert.ok(
+      statusTicks(substance.status) > 0 || substance.status === STATUS.DISABLED,
+      `${substance.key} 要么带倒计时，要么被禁用`,
+    );
+  }
 });

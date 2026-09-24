@@ -3,16 +3,16 @@
  *
  * The end-to-end version of that rule: the three single atoms are switched to "unstable for 3 steps"
  * in the substance library, so whatever the opening draw happens to be, every tile on the board must
- * immediately show three remaining steps and drop to two after one move. The statuses are put back
- * afterwards so the later checks see the default library.
+ * immediately show three remaining steps, and the tiles that survive the following moves must lose
+ * one step each time. The statuses are put back afterwards so the later checks see the default
+ * library.
  *
- * The three single atoms are also forbidden from reacting for the move. Combining would replace the
- * tiles with their products, each carrying a status of its own, so "a tile that was already there
- * lost one step" only holds when the draw happens not to combine: with a real browser that failed
- * roughly one run in ten, leaving one tile at full steps next to an empty second line — the survivor
- * is the tile this move spawned and the empty row is the stable product it produced. With the three
- * atoms unable to react the board only slides, which removes the variable instead of weakening the
- * assertion.
+ * A tile is followed by the identity the board gives it rather than by counting the tiles on the
+ * board. Forbidding the raw material from reacting keeps the board from combining at all, and that is
+ * what makes one tile losing one step visible; the identity rule is what keeps the assertion honest
+ * when a move does combine anyway — a merged tile is gone and its product is a new tile with a status
+ * of its own, which is not the tile this rule is about. Counting tiles reads such a move as "the
+ * countdown did not run" and fails roughly one run in ten.
  */
 
 import { clickButton, clickSettingsCard, evaluate, pressKey, readStep, screenshot } from '../actions.mjs';
@@ -24,8 +24,8 @@ const UNSTABLE_3 = '3';
 /** Status code of the stable status used to restore the library. */
 const STABLE = '1';
 
-/** Position of the "may react" switch inside a substance row. */
-const REACT_SWITCH = 1;
+/** How many moves the check is willing to make to observe one tile losing a step. */
+const ATTEMPTS = 4;
 
 /** The three single atoms whose status this check edits. */
 const ATOMS = Object.freeze(['C', 'H', 'O']);
@@ -39,7 +39,7 @@ const DIRECTIONS = Object.freeze([
 ]);
 
 /**
- * Switch the single atoms to unstable, walk one step, then restore everything.
+ * Switch the single atoms to unstable, walk a few steps, then restore everything.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
  * @param {{problems: string[], steps: string[]}} ctx Check context.
@@ -62,55 +62,116 @@ export async function checkCountdown(client, ctx) {
   await clickButton(client, '进入对局');
   await new Promise((done) => setTimeout(done, 260));
 
-  const before = await metas(client);
-  if (before.length === 0) problems.push('把单原子改为不稳定后棋盘上没有方块');
-  for (const text of before) {
-    if (text !== '剩 3 步') problems.push(`不稳定方块没有显示完整剩余步数，实际「${text}」`);
+  const opening = await tiles(client);
+  if (opening.length === 0) problems.push('把单原子改为不稳定后棋盘上没有方块');
+  // Only the substances this check edited are read here. An edit of the substance library remaps the
+  // board instead of restarting the round, so the board may still carry what earlier checks built,
+  // and a product is a substance of its own with a status of its own.
+  const atoms = opening.filter((tile) => ATOMS.includes(tile.formula));
+  if (atoms.length === 0) problems.push('把单原子改为不稳定后棋盘上没有单原子方块');
+  for (const tile of atoms) {
+    if (tile.text !== '剩 3 步') problems.push(`不稳定方块没有显示完整剩余步数，实际「${tile.text}」`);
   }
 
   // Opening tiles land in random positions, so a given direction may not move anything at all; every
-  // direction is tried until the move counter really advances.
-  let moved = false;
-  for (const [key, code] of DIRECTIONS) {
-    const stepBefore = await readStep(client);
-    await pressKey(client, key, code);
-    if (await readStep(client) > stepBefore) {
-      moved = true;
-      break;
+  // direction is tried until the move counter really advances. A move that happens to merge the two
+  // tiles on the board leaves no surviving tile to read, so the check keeps moving until it has seen
+  // one tile lose a step.
+  let moved = 0;
+  let decremented = 0;
+  let last = opening;
+  while (moved < ATTEMPTS && decremented === 0) {
+    const before = await tiles(client);
+    if (!await moveOnce(client)) break;
+    moved += 1;
+    last = await tiles(client);
+    decremented += countDecrements(before, last, problems);
+  }
+  if (moved === 0) problems.push('四个方向都没有推进步数，无法验证倒计时');
+  if (moved > 0 && decremented === 0) problems.push(`连续 ${moved} 步都没有观察到方块剩余步数减少`);
+  // A stable tile keeps its second line empty, which is the whole point of the line: a tile that does
+  // carry a countdown has to spell it out.
+  for (const tile of last) {
+    if (tile.text !== '' && !/^剩 [123] 步$/.test(String(tile.text))) {
+      problems.push(`不稳定方块的次行异常：「${tile.text}」`);
     }
   }
-  if (!moved) problems.push('四个方向都没有推进步数，无法验证倒计时');
-
-  const after = await metas(client);
-  if (!after.includes('剩 2 步')) {
-    problems.push(`走一步之后剩余步数没有减少，实际 ${JSON.stringify(after)}`);
-  }
-  for (const text of after) {
-    if (!/^剩 [123] 步$/.test(String(text))) problems.push(`不稳定方块的次行异常：「${text}」`);
-  }
-  // A direct signal that forbidding the single atoms from reacting really took effect: a tile that
-  // cannot react can never be consumed, so the board cannot lose one.
-  if (after.length < before.length) {
-    problems.push(`单原子被禁止反应后棋盘方块数减少，方块仍被合成：${JSON.stringify(before)} → ${JSON.stringify(after)}`);
-  }
-  steps.push(`不稳定方块：改状态后 ${JSON.stringify(before)}，走一步后 ${JSON.stringify(after)}`);
+  steps.push(
+    `不稳定方块：开局 ${JSON.stringify(opening.map((tile) => tile.text))}，`
+    + `走 ${moved} 步后 ${JSON.stringify(last.map((tile) => tile.text))}，${decremented} 个方块按步减少`,
+  );
   await screenshot(client, 'phone-countdown');
 
   await restoreDefaults(client, problems);
 }
 
 /**
- * Read the second line of every live tile.
+ * Read every live tile with the identity, the formula and the countdown line it currently shows.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
- * @returns {Promise<string[]>} One entry per live tile; empty string when the tile has no countdown.
+ * @returns {Promise<Array<{id: string, formula: string, text: string}>>} One entry per live tile, in
+ *   board order.
  */
-async function metas(client) {
+async function tiles(client) {
   return evaluate(client, `
     [...document.querySelectorAll('.tile')]
       .filter((node) => !node.classList.contains('leave'))
-      .map((node) => node.querySelector('.meta')?.textContent.trim() ?? '')
+      .map((node) => ({
+        id: node.getAttribute('data-tile-id') ?? '',
+        formula: node.querySelector('.formula')?.textContent.trim() ?? '',
+        text: node.querySelector('.meta')?.textContent.trim() ?? '',
+      }))
   `);
+}
+
+/**
+ * Count the tiles that lost one step, reporting every tile that did not.
+ *
+ * A tile that is absent from `after` was consumed by a merge or expired, and neither is a countdown
+ * failure. A tile that is still there has to show one step less than it did.
+ *
+ * @param {Array<{id: string, text: string}>} before Tiles read before the move.
+ * @param {Array<{id: string, text: string}>} after Tiles read after the move.
+ * @param {string[]} problems Problem list to append to.
+ * @returns {number} Number of tiles that were observed losing a step.
+ */
+function countDecrements(before, after, problems) {
+  const current = new Map(after.map((tile) => [tile.id, tile.text]));
+  let decremented = 0;
+  for (const tile of before) {
+    const shown = current.get(tile.id);
+    if (shown === undefined) continue;
+    // A stable tile has no countdown line and nothing to run out, so it is read nowhere.
+    if (tile.text === '') continue;
+    const match = /^剩 (\d+) 步$/.exec(tile.text);
+    if (!match) {
+      problems.push(`不稳定方块的次行在移动前就是异常值：「${tile.text}」`);
+      continue;
+    }
+    const remaining = Number(match[1]);
+    if (remaining === 1) {
+      problems.push('只剩 1 步的方块走过一步之后仍然留在棋盘上');
+      continue;
+    }
+    if (shown === `剩 ${remaining - 1} 步`) decremented += 1;
+    else problems.push(`方块剩余步数没有按步减少：移动前「${tile.text}」，移动后「${shown}」`);
+  }
+  return decremented;
+}
+
+/**
+ * Make one move in the first direction that advances the step counter.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @returns {Promise<boolean>} True when a move was made.
+ */
+async function moveOnce(client) {
+  for (const [key, code] of DIRECTIONS) {
+    const stepBefore = await readStep(client);
+    await pressKey(client, key, code);
+    if (await readStep(client) > stepBefore) return true;
+  }
+  return false;
 }
 
 /**
@@ -186,8 +247,8 @@ async function setAtomReactions(client, value, problems) {
         const row = rows.find((item) => item.cells[0].textContent.trim() === '${formula}');
         if (!row) return '找不到单原子 ${formula} 这一行';
         const boxes = [...row.querySelectorAll('input[type="checkbox"]')];
-        if (boxes.length <= ${REACT_SWITCH}) return '${formula} 这一行没有可反应开关';
-        const box = boxes[${REACT_SWITCH}];
+        if (boxes.length < 2) return '${formula} 这一行没有可反应开关';
+        const box = boxes[1];
         box.checked = ${value ? 'true' : 'false'};
         box.dispatchEvent(new Event('change', { bubbles: true }));
         return box.checked === ${value ? 'true' : 'false'} ? 'ok' : '开关没有落到想要的状态';

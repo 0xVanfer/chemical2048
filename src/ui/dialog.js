@@ -32,8 +32,28 @@ const root = () => document.getElementById('dialog-root');
  */
 function openDialog(input) {
   const host = root();
+
+  /**
+   * Close the dialog when Escape is pressed anywhere on the page.
+   *
+   * The scrim is not focusable, so a key listener attached to it only ever sees a key press that
+   * happened to land inside a field the dialog itself put there — which is why the listener belongs
+   * to the document and takes itself off as soon as its own dialog is gone.
+   *
+   * @param {KeyboardEvent} event Key event.
+   * @returns {void}
+   */
+  const onKeydown = (event) => {
+    if (!scrim.isConnected) {
+      document.removeEventListener('keydown', onKeydown);
+      return;
+    }
+    if (event.key === 'Escape') handle.close();
+  };
+
   const handle = {
     close: () => {
+      document.removeEventListener('keydown', onKeydown);
       scrim.remove();
       input.onClose?.();
     },
@@ -71,12 +91,10 @@ function openDialog(input) {
       click: (event) => {
         if (event.target === scrim) handle.close();
       },
-      keydown: (event) => {
-        if (event.key === 'Escape') handle.close();
-      },
     },
   });
 
+  document.addEventListener('keydown', onKeydown);
   host.append(scrim);
   handle.element = dialog;
   return handle;

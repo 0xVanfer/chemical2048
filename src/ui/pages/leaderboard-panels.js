@@ -34,14 +34,18 @@ export function formatDate(stamp) {
  *
  * The ratio is what the board ranks, but a reader who wonders why two rows tie needs the counts, and
  * showing them is also the quickest way to see that the ratio is really a fraction of the whole round.
+ * The two counts are passed on their own because the two places that show a detail read them off
+ * differently shaped records: a wire row carries `wastedAtoms` and `totalAtoms`, while a record kept
+ * on this machine carries `wasted` and `total`.
  *
- * @param {{wastedAtoms: number, totalAtoms: number}} row Row.
+ * @param {number} wasted Atoms that disappeared with a tile.
+ * @param {number} total Atoms the round placed in total.
  * @returns {string} Text such as "4 / 72".
  */
-export function wasteDetail(row) {
-  const wasted = Math.max(0, Math.trunc(Number(row?.wastedAtoms) || 0));
-  const total = Math.max(0, Math.trunc(Number(row?.totalAtoms) || 0));
-  return `${wasted} / ${total}`;
+function wasteDetail(wasted, total) {
+  const left = Math.max(0, Math.trunc(Number(wasted) || 0));
+  const right = Math.max(0, Math.trunc(Number(total) || 0));
+  return `${left} / ${right}`;
 }
 
 /**
@@ -86,7 +90,7 @@ function bodyRow(board, row) {
     el('td.num', {
       children: [
         el('strong', { text: formatWasteRatio(row.wastePpm) }),
-        el('span.lb-detail', { text: wasteDetail(row) }),
+        el('span.lb-detail', { text: wasteDetail(row.wastedAtoms, row.totalAtoms) }),
       ],
     }),
   ];
@@ -207,7 +211,7 @@ function mineRow(input) {
   return el('tr', {
     children: [
       el('td.lb-name', { text: input.name }),
-      el('td.num', { text: `${formatWasteRatio(record.wastePpm)}（${wasteDetail(record)}）` }),
+      el('td.num', { text: `${formatWasteRatio(record.wastePpm)}（${wasteDetail(record.wasted, record.total)}）` }),
       el('td.num', { text: `${depth}${record.steps} 步` }),
       el('td.date', { text: formatDate(Date.parse(record.clearedAt ?? record.achievedAt ?? '')) }),
       el('td.lb-state', { text: standing }),
@@ -255,7 +259,9 @@ export function minePanel(input) {
           children: [
             el('thead', {
               children: [el('tr', {
-                children: ['关卡 / 预设', '浪费率', '步数', '达成日期'].map((label) => el('th', { text: label })),
+                // One label per cell the rows carry: the last column is where the result stands on
+                // the board it belongs to, which is null for a result that was never uploaded.
+                children: ['关卡 / 预设', '浪费率', '步数', '达成日期', '名次'].map((label) => el('th', { text: label })),
               })],
             }),
             el('tbody', { children: [...levelRows, ...endlessRows] }),

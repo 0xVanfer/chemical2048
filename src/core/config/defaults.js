@@ -22,6 +22,7 @@
 import { DEFAULT_ELEMENTS } from '../elements.js';
 import { applyLevelPolicy } from '../reaction-policy.js';
 import { buildAssets, exportSubstanceStates } from './assets.js';
+import { CONFIG_FORMAT_VERSION } from './codec.js';
 import { finiteLevel } from './levels.js';
 
 /**
@@ -31,7 +32,7 @@ import { finiteLevel } from './levels.js';
  */
 export function createBaseConfig() {
   return {
-    version: 4,
+    version: CONFIG_FORMAT_VERSION,
     board: { cellScale: 'medium' },
     initial: { tileCount: 2 },
     library: {
@@ -70,11 +71,6 @@ export function createBaseConfig() {
       undoLimit: 5,
       saveMode: 'local',
       importConflict: 'ask',
-      conservationStrength: 'strict',
-      reachabilityAnalysis: true,
-      hints: true,
-      debugPanel: false,
-      exportFormat: 'full',
       archiveMode: 'ugc',
     },
     display: {
@@ -86,8 +82,6 @@ export function createBaseConfig() {
     ugc: {
       enabled: true,
       allowSpecialSpawn: false,
-      allowExperimentalStatus: false,
-      allowExtendedElements: false,
       substances: [],
       spawnRules: [],
     },
@@ -155,7 +149,7 @@ export const PRESETS = Object.freeze([
       },
       spawn: { variation: 0, ch2Rate: 'none', c2c3Rate: 'none' },
       countdown: { decayPerStep: 1 },
-      system: { undoLimit: 8, hints: true, debugPanel: true },
+      system: { undoLimit: 8 },
       display: { animationSpeed: 'slow' },
     },
   },
@@ -215,7 +209,7 @@ export const PRESETS = Object.freeze([
       statusPolicy: { otherStatus: 'unstable5' },
       spawn: { variation: 1 },
       countdown: { decayPerStep: 1 },
-      system: { undoLimit: 8, hints: true },
+      system: { undoLimit: 8 },
       display: { animationSpeed: 'slow', colorMode: 'state' },
     },
   },
@@ -241,14 +235,14 @@ export const PRESETS = Object.freeze([
       statusPolicy: { otherStatus: 'unstable3' },
       spawn: { variation: 2, allowNonMonatomic: true },
       countdown: { decayPerStep: 1 },
-      system: { undoLimit: 8, debugPanel: true, hints: false, archiveMode: 'all' },
+      system: { undoLimit: 8, archiveMode: 'all' },
       display: { animationSpeed: 'fast', colorMode: 'substance' },
     },
   },
   {
     key: 'ugcLab',
     name: 'UGC 实验',
-    summary: '打开 UGC 与实验状态，允许扩展元素与特殊生成',
+    summary: '打开 UGC 与特殊生成，可自定义物质与特殊生成规则',
     patch: {
       library: { limits: { C: 3, H: 6, O: 3 }, maxAtoms: 12, familyMaxX: 6 },
       statusPolicy: { otherStatus: 'unstable3' },
@@ -257,10 +251,8 @@ export const PRESETS = Object.freeze([
       ugc: {
         enabled: true,
         allowSpecialSpawn: true,
-        allowExperimentalStatus: true,
-        allowExtendedElements: true,
       },
-      system: { undoLimit: 5, debugPanel: true, conservationStrength: 'warn' },
+      system: { undoLimit: 5 },
       display: { animationSpeed: 'normal' },
     },
   },

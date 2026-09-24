@@ -18,6 +18,7 @@ import { el } from '../../src/ui/dom.js';
 import { STATUS } from '../../src/core/status.js';
 import { installDomShim } from '../support/dom-shim.js';
 import { buildAssets, exportSubstanceStates } from '../../src/core/config/assets.js';
+import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { createBaseConfig } from '../../src/core/config/defaults.js';
 import { listPresets, presetConfig, presetId } from '../../src/core/config/index.js';
 import { STORAGE_KEYS } from '../../src/ui/storage.js';
@@ -519,14 +520,20 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
     openSettingsIndex();
     backToGame();
 
-    const board = environment.byId.get('board');
-    const metas = () => liveTiles().map(
-      (tile) => tile.querySelectorAll('.meta')[0]?.collectText().trim() ?? '',
-    );
-    const initial = metas();
+    // A tile is read together with the formula it holds. An edit of the substance library remaps the
+    // board instead of restarting the round, so the board may still carry what earlier moves built —
+    // and a product is a substance of its own, whose countdown this case says nothing about.
+    const readTiles = () => liveTiles().map((tile) => ({
+      id: tile.getAttribute('data-tile-id') ?? '',
+      formula: tile.querySelectorAll('.formula')[0]?.collectText().trim() ?? '',
+      text: tile.querySelectorAll('.meta')[0]?.collectText().trim() ?? '',
+    }));
+    const initial = readTiles();
     assert.ok(initial.length >= 1, '棋盘上应当有方块');
-    for (const text of initial) {
-      assert.equal(text, '剩 3 步', `不稳定方块必须显示完整剩余步数，实际「${text}」`);
+    const atoms = initial.filter((tile) => ['C', 'H', 'O'].includes(tile.formula));
+    assert.ok(atoms.length >= 1, '棋盘上应当有单原子方块');
+    for (const tile of atoms) {
+      assert.equal(tile.text, '剩 3 步', `改成不稳定之后单原子必须显示完整剩余步数，实际「${tile.text}」`);
     }
 
     // Opening tiles land in random positions, so a given direction may not move anything; every
@@ -541,14 +548,18 @@ test('把单个原子改成不稳定后，方块立刻显示剩余步数并按�
       }
     }
     assert.ok(advanced, '至少有一个方向应当推进步数');
-    const afterMove = metas();
-    assert.ok(
-      afterMove.includes('剩 2 步'),
-      `走一步之后已有的不稳定方块必须减少一步：开局 ${JSON.stringify(initial)} → 走一步后 ${JSON.stringify(afterMove)}`,
-    );
-    for (const text of afterMove) {
-      assert.match(text, /^剩 [123] 步$/, `不稳定方块必须始终显示剩余步数，实际「${text}」`);
-      assert.equal(/原子/.test(text), false, '不得回退到显示原子数量');
+    const afterMove = readTiles();
+    const current = new Map(afterMove.map((tile) => [tile.id, tile.text]));
+    for (const tile of atoms) {
+      assert.equal(
+        current.get(tile.id),
+        '剩 2 步',
+        `走过一步的单原子必须减少一步：移动前「${tile.text}」，移动后「${current.get(tile.id)}」`,
+      );
+    }
+    for (const tile of afterMove) {
+      assert.match(tile.text, /^(?:|剩 [123] 步)$/, `方块次行只能是「剩 N 步」或留空，实际「${tile.text}」`);
+      assert.equal(/原子/.test(tile.text), false, '不得回退到显示原子数量');
     }
   } finally {
     // Put the statuses and the reaction permissions back so later cases are unaffected.
@@ -687,6 +698,38 @@ function dismissHintIfOpen() {
   if (!button) return false;
   button.click();
   return true;
+}
+
+/**
+ * Read the confirmation button of a new round, if the board is asking.
+ *
+ * The button is looked up by its own label rather than by opening the dialog element, so a notice
+ * that happens to be open at the same time cannot be mistaken for the question.
+ *
+ * @returns {object|null} Confirm button.
+ */
+function newRoundConfirmButton() {
+  return environment.byId.get('dialog-root').querySelectorAll('button')
+    .find((node) => node.textContent.trim() === '开始新的一局') ?? null;
+}
+
+/**
+ * Start a new round from the toolbar, answering the confirmation the board asks for.
+ *
+ * A round that has been played is replaced only after the player confirms, because the board it
+ * discards cannot be recovered. A round with no move behind it is not asked about, so the helper
+ * covers both: it answers the question when it is asked and starts the round either way.
+ *
+ * Answering the question resolves a promise, and the round is started when that promise is
+ * continued, so the helper waits one turn before returning. A caller that looked at the board
+ * straight away would be reading the round that was just thrown away.
+ *
+ * @returns {Promise<void>} Resolves once the new round is on the board.
+ */
+async function startNewRound() {
+  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  newRoundConfirmButton()?.click();
+  await new Promise((done) => setTimeout(done, 0));
 }
 
 test('方向键滑动推进步数，撤销回退', () => {
@@ -916,6 +959,15 @@ test('UGC 分区可以新增物质并写入哈希', () => {
   assert.match(section.collectText(), /C5H12O/);
 });
 
+test('UGC 分区只提供注册表里真有实现的开关', () => {
+  // The defect this guards: the panel used to offer switches for allowances that no part of the game
+  // read, so a player could turn something on and see no difference anywhere. Every switch a section
+  // draws has to be one the configuration acts on.
+  const section = openSection('UGC 内容');
+  const labels = section.querySelectorAll('.checks label').map((node) => node.collectText().trim());
+  assert.deepEqual(labels, ['启用 UGC 内容', '允许 UGC 特殊生成规则']);
+});
+
 test('导入导出分区给出可回填校验的配置 ID', () => {
   const section = openSection('导入与导出');
   const areas = section.querySelectorAll('textarea');
@@ -936,6 +988,12 @@ test('默认配置分区可以切换预设并重建棋盘', () => {
   // Cards are picked by their name, not by their text: a summary of another preset may well mention the
   // word a text search is looking for, which is how this case used to load the wrong preset.
   const nameOf = (node) => node.querySelectorAll('.name')[0]?.collectText().trim() ?? '';
+  // Every value of this block is ready to be read, the generation mode included: the configuration
+  // stores a key, and a block that printed the key showed a word of the implementation instead.
+  const shown = section.collectText();
+  assert.match(shown, /生成方式/, '默认配置分区应当给出生成方式');
+  assert.match(shown, /严格袋抽/, '生成方式应当写成界面上的说法，而不是配置里的键名');
+  assert.equal(/\bbag\b/.test(shown), false, '这一块不得出现配置键名');
   const card = cards.find((node) => nameOf(node) === '原子');
   assert.ok(card, `默认配置分区里应当有「原子」这一项，实际 ${cards.map(nameOf).join('、')}`);
   card.click();
@@ -962,7 +1020,7 @@ test('调试面板分区展示完整哈希、配置项与位宽统计', () => {
   );
   const declared = /全部配置项（共 (\d+) 项/.exec(text);
   assert.ok(declared, `面板应当说明配置项总数：${text.slice(0, 80)}`);
-  assert.ok(Number(declared[1]) > 50, `配置项应当有数十条，实际 ${declared[1]} 项`);
+  assert.ok(Number(declared[1]) > 40, `配置项应当有数十条，实际 ${declared[1]} 项`);
   assert.equal(total, Number(declared[1]), '分组项数之和必须等于配置项总数，不能有项落在分组之外');
   const rows = section.querySelectorAll('table.grid tbody tr');
   assert.ok(rows.length > 0, '打开的分组应当列出配置项');
@@ -980,9 +1038,9 @@ test('从设置页返回对局后棋盘照常可用', () => {
   assert.ok(stepCount() >= before, '返回对局后方向键应当重新生效');
 });
 
-test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算一次', () => {
+test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算一次', async () => {
   assertSurface('play');
-  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  await startNewRound();
   const shell = environment.byId.get('board-shell');
   const drags = [
     { dx: 0, dy: -70 },
@@ -1009,7 +1067,7 @@ test('快速轻扫在越过阈值时立即结算滑动，一个手势只结算�
   assert.equal(stepCount(), afterMove, '同一个手势只能结算一次');
 });
 
-test('对局过程中不出现任何信息提示', () => {
+test('对局过程中不出现任何信息提示', async () => {
   assertSurface('play');
   // Clear the feedback left by the settings interaction first, then slide repeatedly to confirm the
   // game itself shows no toast at all.
@@ -1028,8 +1086,42 @@ test('对局过程中不出现任何信息提示', () => {
   );
   buttonByLabel(environment.byId.get('toolbar'), '撤销').click();
   assert.equal(toasts().length, 0, '撤销也不得弹出通知气泡');
-  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  await startNewRound();
   assert.equal(toasts().length, 0, '开始新的一局也不得弹出通知气泡');
+});
+
+test('已经走过步数的一局，开始新的一局要先问一次', async () => {
+  // A new round is the only reset a round has and it cannot be undone, so a mis-tap must not cost
+  // the board. The question is asked only when there is something to lose: a round with no move
+  // behind it is replaced straight away.
+  await startNewRound();
+  assert.equal(stepCount(), 0, '新的一局应当从零步开始');
+  assert.equal(newRoundConfirmButton(), null, '没有步数时不必问，直接开始新的一局');
+
+  for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp']) {
+    environment.window.dispatch('keydown', { key });
+  }
+  const played = stepCount();
+  assert.ok(played > 0, '棋盘应当已经走过步数');
+
+  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  const confirm = newRoundConfirmButton();
+  assert.ok(confirm, '已经走过步数的一局必须先问一次');
+  assert.match(
+    openDialogElement().collectText(),
+    new RegExp(`${played} 步`),
+    '问题里要写清正在丢掉的是哪一局',
+  );
+  buttonByLabel(openDialogElement(), '继续这一局').click();
+  assert.equal(stepCount(), played, '选择继续时这一局必须原样留着');
+  assert.equal(newRoundConfirmButton(), null, '回答之后弹层必须关掉');
+
+  buttonByLabel(environment.byId.get('toolbar'), '新的一局').click();
+  buttonByLabel(openDialogElement(), '开始新的一局').click();
+  // Confirming resolves the question, and the round is replaced when that promise is continued.
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(stepCount(), 0, '确认之后必须换成一局新的');
+  assert.equal(newRoundConfirmButton(), null, '确认之后弹层必须关掉');
 });
 
 test('本地存档写入了当前配置', () => {
@@ -1044,6 +1136,31 @@ test('本地存档写入了当前配置', () => {
   // The configuration no longer carries goal or loss fields.
   assert.equal('goal' in parsed.config, false, '配置不得再保存目标字段');
   assert.equal('lose' in parsed.config, false, '配置不得再保存失败条件字段');
+});
+
+test('旧格式的本地配置被丢弃并说明原因', async () => {
+  // The registry layout is the format, so a configuration stored by an older build describes a
+  // different game and cannot be read back. It is dropped together with the round stored with it,
+  // and the player is told: silently handing them another game is worse than the loss itself. The
+  // preset loaded instead is the standard one, which is what the title of the bar shows.
+  const stale = createBaseConfig();
+  stale.version = CONFIG_FORMAT_VERSION - 1;
+  await bootApp(stale);
+  assert.match(
+    toasts().map((node) => node.collectText()).join(' '),
+    /本地配置已重置/,
+    '旧格式的配置被丢弃时必须给出说明',
+  );
+  // The bar names the configuration being played, which is where the preset that was loaded instead
+  // becomes visible. The board has to be entered first, because that is where the bar is drawn.
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+  assert.match(
+    environment.byId.get('hud').querySelectorAll('.hud-title')[0].collectText(),
+    /标准/,
+    '被丢弃之后要载入标准预设，而不是继续用读到一半的配置',
+  );
 });
 
 test('有限关卡：从主页进入后，信息区给出目标与剩余原料，走一步就消耗原料', async () => {
@@ -1500,6 +1617,10 @@ test('榜单页读出榜单，并把本机成绩上传上去', async () => {
   buttonByLabel(leaderboard, '我的成绩').click();
   await settle();
   assert.match(leaderboard.collectText(), /有限·二碳·五步全合/, '本机成绩要列出来');
+  // The two counts behind the ratio are read off the record kept on this machine, which spells them
+  // differently from a wire row: reading the wire names off a local record left every row of this
+  // table showing "0 / 0" next to a ratio that was not zero.
+  assert.match(leaderboard.collectText(), /0%（0 \/ 72）/, '本机成绩要给出真实的浪费原子数与总原子数');
   buttonByLabel(leaderboard, '立即上传').click();
   await settle();
 

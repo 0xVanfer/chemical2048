@@ -49,7 +49,7 @@ import { clearNotifications, notify, notifyError } from './notifications.js?v=20
 import { buildExportPayload } from './panels/import-export.js';
 import { createHomePage } from './pages/home.js?v=20260923-3';
 import { createLevelsPage } from './pages/levels.js?v=20260923-4';
-import { createPlayPage } from './pages/play.js?v=20260923-3';
+import { createPlayPage } from './pages/play.js?v=20260924-1';
 import { createLeaderboardPage } from './pages/leaderboard.js';
 import { createSettingsPage } from './pages/settings.js?v=20260923-2';
 import { createLeaderboardClient } from './leaderboard-client.js';
@@ -637,17 +637,16 @@ function startLevel(presetKey) {
   // Loading a configuration starts a fresh round for it, so the round stored for the level being
   // entered is read before that happens: looking at another mode must not cost the player the level
   // they were in the middle of.
-  const stored = wanted === app.configId ? null : loadSnapshot(wanted);
+  const stored = loadSnapshot(wanted);
   if (wanted !== app.configId) {
     loadPreset(presetKey);
-  } else {
+  } else if (info) {
     // This is the round of that level, so the level has to be named as such even though nothing about
     // the configuration changes: the key is what a cleared level is recorded under, and a level that
     // went unnamed would leave the player without a record and without a way onwards.
-    if (info) app.presetKey = presetKey;
+    app.presetKey = presetKey;
   }
   if (stored) restoreRound(stored);
-  else if (wanted === app.configId) restoreStoredRound();
   app.router.go({ name: 'play', section: null });
   // Entering a level is its own feedback: the board and the header already say which level is
   // running, so the notifications that loading the configuration produced are dropped before the
@@ -830,7 +829,6 @@ function boot() {
       notify('info', '本地配置已重置', `旧格式（v${stored.config.version}）的配置不再兼容，已载入标准预设`);
     }
     app.router.start();
-    if (app.config.system?.debugPanel) app.router.go({ name: 'settings', section: 'debug' });
   } catch (error) {
     reportBootFailure(note, error);
   }

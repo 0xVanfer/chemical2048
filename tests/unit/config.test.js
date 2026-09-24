@@ -34,6 +34,7 @@ import { REGISTRY } from '../../src/core/config/registry/index.js';
 import { CONFIG_FORMAT_VERSION } from '../../src/core/config/codec.js';
 import { diffConfigs } from '../../src/core/config/index.js';
 import { combineProduct, combineRun } from '../../src/core/combining.js';
+import { createGame, legalMoves, makeTile, move } from '../../src/game/engine.js';
 import { familyCounts, materializeSubstance } from '../../src/core/library.js';
 import { describeLevelPolicy } from '../../src/core/reaction-policy.js';
 import { UNSTABLE_STATUS_POLICIES } from '../../src/core/status-policy.js';
@@ -59,8 +60,6 @@ test('注册表顺序是哈希格式的一部分', () => {
     'library.build',
     'ugc.enabled',
     'ugc.allowSpecialSpawn',
-    'ugc.allowExperimentalStatus',
-    'ugc.allowExtendedElements',
     'ugc.substances',
     'ugc.substances.apply',
     'substance.states',
@@ -83,11 +82,6 @@ test('注册表顺序是哈希格式的一部分', () => {
     'system.undoLimit',
     'system.saveMode',
     'system.importConflict',
-    'system.conservationStrength',
-    'system.reachabilityAnalysis',
-    'system.hints',
-    'system.debugPanel',
-    'system.exportFormat',
     'system.archiveMode',
     'display.animationSpeed',
     'display.colorMode',
@@ -232,7 +226,49 @@ test('校验器报告目标态不可达与无合成路径', () => {
     noCombination.substances[key] = { ...noCombination.substances[key], canReact: false };
   }
   const noCombinationValidation = validateConfigAssets(noCombination);
-  assert.ok(noCombinationValidation.errors.some((error) => error.includes('没有任何两种物质可以合成')));
+  assert.ok(noCombinationValidation.errors.some((error) => error.includes('棋盘无法推进')));
+});
+
+test('只有四格一段能合成的配置照样可玩', () => {
+  // The reported failure this replaces: a configuration whose only opening move is a run of four
+  // cells was rejected as unplayable, because the validator asked whether any *pair* of the library
+  // combines. A move folds a run of two to four cells and judges it once, so the pair question is
+  // not the question the board answers.
+  const config = presetConfig('atom');
+  for (const key of Object.keys(config.substances)) {
+    config.substances[key] = { ...config.substances[key], canReact: false, canBeProduct: false };
+  }
+  // Only the raw material may react, and the only composition that may be produced is the goal.
+  for (const key of ['C', 'H', 'O']) {
+    config.substances[key] = { ...config.substances[key], canReact: true };
+  }
+  config.substances.CH2O = { ...config.substances.CH2O, canBeProduct: true };
+
+  const validation = validateConfigAssets(config);
+  assert.deepEqual(validation.errors, [], '这一关可以玩，不应当被拒绝');
+  assert.equal(validation.analysis.reachability.pairs, 0, '物质库里没有任何一对物质可以合成');
+  assert.equal(validation.analysis.reachability.advanceable, true, '开局那四个方块仍然能合成');
+  assert.equal(validation.analysis.family.reachable, true, '目标糖必须可达');
+  const witness = validation.analysis.family.witness;
+  assert.ok(
+    witness.some((step) => step.split('+').length === 4),
+    `合成链里应当出现一段四格：${witness.join('；')}`,
+  );
+
+  // The engine has to agree, otherwise the analysis is describing a different game: a board holding
+  // exactly those four cells must have a legal move.
+  const assets = assetsOf(config);
+  const game = createGame({ config, assets, seed: 'four-cell-run' });
+  game.board.cells.fill(null);
+  ['O', 'H', 'H', 'C'].forEach((key, col) => {
+    game.board.cells[col] = makeTile(game, assets.library.index.get(key));
+  });
+  assert.equal(legalMoves(game).includes('left'), true, '四个方块必须能一次合成出目标糖');
+  const result = move(game, 'left');
+  assert.equal(result.moved, true);
+  assert.equal(result.merges.length, 1);
+  assert.equal(result.merges[0].cells, 4, '一次折叠必须吃掉全部四个方块');
+  assert.equal(result.merges[0].product, 'CH2O');
 });
 
 test('基础配置本身合法且默认值符合文档', () => {

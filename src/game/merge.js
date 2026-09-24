@@ -20,10 +20,7 @@
  * of the line gets the same four / three / two treatment.
  */
 
-import { combineRun } from '../core/combining.js';
-
-/** Longest run of adjacent cells that one fold may consume. */
-export const MAX_FOLD_CELLS = 4;
+import { combineRun, MAX_FOLD_CELLS } from '../core/combining.js';
 
 /**
  * Resolve all combinations of one line.

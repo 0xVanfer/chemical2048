@@ -44,14 +44,9 @@ export function createImportExportPanel(app, context) {
   const exportHint = el('p.hint');
   const importArea = el('textarea.code', { attrs: { placeholder: '粘贴 CHO- 开头的配置 ID' } });
   const importReport = el('div.list');
-  const strategySelect = el('select');
 
   let archiveMode = app.config.system?.archiveMode ?? 'ugc';
   let conflictStrategy = app.config.system?.importConflict ?? 'ask';
-
-  for (const mode of ARCHIVE_MODES) {
-    strategySelect.append(el('option', { text: mode.label, attrs: { value: mode.key } }));
-  }
 
   const exportSelect = el('select');
   for (const mode of ARCHIVE_MODES) {
@@ -70,9 +65,6 @@ export function createImportExportPanel(app, context) {
   importSelect.value = conflictStrategy;
   importSelect.addEventListener('change', () => {
     conflictStrategy = importSelect.value;
-  });
-  strategySelect.addEventListener('change', () => {
-    conflictStrategy = strategySelect.value;
   });
 
   /**

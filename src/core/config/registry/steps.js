@@ -7,8 +7,8 @@
  * - scalar steps occupy a fixed number of digits;
  * - section steps store an item count followed by the item payloads, so how many digits they use
  *   depends on data decoded earlier in the same pass;
- * - derived steps own no digits at all and only rebuild data, such as the substance library and the
- *   reaction table, so that later steps can refer to them.
+ * - derived steps own no digits at all and only rebuild data, such as the substance library, so that
+ *   later steps can refer to it.
  *
  * This module is also the only place that knows how a substance state or a rule state is packed.
  * Keeping that knowledge in one place is what keeps the encoder and the decoder symmetric, which is

@@ -20,8 +20,8 @@
  *
  * The table is chemistry, not configuration: it is identical for every configuration and takes
  * no part in the configuration hash. A player who disagrees with an entry can override that
- * substance's status in the substance library editor, and the derived reaction table follows
- * the status it finds.
+ * substance's status in the substance library editor, and everything that reads the substance — the
+ * generation pool, the combination judgement, the countdown — follows the status it finds.
  */
 
 /**

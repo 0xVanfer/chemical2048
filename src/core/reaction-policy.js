@@ -143,6 +143,25 @@ export function applyLevelPolicy(library, policy = 'all') {
 }
 
 /**
+ * List the substances whose permissions a level policy changed.
+ *
+ * Only a flag that goes against what the status already says counts as an edit: a disabled substance
+ * cannot be produced either, and that is the status talking, not a level policy. Recognition and the
+ * description of an unrecognised library both ask this, so a library that cannot be named is always
+ * described by the same set of substances it was counted from.
+ *
+ * @param {object} library Library object whose permissions are already final.
+ * @returns {object[]} Substances whose permission was written by a policy.
+ */
+function editedSubstances(library) {
+  return library.substances.filter((substance) => {
+    if (substance.status === STATUS.DISABLED) return false;
+    if (substance.canReact === false) return true;
+    return canBeProductWithStatus(substance.status) && substance.canBeProduct === false;
+  });
+}
+
+/**
  * Recognise which policy a library was built with.
  *
  * The configuration stores substance flags, not a policy name, so the catalogue has to read the
@@ -151,16 +170,10 @@ export function applyLevelPolicy(library, policy = 'all') {
  * is what can honestly be said about it.
  *
  * @param {object} library Library object whose permissions are already final.
- * @returns {string} Label of the matching policy, or a count description.
+ * @returns {string|null} Key of the matching policy, or null when the library matches none.
  */
 export function levelPolicyKeyOf(library) {
-  // Only a flag that goes against what the status already says counts as an edit: a disabled
-  // substance cannot be produced either, and that is the status talking, not a level policy.
-  const flagged = library.substances.filter((substance) => {
-    if (substance.status === STATUS.DISABLED) return false;
-    if (substance.canReact === false) return true;
-    return canBeProductWithStatus(substance.status) && substance.canBeProduct === false;
-  });
+  const flagged = editedSubstances(library);
   if (flagged.length === 0) return LEVEL_POLICIES[0].key;
   for (const policy of LEVEL_POLICIES) {
     if (policy.effect === 'none') continue;
@@ -176,13 +189,14 @@ export function levelPolicyKeyOf(library) {
   return null;
 }
 
+/**
+ * Describe what a library can and cannot make.
+ *
+ * @param {object} library Library object whose permissions are already final.
+ * @returns {string} Label of the matching policy, or a count description.
+ */
 export function describeLevelPolicy(library) {
-  // Only a flag that goes against what the status already says counts as an edit: a disabled
-  // substance cannot be produced either, and that is the status talking, not a level policy.
   const key = levelPolicyKeyOf(library);
   if (key) return levelPolicy(key).label;
-  const flagged = library.substances.filter(
-    (substance) => substance.status !== STATUS.DISABLED && substance.canReact === false,
-  ).length;
-  return `${flagged} 种物质的合成权限被改动`;
+  return `${editedSubstances(library).length} 种物质的合成权限被改动`;
 }

@@ -12,8 +12,6 @@ import {
   ANIMATION_SPEEDS,
   ARCHIVE_MODES,
   COLOR_MODES,
-  CONSERVATION_LEVELS,
-  EXPORT_FORMATS,
   IMPORT_CONFLICTS,
   SAVE_MODES,
 } from '../../options.js';
@@ -25,11 +23,6 @@ export const SYSTEM_ENTRIES = [
   intEntry({ key: 'system.undoLimit', label: '撤销次数上限', group: '系统', path: 'system.undoLimit', min: 0, max: 8, fallback: 5 }),
   enumEntry({ key: 'system.saveMode', label: '存档方式', group: '系统', path: 'system.saveMode', values: SAVE_MODES, fallback: 'local' }),
   enumEntry({ key: 'system.importConflict', label: '导入冲突处理', group: '系统', path: 'system.importConflict', values: IMPORT_CONFLICTS, fallback: 'ask' }),
-  enumEntry({ key: 'system.conservationStrength', label: '原子守恒校验强度', group: '系统', path: 'system.conservationStrength', values: CONSERVATION_LEVELS, fallback: 'strict' }),
-  boolEntry({ key: 'system.reachabilityAnalysis', label: '可达性分析', group: '系统', path: 'system.reachabilityAnalysis', fallback: true }),
-  boolEntry({ key: 'system.hints', label: '提示系统', group: '系统', path: 'system.hints', fallback: true }),
-  boolEntry({ key: 'system.debugPanel', label: '调试面板', group: '系统', path: 'system.debugPanel', fallback: false }),
-  enumEntry({ key: 'system.exportFormat', label: '导出格式', group: '系统', path: 'system.exportFormat', values: EXPORT_FORMATS, fallback: 'full' }),
   enumEntry({ key: 'system.archiveMode', label: '附加数据块', group: '系统', path: 'system.archiveMode', values: ARCHIVE_MODES, fallback: 'ugc' }),
 
   enumEntry({ key: 'display.animationSpeed', label: '动画速度', group: '显示', path: 'display.animationSpeed', values: ANIMATION_SPEEDS, fallback: 'normal' }),

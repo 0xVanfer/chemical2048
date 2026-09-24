@@ -17,7 +17,7 @@
 import { boardSizeText } from '../../core/board-shape.js';
 import { lessonFor } from '../../core/lessons/index.js';
 import { createBoardView } from '../board-view.js?v=20260921-1';
-import { contentDialog } from '../dialog.js';
+import { confirmDialog, contentDialog } from '../dialog.js';
 import { el } from '../dom.js';
 import { createDoubleTapDetector } from '../double-tap.js';
 import { dismissHint } from '../hints.js?v=20260923-2';
@@ -84,6 +84,32 @@ export function createPlayPage(input) {
   });
 
   /**
+   * Start a new round, asking first when the current one has been played.
+   *
+   * A new round is the only reset a round has, and it is unrecoverable: the board it replaces is
+   * gone, and there is nothing to undo it with. A player who has not moved yet is not asked, because
+   * there is nothing to lose and a question with no consequence is noise. From the first move on the
+   * question is asked, because losing a round to a mis-tap is exactly the kind of accident a
+   * confirmation is for.
+   *
+   * @returns {Promise<void>} Resolves when the round was started, or when the player declined.
+   */
+  async function startNewRound() {
+    const steps = api.game.step;
+    if (steps > 0) {
+      const confirmed = await confirmDialog({
+        title: '开始新的一局？',
+        message: `这一局已经走了 ${steps} 步。新的一局会重新发牌，现在的棋盘会被丢掉，而且不能撤销。`,
+        confirmText: '开始新的一局',
+        cancelText: '继续这一局',
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    api.newRound();
+  }
+
+  /**
    * Rebuild the toolbar with the actions that belong to the running round.
    *
    * Three actions, and each one does something the other two cannot. Undo takes back a step. The
@@ -115,7 +141,7 @@ export function createPlayPage(input) {
         text: '新的一局',
         class: 'primary',
         attrs: { type: 'button' },
-        on: { click: () => api.newRound() },
+        on: { click: () => startNewRound() },
       }),
     );
   }

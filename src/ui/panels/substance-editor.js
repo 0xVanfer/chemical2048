@@ -88,6 +88,11 @@ export function createSubstanceEditor(app, context) {
   /**
    * Patch one substance state and re-encode the configuration.
    *
+   * The round is remapped rather than restarted: a status or permission change is a change to the
+   * substances the board already holds, and the panel says as much next to the table. Starting a new
+   * round here would throw away a level the player is in the middle of, for an edit that the board
+   * can follow.
+   *
    * @param {string} formula Substance formula.
    * @param {object} patchValue Partial state patch.
    * @returns {void}
@@ -96,7 +101,7 @@ export function createSubstanceEditor(app, context) {
     app.commit((config) => {
       const current = config.substances[formula] ?? {};
       config.substances[formula] = { ...current, ...patchValue };
-    }, { quiet: true });
+    }, { quiet: true, restart: false });
   };
 
   /**
@@ -239,7 +244,7 @@ export function createSubstanceEditor(app, context) {
             probe.substances = {};
             const fresh = buildAssets(probe);
             config.substances = exportSubstanceStates(fresh.library);
-          }, { quiet: true });
+          }, { quiet: true, restart: false });
           notify('info', '已按状态策略重置', '所有物质状态重新由状态策略决定');
           render();
         }),

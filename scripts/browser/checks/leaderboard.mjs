@@ -14,11 +14,30 @@
  */
 
 import { clickButton, evaluate, screenshot } from '../actions.mjs';
-import { MIN_TAP, PHONE_VIEWPORT } from '../config.mjs';
+import { MIN_TAP, PHONE_VIEWPORT, waitFor } from '../config.mjs';
 import { settleViewport } from '../layout.mjs';
 
 /** Token of the stand-in machine that uploads a result during the check. */
 const TOKEN = 'f'.repeat(64);
+
+/**
+ * Wait until the board of the leaderboard page has been read.
+ *
+ * The page asks the service for the board when it is drawn, so opening it is not the same as having
+ * read it. A fixed delay is not enough: a page that is still saying it is reading has no table and no
+ * empty-state sentence either, and a check that measured it there would report a missing sentence the
+ * page does show a moment later — a race that reads as a page defect.
+ *
+ * @param {import('../cdp.mjs').CdpClient} client Protocol client.
+ * @returns {Promise<void>} Resolves once the page is no longer reading.
+ */
+async function waitForBoard(client) {
+  await waitFor(
+    async () => (await evaluate(client, `!document.getElementById('view-leaderboard').innerText.includes('正在读取')`)),
+    5000,
+    '榜单页读完榜单',
+  );
+}
 
 /**
  * Check the leaderboard surface.
@@ -45,6 +64,7 @@ export async function checkLeaderboard(client, ctx) {
     return;
   }
   await new Promise((done) => setTimeout(done, 360));
+  await waitForBoard(client);
 
   const page = await evaluate(client, `
     (() => {
@@ -90,9 +110,11 @@ export async function checkLeaderboard(client, ctx) {
     return;
   }
   // A board with nothing on it says so rather than drawing an empty table. On a second run against
-  // the same service there are already rows, which is why this is conditional.
+  // the same service there are already rows, which is why this is conditional. The text is quoted in
+  // the report: a check that only says "the sentence is missing" cannot be told apart from a page that
+  // said something else entirely.
   if (page.rows === 0 && !page.text.includes('这一榜还没有成绩')) {
-    problems.push('本地榜单服务在线，但空榜没有说明「这一榜还没有成绩」');
+    problems.push(`本地榜单服务在线，但空榜没有说明「这一榜还没有成绩」：${page.text.slice(0, 120)}`);
   }
 
   // A result uploaded from another machine has to show up on the board.
@@ -131,6 +153,7 @@ export async function checkLeaderboard(client, ctx) {
   }
 
   await clickButton(client, '刷新');
+  await waitForBoard(client);
   const refreshed = await evaluate(client, `
     (() => {
       const view = document.getElementById('view-leaderboard');
