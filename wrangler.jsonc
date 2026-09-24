@@ -36,15 +36,21 @@
 
   // 排行榜数据库。表结构由 worker/migrations/ 管理，用 `wrangler d1 migrations apply` 应用。
   //
-  // database_id 必须来自真实资源：先执行
+  // database_id 是账号里的真实资源，由
   //   npx wrangler d1 create chemical2048-leaderboard
-  // 再把输出的 id 填到下面。这里留空是刻意的——账号资源不能在仓库里凭空写一个值，
-  // 部署前没填会被 scripts/check-cloudflare.sh 提示出来。
+  // 创建后填在这里（也可以在控制台创建后复制）。写进仓库不会泄露任何东西：它是数据库的
+  // 标识而不是凭据，访问它仍然需要账号凭据；不写它则每次部署都会失去绑定，服务端只能拿到
+  // 一个空环境，排行榜接口随即报「no such table」。scripts/check-cloudflare.sh 会在留空时提示。
+  //
+  // migrations_dir 必须写：wrangler 默认去仓库根的 migrations/ 找迁移，而本项目的迁移与
+  // 服务端代码放在一起。不写这一项，`d1 migrations apply` 会报「No migrations present」，
+  // 数据库于是建好了却是空的——接口返回的是 SQL 错误而不是「还没有成绩」。
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "chemical2048-leaderboard",
-      "database_id": ""
+      "database_id": "96f1869a-0be6-4415-b113-89d0f702234b",
+      "migrations_dir": "worker/migrations"
     }
   ]
 }

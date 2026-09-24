@@ -41,6 +41,7 @@ import {
   undo as undoMove,
 } from '../game/engine.js';
 import { clearReport } from './clear-report.js?v=20260923-1';
+import { createClearBoard } from './clear-board.js';
 import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=20260923-2';
 import { showHint } from './hints.js?v=20260923-2';
 import { boardOf } from '../core/leaderboard/index.js';
@@ -689,19 +690,26 @@ function reportClear() {
     wasted,
     best: record?.record?.steps ?? app.game.step,
   });
+  // The board of this level is part of the result: a cleared level invites a comparison, and the
+  // report is where the round says what it cost. It is read after the upload below, so that this
+  // machine's own row is on it by the time it is drawn.
+  const board = createClearBoard({ client: app.client, presetKey: app.presetKey });
   choiceDialog({
     title: report.title,
+    width: 520,
     body: [
       el('p.hint', { text: report.message }),
       report.note ? el('p.hint', { text: report.note }) : null,
+      board.element,
     ].filter(Boolean),
     choices: report.choices,
   }).then((choice) => {
     if (choice === 'next' && report.nextLevelKey) startLevel(report.nextLevelKey);
     else if (choice === 'again') newGame();
   });
-  // A cleared level is the first of the three moments results are sent.
-  void uploadResults();
+  // A cleared level is the first of the three moments results are sent, and the board is read once it
+  // has been: a board read before the upload answers with the rows of everybody else.
+  void uploadResults().then(() => board.load());
 }
 
 /**

@@ -21,17 +21,17 @@ import { settleViewport } from '../layout.mjs';
 const TOKEN = 'f'.repeat(64);
 
 /**
- * Wait until the board of the leaderboard page has been read.
+ * Wait until one of the page's two views has been read.
  *
- * The page asks the service for the board when it is drawn, so opening it is not the same as having
- * read it. A fixed delay is not enough: a page that is still saying it is reading has no table and no
+ * Both views ask the service when they are drawn, so opening one is not the same as having its data. A
+ * fixed delay is not enough: a page that is still saying it is reading has no table, no rows and no
  * empty-state sentence either, and a check that measured it there would report a missing sentence the
  * page does show a moment later — a race that reads as a page defect.
  *
  * @param {import('../cdp.mjs').CdpClient} client Protocol client.
  * @returns {Promise<void>} Resolves once the page is no longer reading.
  */
-async function waitForBoard(client) {
+async function waitForRead(client) {
   await waitFor(
     async () => (await evaluate(client, `!document.getElementById('view-leaderboard').innerText.includes('正在读取')`)),
     5000,
@@ -64,7 +64,7 @@ export async function checkLeaderboard(client, ctx) {
     return;
   }
   await new Promise((done) => setTimeout(done, 360));
-  await waitForBoard(client);
+  await waitForRead(client);
 
   const page = await evaluate(client, `
     (() => {
@@ -153,7 +153,7 @@ export async function checkLeaderboard(client, ctx) {
   }
 
   await clickButton(client, '刷新');
-  await waitForBoard(client);
+  await waitForRead(client);
   const refreshed = await evaluate(client, `
     (() => {
       const view = document.getElementById('view-leaderboard');
@@ -175,6 +175,7 @@ export async function checkLeaderboard(client, ctx) {
 
   // The other half of the page: what this machine has done, and the one action that leaves it.
   await clickButton(client, '我的成绩');
+  await waitForRead(client);
   const mine = await evaluate(client, `
     (() => {
       const view = document.getElementById('view-leaderboard');
@@ -194,6 +195,12 @@ export async function checkLeaderboard(client, ctx) {
   if (!mine.hasName) problems.push('「我的成绩」没有名字输入框');
   else if (mine.name.length === 0) problems.push('名字输入框是空的，本机身份应当有一个默认名字');
   if (!mine.text.includes('本机记录是权威')) problems.push('「我的成绩」没有说明本机记录与上传的关系');
+  // A browser whose identity the service has never seen — every browser, before its first upload —
+  // must not be shown a refusal it cannot act on: there is no sign-in on this page and never will be.
+  // The client registers the identity by itself and asks again.
+  if (/身份令牌无效|请重新登记/.test(mine.text)) {
+    problems.push(`「我的成绩」把身份问题当成错误交给了玩家：${mine.text.slice(0, 120)}`);
+  }
   steps.push(`我的成绩：默认名字「${mine.name}」，操作 ${mine.controls.join('、')}`);
   await screenshot(client, 'phone-leaderboard-mine');
 

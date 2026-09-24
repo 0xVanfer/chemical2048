@@ -1208,6 +1208,61 @@ test('有限关卡：合成出目标就弹出通关结算', async () => {
   assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
 });
 
+test('有限关卡通关后给出这一关的榜单', async () => {
+  // A cleared level is where a result is worth comparing, so the report carries the board of that
+  // level. The first level is played to its end with a fixed pair of directions: sliding left and up
+  // packs the board and combines it, which clears this level for every seed (measured over 100 seeds,
+  // 7 to 16 moves).
+  await bootApp(presetConfig('finite01'));
+  const requests = [];
+  installService(requests, {
+    board: 'level',
+    key: 'finite01',
+    name: '有限·二碳·五步全合',
+    version: '0001',
+    total: 2,
+    page: 1,
+    pageCount: 1,
+    pageSize: 50,
+    rows: [
+      { rank: 1, name: '路人甲', wastePpm: 0, wastedAtoms: 0, totalAtoms: 72, steps: 9, achievedAt: Date.now() },
+      { rank: 2, name: '本机玩家', wastePpm: 13888, wastedAtoms: 1, totalAtoms: 72, steps: 12, achievedAt: Date.now() },
+    ],
+    own: { rank: 2, name: '本机玩家', wastePpm: 13888, wastedAtoms: 1, totalAtoms: 72, steps: 12, achievedAt: Date.now() },
+  });
+
+  buttonByLabel(assertSurface('home'), '继续对局').click();
+  dismissHintIfOpen();
+  assertSurface('play');
+
+  let dialog = null;
+  for (let step = 0; step < 40 && !dialog; step += 1) {
+    environment.window.dispatch('keydown', { key: step % 2 === 0 ? 'ArrowLeft' : 'ArrowUp' });
+    dialog = openDialogElement();
+  }
+  assert.ok(dialog, '这一关应当能被滑通');
+  await settle();
+
+  const text = dialog.collectText();
+  assert.match(text, /通关/, '结算应当说明通关');
+  assert.match(text, /这一关的榜单/, '通关结算要给出这一关的榜单');
+  assert.match(text, /路人甲/, '榜上的成绩要列出来');
+  assert.match(text, /浪费越少越靠前/, '榜单要说明排名依据');
+  assert.match(text, /我的名次/, '要给出自己的名次');
+  assert.match(text, /第 2 名/, '本机成绩要显示名次');
+
+  // The board is read after the upload, never before it: a read that ran first would answer with a
+  // board this player is not on yet, which reads as "your result was not accepted".
+  const readIndex = requests.findIndex((request) => request.url.includes('/leaderboard'));
+  const uploadIndex = requests.findIndex((request) => request.url.endsWith('/api/progress'));
+  assert.ok(uploadIndex >= 0, '通关后要上传成绩');
+  assert.ok(readIndex > uploadIndex, '榜单必须在成绩上传之后再读');
+
+  buttonByLabel(dialog, '继续玩').click();
+  assert.equal(environment.byId.get('dialog-root').children.length, 0, '关闭后弹层必须清空');
+  delete globalThis.fetch;
+});
+
 test('对局信息区提供本局规则按钮，内容按当前配置填写', async () => {
   await bootApp(presetConfig('finiteIntro'));
   levelCard('finiteIntro').click();

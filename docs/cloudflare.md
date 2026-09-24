@@ -54,8 +54,14 @@ bash scripts/deploy-cloudflare.sh           # 部署
 ```
 
 排行榜需要一次性的资源准备：先 `npx wrangler d1 create chemical2048-leaderboard` 创建数据库，把它返回
-的 id 填进 `wrangler.jsonc` 的 `database_id`（仓库里留空是刻意的，账号资源不能凭空写一个值），再应用
-迁移。配置检查会把这两件事写成待办提示，而不是让部署在半路失败。
+的 id 填进 `wrangler.jsonc` 的 `database_id`，再应用迁移。当前账号（vanfer）的库已经创建并填好，换账号
+或换库时按同样的两步重做：写成仓库里的一项，是因为绑定缺失的部署会**照常成功**——服务端拿不到对象，
+接口才开始报数据库错误，那时才发现比部署前就拦住要贵得多。配置检查会在 `database_id` 留空时提示。
+
+`migrations_dir` 也必须写：wrangler 默认去仓库根的 `migrations/` 找迁移，而本项目的迁移与服务端代码
+放在 `worker/migrations/`。少了这一项，`d1 migrations apply` 会报「No migrations present」并且**一个表
+都不建**，数据库于是建好了却是空的：接口返回的是 `no such table: settings` 这样的 SQL 错误，而不是
+「这一榜还没有成绩」。这两件事都在 2026-09-24 的线上部署上真实发生过一次。
 
 检查脚本只读、不联网，做三件事：核对 `wrangler.jsonc` 的字段与取值、确认仓库没有退回 Pages 的目录约定、遍历仓库根确认每个顶层条目要么是发布内容要么已被排除。新增顶层文件而忘了表态会让它失败——这是「忘记排除」与「已经发出去」之间唯一的拦截点。测试里有同一组不变量，会随每次测试运行重新验证。
 
@@ -94,4 +100,7 @@ bash scripts/deploy-cloudflare.sh           # 部署
 - 新增了顶层文件后检查失败：这是预期行为，在 `.assetsignore` 里为它表态，或在 `scripts/published-content.mjs` 里把它列为发布内容。
 - 部署成功但线上仍是旧内容：确认部署是否真的成功（Wrangler 会打印版本号），并检查浏览器或中间层缓存。Cloudflare 的静态资源默认被缓存，`assets` 的版本切换对缓存键是有效的，一般不需要手动清缓存。
 - 静态资源被返回成下载而不是渲染：检查 `wrangler.jsonc` 的 `html_handling` 取值是否被改成了 `none`。
+- 榜单接口报 `D1_ERROR: no such table: …`：数据库存在但迁移没有落到它上面。先确认 `wrangler.jsonc` 的
+  `migrations_dir` 指向 `worker/migrations`（默认值指向仓库根的 `migrations/`，那里什么都没有），再用
+  `bash scripts/d1-migrate.sh` 重跑一次；`npx wrangler d1 list` 的 `num_tables` 为 0 就是这一条。
 - 构建失败并提示 `Missing script: build`：构建命令指向了 `package.json` 里不存在的脚本。本项目保留 `build` 脚本就是为了让默认值可用，被删掉时按上面的取值表填回去，或直接把构建命令留空。

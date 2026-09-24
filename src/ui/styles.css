@@ -2785,6 +2785,28 @@ textarea.code {
   font-size: var(--fs-sm);
 }
 
+/* The board of a cleared level, drawn inside the clear report. It draws the same table as the
+   leaderboard page, so all it has to do is separate itself from the text above and stay readable in
+   a dialog that is narrower than a page. */
+.clear-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.clear-board-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.clear-board-rule {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
 .lb-namerow,
 .lb-uploadrow {
   display: flex;

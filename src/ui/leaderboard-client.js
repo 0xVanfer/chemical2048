@@ -267,12 +267,22 @@ export function createLeaderboardClient(input = {}) {
   /**
    * Fetch this machine's own results and ranks.
    *
+   * The identity is minted on this machine and only a first upload registers it with the service, so
+   * a browser that has never uploaded anything asks about a token the service has never seen. That is
+   * not an error the player can act on: there is no sign-in to go and do. The refusal is therefore
+   * answered here — register the identity, then ask again — which is what turns "my results" into the
+   * empty state it should have been from the start.
+   *
    * @returns {Promise<{ok: boolean, data?: object, error?: string}>} Result.
    */
   async function fetchMine() {
     const identity = readIdentity();
     if (!identity) return { ok: true, data: { name: '', registered: false, levels: [], endless: [], overall: null } };
-    return request('/progress/mine', { token: identity.token });
+    const first = await request('/progress/mine', { token: identity.token });
+    if (first.ok || first.status !== 401) return first;
+    const registration = await register();
+    if (!registration.ok) return first;
+    return request('/progress/mine', { token: registration.identity.token });
   }
 
   /**
