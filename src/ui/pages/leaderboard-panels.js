@@ -8,8 +8,8 @@
  * the board's honesty is stated, and they are worth being able to read in one screen.
  */
 
-import { formatWasteRatio } from '../../core/leaderboard/index.js';
-import { el } from '../dom.js';
+import { formatWasteRatio } from '../../core/leaderboard/index.js?v=397e164ad6';
+import { el } from '../dom.js?v=a514e99e58';
 
 /** Month names are not used: a date is shown in the year-month-day order the rest of the page uses. */
 const MONTH_DAY_WIDTH = 2;

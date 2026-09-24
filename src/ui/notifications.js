@@ -14,7 +14,7 @@
  * shows a short title and a single line of explanation.
  */
 
-import { clear, el } from './dom.js';
+import { clear, el } from './dom.js?v=a514e99e58';
 
 /** Maximum number of notifications kept on screen. */
 const MAX_VISIBLE = 4;
@@ -92,6 +92,32 @@ function dismiss(toast) {
 }
 
 /**
+ * Turn any thrown value into a sentence.
+ *
+ * An event handler or a rejected promise can carry anything, and `String(value)` turns the
+ * interesting ones into "[object Object]" — a bubble that says nothing the reader can act on. The
+ * message field is therefore preferred, and an object without one is shown as its own shape rather
+ * than as its type.
+ *
+ * @param {unknown} error Thrown value.
+ * @returns {string} Readable text.
+ */
+function describeError(error) {
+  if (error instanceof Error) return error.message;
+  if (error === null || error === undefined) return '';
+  if (typeof error === 'object') {
+    if (typeof error.message === 'string' && error.message) return error.message;
+    try {
+      const text = JSON.stringify(error);
+      if (text && text !== '{}') return text.slice(0, 200);
+    } catch {
+      // A value that cannot be serialised (a cycle, a proxy) still has a printable form.
+    }
+  }
+  return String(error);
+}
+
+/**
  * Report an error.
  *
  * The full error object, including its stack, is printed to the console; the bubble stays
@@ -103,7 +129,7 @@ function dismiss(toast) {
  * @returns {void}
  */
 export function notifyError(title, error, detail = '') {
-  const message = error instanceof Error ? error.message : String(error ?? '');
+  const message = describeError(error);
   if (error instanceof Error) console.error(title, error);
   else console.error(title, message);
   notify('error', title, detail || message);

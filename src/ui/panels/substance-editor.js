@@ -10,12 +10,12 @@
  * substance is drawn the same way in every configuration.
  */
 
-import { buildAssets, exportSubstanceStates } from '../../core/config/assets.js';
-import { knownStructureName } from '../../core/known-structures.js';
-import { DEFAULT_ELEMENTS } from '../../core/elements.js';
-import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry/index.js';
-import { STATUS, statusTicks } from '../../core/status.js';
-import { hasRealStructure, UNSTABLE_STATUS_POLICIES } from '../../core/status-policy.js';
+import { buildAssets, exportSubstanceStates } from '../../core/config/assets.js?v=dee1306e61';
+import { knownStructureName } from '../../core/known-structures.js?v=ee1783c7df';
+import { DEFAULT_ELEMENTS } from '../../core/elements.js?v=76d480c146';
+import { SUBSTANCE_STATE_DIGITS } from '../../core/config/registry/index.js?v=1e40725fe8';
+import { STATUS, statusTicks } from '../../core/status.js?v=2c87e4a3bc';
+import { hasRealStructure, UNSTABLE_STATUS_POLICIES } from '../../core/status-policy.js?v=8b83b16e8a';
 import {
   actionButton,
   gridTable,
@@ -24,9 +24,9 @@ import {
   statusSelect,
   summaryBlock,
   textInput,
-} from './shared.js';
-import { checkbox, el, select, shortHash } from '../dom.js';
-import { notify } from '../notifications.js?v=20260921-1';
+} from './shared.js?v=16e6181fed';
+import { checkbox, el, select, shortHash } from '../dom.js?v=a514e99e58';
+import { notify } from '../notifications.js?v=c5407b3730';
 
 /** Filter predicates offered by the panel. */
 const FILTERS = Object.freeze([

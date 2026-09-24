@@ -14,7 +14,7 @@ import { after, beforeEach, test } from 'node:test';
 
 import { installDomShim } from '../support/dom-shim.js';
 import { createLeaderboardClient } from '../../src/ui/leaderboard-client.js';
-import { readIdentity, STORAGE_KEYS, writeIdentity } from '../../src/ui/storage.js';
+import { readIdentity, readPending, STORAGE_KEYS, writeIdentity, writeLevelRecord } from '../../src/ui/storage.js';
 
 let environment = null;
 
@@ -100,4 +100,71 @@ test('本机还没有身份时，不问服务也能回答', async () => {
   assert.equal(response.ok, true);
   assert.equal(response.data.registered, false, '没有身份时要说清还没登记过');
   assert.deepEqual(calls, [], '没有身份时不该发出任何请求');
+});
+
+test('服务接受连接却不返回时，请求按自己的期限放弃', async () => {
+  // A service that never answers used to be the invisible failure: the page stayed on its loading
+  // line for as long as the tab was open, because nothing ever came back to draw from.
+  const client = createLeaderboardClient({
+    timeoutMs: 20,
+    fetchImpl: () => new Promise(() => {}),
+  });
+
+  const started = Date.now();
+  const response = await client.fetchMine();
+  assert.equal(response.ok, false);
+  assert.match(response.error, /没有响应/, '超时要如实说明服务没有响应');
+  assert.ok(Date.now() - started < 2000, '请求必须在自己的期限附近返回，而不是一直等下去');
+});
+
+test('上传超时会留下待重试标记，成绩不会静默丢失', async () => {
+  writeLevelRecord('ethanolaldehyde-easy', {
+    steps: 6,
+    wasted: 2,
+    total: 12,
+    configId: 'CHO-5-abc-01234567',
+  });
+  const client = createLeaderboardClient({
+    timeoutMs: 20,
+    fetchImpl: () => new Promise(() => {}),
+  });
+
+  const response = await client.uploadProgress();
+  assert.equal(response.ok, false);
+  assert.match(response.error, /没有响应/);
+  assert.ok(readPending(), '失败的上传必须留下标记，进入主页时的重试才有依据');
+});
+
+test('本地成绩超过一次上限时分批上传，并合并每批的结论', async () => {
+  // The whole record set is re-sent on every upload, so a machine that has played a lot would
+  // otherwise hand the service a batch it refuses outright — and then never upload anything at all.
+  for (let index = 0; index < 120; index += 1) {
+    writeLevelRecord(`level-${index}`, {
+      steps: 3,
+      wasted: 1,
+      total: 9,
+      configId: 'CHO-5-abc-01234567',
+    });
+  }
+  const batches = [];
+  const client = createLeaderboardClient({
+    fetchImpl: async (url, init = {}) => {
+      if (String(url).endsWith('/identity')) return answer({ name: '玩家 0000', registered: true });
+      const body = JSON.parse(init.body);
+      const count = body.levels.length + body.endless.length;
+      batches.push(count);
+      return answer({
+        levels: body.levels.map((item) => ({ key: item.key, status: 'accepted' })),
+        endless: [],
+        summary: { accepted: count, ignored: 0, rejected: 0 },
+      });
+    },
+  });
+
+  const response = await client.uploadProgress();
+  assert.equal(response.ok, true);
+  assert.deepEqual(batches, [100, 20], '每批不超过服务端上限，且一条都不能落下');
+  assert.equal(response.data.summary.accepted, 120, '两批的结论要合并成一次上传的结论');
+  assert.equal(response.data.levels.length, 120);
+  assert.equal(readPending(), null, '全部成功之后不该留下待重试标记');
 });

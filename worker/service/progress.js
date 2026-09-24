@@ -13,6 +13,7 @@
  */
 
 import {
+  MAX_ITEMS_PER_UPLOAD,
   REJECT_CODES,
   REPORT_RESULTS,
   boardOf,
@@ -22,8 +23,9 @@ import {
   validateReport,
 } from '../../src/core/leaderboard/index.js';
 
-/** How many results one request may carry. */
-export const MAX_ITEMS_PER_UPLOAD = 100;
+// The batch size is shared with the client, which splits its upload to fit it: a limit only the
+// service knew about would reject a batch the client could have sent in two parts.
+export { MAX_ITEMS_PER_UPLOAD };
 
 /**
  * Build a rejection verdict for one entry.

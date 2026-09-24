@@ -15,10 +15,10 @@
  * the invariant the tests assert.
  */
 
-import { DEFAULT_ELEMENTS } from '../../elements.js';
-import { normalizeStatus } from '../../status.js';
-import { enforceStructureStatus } from '../../status-policy.js';
-import { customEntry, digitsFor, fromTernary, toTernary } from '../entries.js';
+import { DEFAULT_ELEMENTS } from '../../elements.js?v=76d480c146';
+import { normalizeStatus } from '../../status.js?v=2c87e4a3bc';
+import { enforceStructureStatus } from '../../status-policy.js?v=8b83b16e8a';
+import { customEntry, digitsFor, fromTernary, toTernary } from '../entries.js?v=8ee93317e9';
 
 /** Digits used by one substance state record: status, spawn, reactant, product. */
 export const SUBSTANCE_STATE_DIGITS = 5;

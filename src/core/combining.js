@@ -35,10 +35,10 @@
  * number is how "the board cannot advance" gets reported for a board that plainly can.
  */
 
-import { addCounts, isTargetFamily } from './formula.js';
-import { materializeSubstance } from './library.js';
-import { STATUS } from './status.js';
-import { substanceKey } from './substance.js';
+import { addCounts, isTargetFamily } from './formula.js?v=82bd000a2c';
+import { materializeSubstance } from './library.js?v=d102da1212';
+import { STATUS } from './status.js?v=2c87e4a3bc';
+import { substanceKey } from './substance.js?v=21c2b49a35';
 
 /** Longest run of adjacent cells that one fold may consume. */
 export const MAX_FOLD_CELLS = 4;

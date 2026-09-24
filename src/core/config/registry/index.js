@@ -11,6 +11,6 @@
  * digits, and every step that produces digits produces exactly as many as the decoder reads.
  */
 
-export { REGISTRY } from './entries.js';
-export { createContext, describeConfig, measureConfig, runDecode, runEncode } from './runtime.js';
-export { SUBSTANCE_STATE_DIGITS } from './steps.js';
+export { REGISTRY } from './entries.js?v=03a485c98b';
+export { createContext, describeConfig, measureConfig, runDecode, runEncode } from './runtime.js?v=50a5fbd3be';
+export { SUBSTANCE_STATE_DIGITS } from './steps.js?v=40cc5ff124';

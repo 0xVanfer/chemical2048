@@ -44,6 +44,7 @@ bash scripts/d1-migrate.sh        # 应用排行榜数据库迁移（部署到 C
 bash scripts/browser-check.sh     # 无头浏览器机械测试（无窗口）
 bash scripts/level-lab.sh screen  # 关卡实验室：筛选候选关卡（只读项目，只写 docs/level-lab/）
 bash scripts/check-published.sh <站点根地址>  # 校验已发布站点：文件一致性与模块图
+bash scripts/version-assets.sh [--check]      # 重算引用地址的版本串（内容摘要），或只报告
 ```
 
 端口来自 `.env`，默认开发者端口 37702，AI 专用端口 37712。

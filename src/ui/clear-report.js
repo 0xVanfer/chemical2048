@@ -13,7 +13,7 @@
  * one the level asked for.
  */
 
-import { nextLevelOf } from './level-catalog.js?v=20260924-1';
+import { nextLevelOf } from './level-catalog.js?v=a9c8109c5f';
 
 /**
  * Describe a cleared level.

@@ -17,9 +17,9 @@ import {
   targetFamilyIndex,
   totalAtoms,
   tryParseFormula,
-} from './formula.js';
-import { DEFAULT_ELEMENTS } from './elements.js';
-import { enforceStructureStatus } from './status-policy.js';
+} from './formula.js?v=82bd000a2c';
+import { DEFAULT_ELEMENTS } from './elements.js?v=76d480c146';
+import { enforceStructureStatus } from './status-policy.js?v=8b83b16e8a';
 import {
   STATUS,
   canBeProductWithStatus,
@@ -27,7 +27,7 @@ import {
   isWhitelisted,
   normalizeStatus,
   statusTicks,
-} from './status.js';
+} from './status.js?v=2c87e4a3bc';
 
 /**
  * Display palette. Colour codes occupy two ternary digits in the hash, so the palette

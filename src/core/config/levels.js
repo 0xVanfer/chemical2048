@@ -29,9 +29,9 @@
  * otherwise be silently truncated and the level would not be the level it says it is.
  */
 
-import { UNSTABLE_STATUS_POLICIES } from '../status-policy.js';
-import { LEVEL_POLICY_KEYS } from '../reaction-policy.js';
-import { MAX_STOCK } from './registry/groups/world.js';
+import { UNSTABLE_STATUS_POLICIES } from '../status-policy.js?v=8b83b16e8a';
+import { LEVEL_POLICY_KEYS } from '../reaction-policy.js?v=78377becc8';
+import { MAX_STOCK } from './registry/groups/world.js?v=be3d76a922';
 
 /**
  * Library parameters shared by every finite level.

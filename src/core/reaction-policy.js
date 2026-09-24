@@ -28,9 +28,9 @@
  * a policy that made them unusable would describe a board that cannot move at all.
  */
 
-import { existsInGame } from './status-policy.js';
-import { isKnownStructure } from './known-structures.js';
-import { canBeProductWithStatus, STATUS } from './status.js';
+import { existsInGame } from './status-policy.js?v=8b83b16e8a';
+import { isKnownStructure } from './known-structures.js?v=ee1783c7df';
+import { canBeProductWithStatus, STATUS } from './status.js?v=2c87e4a3bc';
 
 /**
  * Level policies a level may ask for.

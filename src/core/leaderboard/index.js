@@ -30,7 +30,7 @@ export {
   rankRows,
   validateReport,
   wastePpm,
-} from './rules.js';
+} from './rules.js?v=7c43712631';
 
 export {
   ENDLESS_THRESHOLD_X,
@@ -42,7 +42,7 @@ export {
   listBoardsOfKind,
   thresholdOf,
   versionOf,
-} from './boards.js';
+} from './boards.js?v=8ffb0b1ad1';
 
 export {
   NAME_LIMITS,
@@ -52,4 +52,6 @@ export {
   defaultDisplayName,
   isValidToken,
   normalizeName,
-} from './token.js';
+} from './token.js?v=2e03c05e3f';
+
+export { MAX_ITEMS_PER_UPLOAD } from './limits.js?v=a6997c099a';

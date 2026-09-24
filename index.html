@@ -6,7 +6,11 @@
     <meta name="color-scheme" content="light dark" />
     <title>CHO-2048 · (CH2O)x 合成游戏</title>
     <meta name="description" content="2048 变体合成游戏：全部玩法由可编码为超长哈希的配置与 UGC 决定。" />
-    <link rel="stylesheet" href="./src/ui/styles.css?v=20260924-4" />
+    <!-- 空图标：项目不发布任何图片文件，而浏览器会为缺少图标的页面多发一个 404 请求。这里刻意
+         不放真的图形：带 SVG 的 data URI 会让无头浏览器检查在布局稳定之前读到榜单页的切换按钮
+         （实测报「榜单页的切换按钮高度不足 44px」），空图标没有这个副作用。 -->
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/ui/styles.css?v=a1f6b53505" />
   </head>
   <body>
     <div class="app">
@@ -38,9 +42,10 @@
     </div>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     <div class="dialog-root" id="dialog-root"></div>
-    <!-- 入口与样式表带版本查询串。发布是异步的，线上副本可能在一段时间内继续提供这两个路径的
-         旧文件；查询串会改变缓存键，迫使每个副本取当前文件。改动这两个文件后必须同步递增版本号，
-         否则旧副本会继续命中。 -->
-    <script type="module" src="./src/ui/app.js?v=20260924-4"></script>
+    <!-- 入口与样式表带版本查询串，值是被引用文件内容的摘要（由 scripts/asset-versions.mjs 算出）。
+         发布是异步的，线上副本可能在一段时间内继续提供同一路径的旧文件；查询串改变缓存键，迫使
+         每个副本取当前文件。改了 src/ 下任何文件后运行 bash scripts/version-assets.sh 重算，
+         单元测试会守住它，不要手工改这个串。 -->
+    <script type="module" src="./src/ui/app.js?v=399ab6007f"></script>
   </body>
 </html>

@@ -6,8 +6,8 @@
  * Keeping them here means each panel only describes its own data and actions.
  */
 
-import { STATUS_TABLE } from '../../core/status.js';
-import { chip, el, select } from '../dom.js';
+import { STATUS_TABLE } from '../../core/status.js?v=2c87e4a3bc';
+import { chip, el, select } from '../dom.js?v=a514e99e58';
 
 /**
  * Create a status selector.

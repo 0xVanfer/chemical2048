@@ -11,14 +11,14 @@
  * the round. A placement that cannot happen says why instead of doing nothing.
  */
 
-import { describeConfig, measureConfig } from '../../core/config/registry/index.js';
-import { describeSpawnPool } from '../../core/spawn-pool.js';
-import { analyzeConfiguration } from '../../core/analysis.js';
-import { isFiniteWorld } from '../../core/world.js';
-import { debugPlacementReason } from '../../game/engine.js';
-import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js';
-import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260921-1';
+import { describeConfig, measureConfig } from '../../core/config/registry/index.js?v=1e40725fe8';
+import { describeSpawnPool } from '../../core/spawn-pool.js?v=eb56e1da5e';
+import { analyzeConfiguration } from '../../core/analysis.js?v=a1a1395c09';
+import { isFiniteWorld } from '../../core/world.js?v=ebc0ea5e62';
+import { debugPlacementReason } from '../../game/engine.js?v=c5239c6092';
+import { actionButton, analysisBlock, gridTable, summaryBlock } from './shared.js?v=16e6181fed';
+import { copyText, el, shortHash } from '../dom.js?v=a514e99e58';
+import { notify, notifyError } from '../notifications.js?v=c5407b3730';
 
 /**
  * Describe where the next substance comes from.

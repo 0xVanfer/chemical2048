@@ -19,16 +19,16 @@
  * The content takes no part in the configuration hash: it is identical for every configuration.
  */
 
-import { ABSENT_LESSONS, absentLesson } from './absent.js';
-import { ELEMENT_LESSONS } from './elements.js';
-import { FAMILY_LESSONS, familyLessonFallback } from './family.js';
-import { C1_LESSONS } from './structures/c1.js';
-import { C2_LESSONS } from './structures/c2.js';
-import { C3_LESSONS } from './structures/c3.js';
-import { C4_LESSONS } from './structures/c4.js';
-import { C5_LESSONS } from './structures/c5.js';
-import { C6_LESSONS } from './structures/c6.js';
-import { INORGANIC_LESSONS } from './structures/inorganic.js';
+import { ABSENT_LESSONS, absentLesson } from './absent.js?v=94eb9cdd94';
+import { ELEMENT_LESSONS } from './elements.js?v=098b55d144';
+import { FAMILY_LESSONS, familyLessonFallback } from './family.js?v=bfdae7696b';
+import { C1_LESSONS } from './structures/c1.js?v=6c6f968d81';
+import { C2_LESSONS } from './structures/c2.js?v=f24d0302b7';
+import { C3_LESSONS } from './structures/c3.js?v=7f6290eae0';
+import { C4_LESSONS } from './structures/c4.js?v=67bbea6f23';
+import { C5_LESSONS } from './structures/c5.js?v=bd4b9ccb1f';
+import { C6_LESSONS } from './structures/c6.js?v=95be3a7dc4';
+import { INORGANIC_LESSONS } from './structures/inorganic.js?v=77941a3d29';
 
 export { ABSENT_LESSONS, absentLesson, ELEMENT_LESSONS, FAMILY_LESSONS };
 

@@ -6,14 +6,14 @@
  * ID, reports exactly what it found, and applies the chosen conflict strategy.
  */
 
-import { summarizeConfig, validateConfigAssets } from '../../core/config/index.js';
-import { CONFIG_FORMAT_VERSION, parseConfigId } from '../../core/config/codec.js';
-import { assetsOf } from '../../core/config/index.js';
-import { ARCHIVE_MODES, IMPORT_CONFLICTS } from '../../core/config/options.js';
-import { actionButton, analysisBlock, summaryBlock, validationBlock } from './shared.js';
-import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260921-1';
-import { saveNamed } from '../storage.js';
+import { summarizeConfig, validateConfigAssets } from '../../core/config/index.js?v=f46e7e8335';
+import { CONFIG_FORMAT_VERSION, parseConfigId } from '../../core/config/codec.js?v=b33392ea8b';
+import { assetsOf } from '../../core/config/index.js?v=f46e7e8335';
+import { ARCHIVE_MODES, IMPORT_CONFLICTS } from '../../core/config/options.js?v=9f2f51bb0b';
+import { actionButton, analysisBlock, summaryBlock, validationBlock } from './shared.js?v=16e6181fed';
+import { copyText, el, shortHash } from '../dom.js?v=a514e99e58';
+import { notify, notifyError } from '../notifications.js?v=c5407b3730';
+import { saveNamed } from '../storage.js?v=40a6865ed7';
 
 /**
  * Build the extra data block for an export.

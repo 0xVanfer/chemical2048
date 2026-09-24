@@ -105,17 +105,19 @@ test('页面骨架引用的入口与样式文件真实存在', async () => {
   assert.equal(existsSync(stylePath), true, `样式表不存在：${styleMatch[1]}`);
 });
 
-test('页面骨架里的版本查询串保持一致', async () => {
+test('页面骨架引用的样式表与入口脚本都带版本查询串', async () => {
   const html = await readHtml();
-  const versions = [...html.matchAll(/\?v=([0-9A-Za-z._-]+)/g)].map((match) => match[1]);
-  assert.ok(versions.length >= 2, `入口脚本与样式表都必须带版本查询串，实际 ${versions.length} 处`);
+  const references = [...html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)].map((match) => match[1]);
+  assert.ok(references.length >= 2, `入口脚本与样式表都必须带版本查询串，实际 ${references.length} 处`);
 
-  // The version query string only matters on the publish channel, where a replica can keep serving
-  // an old file for a while; the query string changes the cache key and forces every replica to take
-  // the current file. Two files carrying different version numbers would pair a new entry point with
-  // an old stylesheet, so they have to be bumped together — and this makes "together" checkable.
-  const unique = [...new Set(versions)];
-  assert.deepEqual(unique, [versions[0]], `入口脚本与样式表的版本号必须一致，实际 ${unique.join('、')}`);
+  // The value is the digest of the file the reference points at rather than a hand written date: a
+  // date is only correct while somebody remembers to bump every reference after every edit, and this
+  // repository has already shipped one commit that left five of them behind. What the value has to
+  // be is decided by scripts/asset-versions.mjs, and tests/unit/asset-version.test.js is what fails
+  // when a reference no longer matches the content it cites.
+  for (const reference of references) {
+    assert.match(reference, /\?v=\S+$/, `${reference} 必须带版本查询串`);
+  }
 });
 
 test('页面骨架声明了移动端视口', async () => {

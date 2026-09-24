@@ -8,8 +8,8 @@
  * item is reported as a warning rather than silently changing the encoded meaning.
  */
 
-import { DEFAULT_ELEMENTS } from '../../elements.js';
-import { formatFormula, tryParseFormula } from '../../formula.js';
+import { DEFAULT_ELEMENTS } from '../../elements.js?v=76d480c146';
+import { formatFormula, tryParseFormula } from '../../formula.js?v=82bd000a2c';
 
 /**
  * Collect the custom generation pool entries in a form that can be encoded.

@@ -14,9 +14,9 @@
  * substance exists.
  */
 
-import { noticeDialog } from './dialog.js?v=20260923-2';
-import { el } from './dom.js';
-import { readPrefs, writePref } from './storage.js';
+import { noticeDialog } from './dialog.js?v=f46bcb6a7b';
+import { el } from './dom.js?v=a514e99e58';
+import { readPrefs, writePref } from './storage.js?v=40a6865ed7';
 
 /** Preference key of the hint about the tile lessons. */
 export const TILE_LESSON_HINT = 'tileLesson';

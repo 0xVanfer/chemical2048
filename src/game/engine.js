@@ -18,15 +18,15 @@
  * disappears and nothing else.
  */
 
-import { analyzeConfiguration } from '../core/analysis.js';
-import { boardSize } from '../core/board-shape.js';
-import { buildAssets } from '../core/config/assets.js';
-import { combineRunOutcome, MAX_FOLD_CELLS } from '../core/combining.js';
-import { isTargetFamily, tryParseFormula } from '../core/formula.js';
-import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js';
-import { Rng, rngFromState, rngState } from '../core/rng.js';
-import { isConditionalStatus, statusTicks } from '../core/status.js';
-import { createSpawner } from './bag.js';
+import { analyzeConfiguration } from '../core/analysis.js?v=a1a1395c09';
+import { boardSize } from '../core/board-shape.js?v=63414b111e';
+import { buildAssets } from '../core/config/assets.js?v=dee1306e61';
+import { combineRunOutcome, MAX_FOLD_CELLS } from '../core/combining.js?v=3ff48ee7bf';
+import { isTargetFamily, tryParseFormula } from '../core/formula.js?v=82bd000a2c';
+import { canAfford, createWorld, isFiniteWorld, markTargetProduced, recordWaste, takeFromStock } from '../core/world.js?v=ebc0ea5e62';
+import { Rng, rngFromState, rngState } from '../core/rng.js?v=cfd77e94f8';
+import { isConditionalStatus, statusTicks } from '../core/status.js?v=2c87e4a3bc';
+import { createSpawner } from './bag.js?v=3aca0b56c0';
 import {
   boardToText,
   createBoard,
@@ -36,8 +36,8 @@ import {
   listTiles,
   occupiedCount,
   setCell,
-} from './board.js';
-import { resolveLine } from './merge.js';
+} from './board.js?v=a104629db9';
+import { resolveLine } from './merge.js?v=a4ab63f4b1';
 
 /** Board ratio below which the board counts as sparse for conditional spawn rules. */
 const SPARSE_RATIO = 0.5;

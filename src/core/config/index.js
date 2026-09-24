@@ -6,9 +6,9 @@
  * so that callers do not need to know how the parts fit together.
  */
 
-import { boardSizeText } from '../board-shape.js';
-import { describeLevelPolicy, LEVEL_POLICIES } from '../reaction-policy.js';
-import { buildAssets, exportSubstanceStates } from './assets.js';
+import { boardSizeText } from '../board-shape.js?v=63414b111e';
+import { describeLevelPolicy, LEVEL_POLICIES } from '../reaction-policy.js?v=78377becc8';
+import { buildAssets, exportSubstanceStates } from './assets.js?v=dee1306e61';
 import {
   configFromDefinition,
   createBaseConfig,
@@ -16,13 +16,13 @@ import {
   mergeDeep,
   presetDefinition,
   PRESET_KEYS,
-} from './defaults.js';
-import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js';
-import { finiteLevel, scaleOfStocks, targetAtoms } from './levels.js';
-import { SPAWN_POOL_MODES } from './options.js';
-import { PRESET_INFO, listPresets, presetByConfigId, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js';
-import { describeConfig, measureConfig, REGISTRY } from './registry/index.js';
-import { validateConfig, validateConfigAssets } from './validate-config.js';
+} from './defaults.js?v=1ed2b0247e';
+import { configIdOf, decodeConfig, encodeConfig, encodeConfigId } from './hash.js?v=29fc5dadfc';
+import { finiteLevel, scaleOfStocks, targetAtoms } from './levels.js?v=2922c3696b';
+import { SPAWN_POOL_MODES } from './options.js?v=9f2f51bb0b';
+import { PRESET_INFO, listPresets, presetByConfigId, presetByKey, presetConfig, presetId, verifyAllPresets, verifyPreset } from './presets.js?v=f7d057289e';
+import { describeConfig, measureConfig, REGISTRY } from './registry/index.js?v=1e40725fe8';
+import { validateConfig, validateConfigAssets } from './validate-config.js?v=76d522e9fe';
 
 export {
   buildAssets,

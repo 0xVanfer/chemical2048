@@ -11,12 +11,12 @@
  * without saying where a player will find it.
  */
 
-import { createDebugPanel } from '../panels/debug-panel.js?v=20260923-2';
-import { createImportExportPanel } from '../panels/import-export.js';
-import { createLessonPanel } from '../panels/lesson-panel.js?v=20260922-2';
-import { createPresetPanel } from '../panels/presets.js';
-import { createSubstanceEditor } from '../panels/substance-editor.js?v=20260921-1';
-import { createUgcEditor } from '../panels/ugc-editor.js';
+import { createDebugPanel } from '../panels/debug-panel.js?v=01e097c446';
+import { createImportExportPanel } from '../panels/import-export.js?v=36c3d688a0';
+import { createLessonPanel } from '../panels/lesson-panel.js?v=18a91e5f17';
+import { createPresetPanel } from '../panels/presets.js?v=a3baeb341b';
+import { createSubstanceEditor } from '../panels/substance-editor.js?v=cad6bf28cb';
+import { createUgcEditor } from '../panels/ugc-editor.js?v=02a471913c';
 
 /** All settings sections, in the order they are listed. */
 export const SETTINGS_SECTIONS = Object.freeze([

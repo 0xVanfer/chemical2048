@@ -14,16 +14,16 @@
  * so a swipe is never mistaken for a page scroll on a phone.
  */
 
-import { boardSizeText } from '../../core/board-shape.js';
-import { lessonFor } from '../../core/lessons/index.js';
-import { createBoardView } from '../board-view.js?v=20260921-1';
-import { confirmDialog, contentDialog } from '../dialog.js';
-import { el } from '../dom.js';
-import { createDoubleTapDetector } from '../double-tap.js';
-import { dismissHint } from '../hints.js?v=20260923-2';
-import { createHud } from '../hud.js?v=20260923-1';
-import { lessonBlock } from '../lesson-block.js?v=20260922-2';
-import { roundRules, rulesBlock } from '../round-rules.js?v=20260924-1';
+import { boardSizeText } from '../../core/board-shape.js?v=63414b111e';
+import { lessonFor } from '../../core/lessons/index.js?v=5eadcc2de9';
+import { createBoardView } from '../board-view.js?v=346edfd1a5';
+import { confirmDialog, contentDialog } from '../dialog.js?v=f46bcb6a7b';
+import { el } from '../dom.js?v=a514e99e58';
+import { createDoubleTapDetector } from '../double-tap.js?v=75e1b70a5e';
+import { dismissHint } from '../hints.js?v=d246e6401f';
+import { createHud } from '../hud.js?v=8d30c644aa';
+import { lessonBlock } from '../lesson-block.js?v=8984725830';
+import { roundRules, rulesBlock } from '../round-rules.js?v=c862759588';
 
 /** Smallest drag distance, in pixels, that counts as a swipe. */
 const SWIPE_THRESHOLD = 24;

@@ -21,10 +21,10 @@
  * out. A stable tile has no countdown, so its second line stays empty.
  */
 
-import { COLOR_PALETTE } from '../core/substance.js';
-import { STATUS } from '../core/status.js';
-import { el } from './dom.js';
-import { CELL_GAP, computeCellSize, measureBox } from './layout.js';
+import { COLOR_PALETTE } from '../core/substance.js?v=21c2b49a35';
+import { STATUS } from '../core/status.js?v=2c87e4a3bc';
+import { el } from './dom.js?v=a514e99e58';
+import { CELL_GAP, computeCellSize, measureBox } from './layout.js?v=16c48fa247';
 
 /** Transition duration per animation speed, in milliseconds. */
 const SPEED_MS = Object.freeze({ off: 0, slow: 220, normal: 110, fast: 60 });

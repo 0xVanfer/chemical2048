@@ -19,12 +19,12 @@
  * the settings entry sit next to each other as siblings.
  */
 
-import { summarizeConfig } from '../../core/config/index.js';
-import { el, shortHash } from '../dom.js';
-import { icon } from '../icons.js';
-import { notify } from '../notifications.js?v=20260921-1';
-import { summaryBlock } from '../panels/shared.js';
-import { SETTINGS_GROUPS, sectionByKey } from './sections.js?v=20260923-2';
+import { summarizeConfig } from '../../core/config/index.js?v=f46e7e8335';
+import { el, shortHash } from '../dom.js?v=a514e99e58';
+import { icon } from '../icons.js?v=22c0853709';
+import { notify } from '../notifications.js?v=c5407b3730';
+import { summaryBlock } from '../panels/shared.js?v=16e6181fed';
+import { SETTINGS_GROUPS, sectionByKey } from './sections.js?v=8edadb6dc8';
 
 /**
  * Icon of each section, addressed by the section key so the card list stays data driven.

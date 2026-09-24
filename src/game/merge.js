@@ -20,7 +20,7 @@
  * of the line gets the same four / three / two treatment.
  */
 
-import { combineRun, MAX_FOLD_CELLS } from '../core/combining.js';
+import { combineRun, MAX_FOLD_CELLS } from '../core/combining.js?v=3ff48ee7bf';
 
 /**
  * Resolve all combinations of one line.

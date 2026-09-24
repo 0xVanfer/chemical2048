@@ -16,10 +16,10 @@
  * stream, and that is only guaranteed while this assembly is deterministic.
  */
 
-import { DEFAULT_ELEMENTS } from '../elements.js';
-import { formatFormula, tryParseFormula } from '../formula.js';
-import { addSubstance, generateLibrary, refreshSubstance } from '../library.js';
-import { normalizeStatus } from '../status.js';
+import { DEFAULT_ELEMENTS } from '../elements.js?v=76d480c146';
+import { formatFormula, tryParseFormula } from '../formula.js?v=82bd000a2c';
+import { addSubstance, generateLibrary, refreshSubstance } from '../library.js?v=d102da1212';
+import { normalizeStatus } from '../status.js?v=2c87e4a3bc';
 
 /**
  * Assemble the library for a configuration.

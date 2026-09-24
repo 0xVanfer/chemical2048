@@ -27,23 +27,23 @@
  * every combination that needs it becomes impossible without anything reporting why.
  */
 
-import { MAX_ELEMENT_COUNT, DEFAULT_ELEMENTS } from './elements.js';
+import { MAX_ELEMENT_COUNT, DEFAULT_ELEMENTS } from './elements.js?v=76d480c146';
 import {
   compareCounts,
   targetFamilyIndex,
   totalAtoms,
   tryParseFormula,
-} from './formula.js';
-import { KNOWN_STRUCTURES } from './known-structures.js';
-import { makeSubstance, substanceKey } from './substance.js';
+} from './formula.js?v=82bd000a2c';
+import { KNOWN_STRUCTURES } from './known-structures.js?v=ee1783c7df';
+import { makeSubstance, substanceKey } from './substance.js?v=21c2b49a35';
 import {
   DEFAULT_STATUS_POLICY,
   defaultStatusFor,
   enforceStructureStatus,
   resolveStatusPolicy,
-} from './status-policy.js';
-import { STATUS, canBeProductWithStatus, canSpawnWithStatus, isWhitelisted, statusTicks } from './status.js';
-import { LIBRARY_ORDER_MODE_TABLE } from './config/options.js';
+} from './status-policy.js?v=8b83b16e8a';
+import { STATUS, canBeProductWithStatus, canSpawnWithStatus, isWhitelisted, statusTicks } from './status.js?v=2c87e4a3bc';
+import { LIBRARY_ORDER_MODE_TABLE } from './config/options.js?v=9f2f51bb0b';
 
 /** Library ordering modes. The table index is what the configuration hash stores. */
 export const LIBRARY_ORDER_MODES = LIBRARY_ORDER_MODE_TABLE;

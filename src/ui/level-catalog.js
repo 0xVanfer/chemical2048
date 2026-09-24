@@ -17,13 +17,13 @@
  * levels there are or what a level demands.
  */
 
-import { scaleOfStocks, targetAtoms } from '../core/config/index.js';
-import { buildAssets } from '../core/config/assets.js';
-import { describeLevelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js';
-import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
-import { isFiniteWorld, createWorld } from '../core/world.js';
-import { listPresets, presetConfig } from '../core/config/index.js';
-import { readLevelRecords } from './storage.js';
+import { scaleOfStocks, targetAtoms } from '../core/config/index.js?v=f46e7e8335';
+import { buildAssets } from '../core/config/assets.js?v=dee1306e61';
+import { describeLevelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js?v=78377becc8';
+import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js?v=8b83b16e8a';
+import { isFiniteWorld, createWorld } from '../core/world.js?v=ebc0ea5e62';
+import { listPresets, presetConfig } from '../core/config/index.js?v=f46e7e8335';
+import { readLevelRecords } from './storage.js?v=40a6865ed7';
 
 /**
  * Read the world of a configuration.

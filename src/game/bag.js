@@ -24,8 +24,8 @@
  * stock is the probability, and a stock that cannot pay for anything draws nothing at all.
  */
 
-import { Rng } from '../core/rng.js';
-import { computeSpawnPool } from '../core/spawn-pool.js';
+import { Rng } from '../core/rng.js?v=cfd77e94f8';
+import { computeSpawnPool } from '../core/spawn-pool.js?v=eb56e1da5e';
 
 /**
  * Weight applied to the base rate when deciding how often an optional intermediate replaces

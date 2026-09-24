@@ -7,13 +7,13 @@
  * declarations as count vectors, and the derived step next to it folds them into the library.
  */
 
-import { DEFAULT_ELEMENTS } from '../../../elements.js';
-import { formatFormula } from '../../../formula.js';
-import { addSubstance, generateLibrary, refreshSubstance } from '../../../library.js';
-import { STATUS_POLICIES, UNSTABLE_STATUS_POLICIES } from '../../../status-policy.js';
-import { applySubstanceStates } from '../../assets.js';
-import { boolEntry, customEntry, enumEntry, fromTernary } from '../../entries.js';
-import { buildUgcSubstanceItems } from '../collectors.js';
+import { DEFAULT_ELEMENTS } from '../../../elements.js?v=76d480c146';
+import { formatFormula } from '../../../formula.js?v=82bd000a2c';
+import { addSubstance, generateLibrary, refreshSubstance } from '../../../library.js?v=d102da1212';
+import { STATUS_POLICIES, UNSTABLE_STATUS_POLICIES } from '../../../status-policy.js?v=8b83b16e8a';
+import { applySubstanceStates } from '../../assets.js?v=dee1306e61';
+import { boolEntry, customEntry, enumEntry, fromTernary } from '../../entries.js?v=8ee93317e9';
+import { buildUgcSubstanceItems } from '../collectors.js?v=864d1d3906';
 import {
   ELEMENT_DIGIT_COUNT,
   derivedStep,
@@ -21,7 +21,7 @@ import {
   pushInteger,
   sectionStep,
   SUBSTANCE_STATE_DIGITS,
-} from '../steps.js';
+} from '../steps.js?v=40cc5ff124';
 
 /** Ordered entries describing status policy, the library itself and user generated substances. */
 export const SUBSTANCE_ENTRIES = [

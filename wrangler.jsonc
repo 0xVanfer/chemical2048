@@ -29,9 +29,16 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
 
-    // API 请求必须先交给 Worker，不能被静态资源抢先。其余请求照旧先由静态资源处理；
-    // 两者都没命中时 Worker 把请求交回静态资源，于是 404.html 仍然生效。
-    "run_worker_first": ["/api/*"]
+    // 先交给 Worker 的只有两类请求：API，以及页面骨架本身（`/` 与 `*.html`）。
+    //
+    // 文档必须经过 Worker：只有那里能给响应补上安全头（见 worker/headers.js），而静态资源直出的
+    // 响应没有插入响应头的位置 —— Pages 的 _headers 约定在 Workers 形态下不生效，仓库根也不允许
+    // 出现它（tests/unit/cloudflare.test.js 会断言）。
+    //
+    // 模块与样式刻意不在这个列表里：它们每一个都会多算一次 Worker 请求，而文档级策略对模块没有
+    // 意义。未命中路径的 404 响应同样由静态资源直出，因此不带文档头 —— 那是一页无脚本、无表单的
+    // 静态说明。
+    "run_worker_first": ["/api/*", "/", "/*.html"]
   },
 
   // 排行榜数据库。表结构由 worker/migrations/ 管理，用 `wrangler d1 migrations apply` 应用。

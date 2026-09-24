@@ -19,11 +19,11 @@
  * preset configuration is complete and its hash describes the whole game.
  */
 
-import { DEFAULT_ELEMENTS } from '../elements.js';
-import { applyLevelPolicy } from '../reaction-policy.js';
-import { buildAssets, exportSubstanceStates } from './assets.js';
-import { CONFIG_FORMAT_VERSION } from './codec.js';
-import { finiteLevel } from './levels.js';
+import { DEFAULT_ELEMENTS } from '../elements.js?v=76d480c146';
+import { applyLevelPolicy } from '../reaction-policy.js?v=78377becc8';
+import { buildAssets, exportSubstanceStates } from './assets.js?v=dee1306e61';
+import { CONFIG_FORMAT_VERSION } from './codec.js?v=b33392ea8b';
+import { finiteLevel } from './levels.js?v=2922c3696b';
 
 /**
  * Create a configuration with every documented default value.

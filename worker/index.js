@@ -1,9 +1,11 @@
 /**
  * The leaderboard service.
  *
- * One Worker serves the API and nothing else: the game itself is static, and this entry point is only
- * reached for `/api`. The static assets keep working without it — a deployment that loses the binding
- * loses the boards, not the game.
+ * One Worker serves the API and the page skeleton, and nothing else: the game is static, and the
+ * documents are routed through here only so that they can be handed back with the security headers a
+ * browser needs to be told about (see headers.js and wrangler.jsonc). Everything else is served by
+ * the asset handler, so a deployment that loses this Worker loses the boards and the headers, not the
+ * game.
  *
  * The routing is deliberately a chain of small checks rather than a table of patterns: there are five
  * routes, they are read once here, and a request that matches none of them is answered as an unknown
@@ -14,6 +16,8 @@
  * runs on a laptop with no database and no network.
  */
 
+import { boardCacheKey, cacheFor, storeBoard } from './board-cache.js';
+import { applySecurityHeaders } from './headers.js';
 import { extractToken, hashToken, json, readJson, respond } from './http.js';
 import { handleBoard, handleMine } from './service/boards.js';
 import { handleIdentity } from './service/identity.js';
@@ -59,6 +63,7 @@ async function authenticate(store, request) {
  *
  * @param {object} input Input.
  * @param {Request} input.request Request.
+ * @param {object} input.env Worker environment.
  * @param {object} input.store Store.
  * @param {string} input.route Path with the prefix removed.
  * @param {string} input.method Upper case method.
@@ -66,14 +71,22 @@ async function authenticate(store, request) {
  * @returns {Promise<Response>} Response.
  */
 async function handleRequest(input) {
-  const { request, store, route, method, url } = input;
+  const { request, env, store, route, method, url } = input;
   const now = Date.now();
 
   if (route === '/identity' && method === 'POST') {
     const token = extractToken(request);
     if (!token) return json({ error: '缺少身份令牌' }, 401);
     const body = await readJson(request);
-    return respond(await handleIdentity({ store, tokenHash: await hashToken(token), body, now }));
+    // Registration is the one place a new row is created out of nothing, so it is the one place that
+    // has to know how many rows already exist.
+    return respond(await handleIdentity({
+      store,
+      tokenHash: await hashToken(token),
+      body,
+      now,
+      settings: await readSettings(store),
+    }));
   }
 
   if (route === '/progress' && method === 'POST') {
@@ -92,9 +105,21 @@ async function handleRequest(input) {
   // Reading a board needs no identity: the boards are what makes the game worth comparing, and asking
   // a reader to register before they may look would keep the very people the boards are for away.
   if (route === '/leaderboard' && method === 'GET') {
+    const settings = await readSettings(store);
+    // A reader without a token gets the board and nothing about anybody's own row, so that answer is
+    // the same for every such reader and can be reused for a moment. A reader with a token gets their
+    // own row inside it, and must therefore never share an entry with anyone else.
+    const cache = extractToken(request) ? null : cacheFor(env);
+    const key = cache ? boardCacheKey(request) : null;
+    if (cache) {
+      const hit = await cache.match(key);
+      if (hit) return hit;
+    }
     const subject = await authenticate(store, request);
     const query = Object.fromEntries(url.searchParams.entries());
-    return respond(await handleBoard({ store, query, subject, settings: await readSettings(store) }));
+    const response = respond(await handleBoard({ store, query, subject, settings }));
+    if (cache) await storeBoard(cache, key, response);
+    return response;
   }
 
   if (route === '/me' && method === 'GET') {
@@ -108,7 +133,7 @@ async function handleRequest(input) {
 
 export default {
   /**
-   * Serve one API request.
+   * Serve one request.
    *
    * @param {Request} request Request.
    * @param {object} env Environment.
@@ -118,9 +143,10 @@ export default {
     const url = new URL(request.url);
     const route = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : null;
     if (route === null || (route !== '' && !route.startsWith('/'))) {
-      // Not an API path. The request is handed back to the static assets, so the site behaves exactly
-      // as it did without a Worker — including its 404 page, which only the asset handler can serve.
-      if (env?.ASSETS) return env.ASSETS.fetch(request);
+      // Not an API path: the asset handler serves it, and what comes back is handed on with the
+      // security headers a document needs (see headers.js). The 404 page arrives through here too,
+      // because only the asset handler can produce it.
+      if (env?.ASSETS) return applySecurityHeaders(await env.ASSETS.fetch(request));
       return json({ error: '未知的接口' }, 404);
     }
     const store = storeFor(env);
@@ -128,15 +154,19 @@ export default {
     try {
       return await handleRequest({
         request,
+        env,
         store,
         route: route || '/',
         method: request.method.toUpperCase(),
         url,
       });
     } catch (error) {
-      // The message is passed on because this service has one operator and no secrets in its errors:
-      // a board that fails silently is much harder to fix than one that says what broke.
-      return json({ error: `榜单服务内部错误：${error?.message ?? error}` }, 500);
+      // The message stays here instead of travelling to the page. An internal failure names tables
+      // and statements — `D1_ERROR: no such table: …` is what a broken migration produces — and a
+      // public page is not the place to publish the shape of the database. The operator reads the
+      // Worker log, which is where a single-operator service should be looking anyway.
+      console.error('榜单服务内部错误', error);
+      return json({ error: '榜单服务内部错误' }, 500);
     }
   },
 };

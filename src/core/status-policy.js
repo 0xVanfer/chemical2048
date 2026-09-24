@@ -30,9 +30,9 @@
  * unstable composition as absent, which is what `existsInGame` answers.
  */
 
-import { formatFormula, isTargetFamily, totalAtoms } from './formula.js';
-import { isKnownStructure, KNOWN_STRUCTURE_LIMIT_ATOMS } from './known-structures.js';
-import { STATUS, isWhitelisted, normalizeStatus, statusTicks } from './status.js';
+import { formatFormula, isTargetFamily, totalAtoms } from './formula.js?v=82bd000a2c';
+import { isKnownStructure, KNOWN_STRUCTURE_LIMIT_ATOMS } from './known-structures.js?v=ee1783c7df';
+import { STATUS, isWhitelisted, normalizeStatus, statusTicks } from './status.js?v=2c87e4a3bc';
 
 /** Default status per substance category. Keys are what a config file stores. */
 export const STATUS_POLICIES = Object.freeze([

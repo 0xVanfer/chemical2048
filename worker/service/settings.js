@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   boardOpen: 'true',
   pageSize: '50',
   maxRows: '5000',
+  maxSubjects: '20000',
 });
 
 /**
@@ -38,7 +39,7 @@ async function readInteger(store, key, min, max) {
  * Read every setting the service needs for one request.
  *
  * @param {object} store Store.
- * @returns {Promise<{boardOpen: boolean, pageSize: number, maxRows: number}>} Settings.
+ * @returns {Promise<{boardOpen: boolean, pageSize: number, maxRows: number, maxSubjects: number}>} Settings.
  */
 export async function readSettings(store) {
   const boardOpen = await store.readSetting('boardOpen', DEFAULT_SETTINGS.boardOpen);
@@ -46,5 +47,10 @@ export async function readSettings(store) {
     boardOpen: String(boardOpen) !== 'false',
     pageSize: await readInteger(store, 'pageSize', 1, 200),
     maxRows: await readInteger(store, 'maxRows', 100, 100000),
+    // The ceiling on identities is the cost control that needs no other infrastructure: registering
+    // is the only thing an anonymous caller can create, and this bounds how much of it they can. The
+    // lower bound is one rather than a "sensible" number, because an operator who wants to close
+    // registration without going dark sets it to what is already there.
+    maxSubjects: await readInteger(store, 'maxSubjects', 1, 1000000),
   };
 }

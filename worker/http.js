@@ -29,6 +29,9 @@ export function json(body, status = 200) {
       'content-type': 'application/json; charset=utf-8',
       // Boards and identities are per request and must never be cached by anything in between.
       'cache-control': 'no-store',
+      // The body is always JSON; letting a browser decide otherwise is how a JSON document ends up
+      // treated as something that can run.
+      'x-content-type-options': 'nosniff',
     },
   });
 }

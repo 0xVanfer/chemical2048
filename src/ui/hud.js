@@ -18,9 +18,9 @@
  * everything that configures the game lives behind the last one, never over the board.
  */
 
-import { boardSizeText } from '../core/board-shape.js';
-import { isFiniteWorld } from '../core/world.js';
-import { el, formatNumber } from './dom.js';
+import { boardSizeText } from '../core/board-shape.js?v=63414b111e';
+import { isFiniteWorld } from '../core/world.js?v=ebc0ea5e62';
+import { el, formatNumber } from './dom.js?v=a514e99e58';
 
 /**
  * Create the header view.

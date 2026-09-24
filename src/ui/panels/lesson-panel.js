@@ -11,11 +11,11 @@
  * shows the same text for the same substance. Only the selection changes.
  */
 
-import { hasAbsentLesson, lessonFor } from '../../core/lessons/index.js';
-import { isWhitelisted } from '../../core/status.js';
-import { el } from '../dom.js';
-import { lessonBlock } from '../lesson-block.js?v=20260922-2';
-import { actionButton, summaryBlock } from './shared.js';
+import { hasAbsentLesson, lessonFor } from '../../core/lessons/index.js?v=5eadcc2de9';
+import { isWhitelisted } from '../../core/status.js?v=2c87e4a3bc';
+import { el } from '../dom.js?v=a514e99e58';
+import { lessonBlock } from '../lesson-block.js?v=8984725830';
+import { actionButton, summaryBlock } from './shared.js?v=16e6181fed';
 
 /** Order in which lesson kinds are listed, with the heading shown above each group. */
 const GROUPS = Object.freeze([

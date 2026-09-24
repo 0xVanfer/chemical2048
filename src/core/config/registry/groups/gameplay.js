@@ -7,8 +7,8 @@
  * decision about the tiles that survive a slide.
  */
 
-import { boolEntry, enumEntry, intEntry } from '../../entries.js';
-import { UNSTABLE_MARKINGS } from '../../options.js';
+import { boolEntry, enumEntry, intEntry } from '../../entries.js?v=8ee93317e9';
+import { UNSTABLE_MARKINGS } from '../../options.js?v=9f2f51bb0b';
 
 /** Ordered entries describing countdown decay. */
 export const GAMEPLAY_ENTRIES = [

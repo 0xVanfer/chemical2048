@@ -21,9 +21,9 @@
  * it only decides whether the window counts at all.
  */
 
-import { listPresets, presetConfig } from '../config/index.js';
-import { createWorld, familyFormula, isFiniteWorld } from '../world.js';
-import { BOARD_KINDS } from './rules.js';
+import { listPresets, presetConfig } from '../config/index.js?v=f46e7e8335';
+import { createWorld, familyFormula, isFiniteWorld } from '../world.js?v=ebc0ea5e62';
+import { BOARD_KINDS } from './rules.js?v=7c43712631';
 
 /**
  * Admission depth of every endless board, in ladder steps.

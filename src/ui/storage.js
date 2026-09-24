@@ -13,8 +13,8 @@
  * of every finite level is kept so a player can see what their own record is.
  */
 
-import { buildResult, isBetterResult, wastePpm } from '../core/leaderboard/rules.js';
-import { isValidToken } from '../core/leaderboard/token.js';
+import { buildResult, isBetterResult, wastePpm } from '../core/leaderboard/rules.js?v=7c43712631';
+import { isValidToken } from '../core/leaderboard/token.js?v=2e03c05e3f';
 
 const CONFIG_KEY = 'cho2048.config.current';
 const SNAPSHOT_KEY = 'cho2048.game.snapshot';

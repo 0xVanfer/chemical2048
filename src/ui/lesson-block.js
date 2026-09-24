@@ -9,7 +9,7 @@
  * expires - is played rather than read, so it has no place in a lesson.
  */
 
-import { chip, el } from './dom.js';
+import { chip, el } from './dom.js?v=a514e99e58';
 
 /** Chip label per lesson kind. */
 const KIND_LABELS = Object.freeze({

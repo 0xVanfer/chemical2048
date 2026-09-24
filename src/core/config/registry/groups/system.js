@@ -7,16 +7,16 @@
  * every step that can change the library.
  */
 
-import { boolEntry, enumEntry, fromTernary, intEntry } from '../../entries.js';
+import { boolEntry, enumEntry, fromTernary, intEntry } from '../../entries.js?v=8ee93317e9';
 import {
   ANIMATION_SPEEDS,
   ARCHIVE_MODES,
   COLOR_MODES,
   IMPORT_CONFLICTS,
   SAVE_MODES,
-} from '../../options.js';
-import { buildSpawnRuleItems } from '../collectors.js';
-import { pushInteger, sectionStep, substanceIndexDigits } from '../steps.js';
+} from '../../options.js?v=9f2f51bb0b';
+import { buildSpawnRuleItems } from '../collectors.js?v=864d1d3906';
+import { pushInteger, sectionStep, substanceIndexDigits } from '../steps.js?v=40cc5ff124';
 
 /** Ordered entries describing system behaviour, display and user generated spawn rules. */
 export const SYSTEM_ENTRIES = [

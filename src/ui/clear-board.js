@@ -17,10 +17,10 @@
  * and the result is already recorded on this machine either way.
  */
 
-import { boardOf } from '../core/leaderboard/index.js';
-import { el } from './dom.js';
-import { localResultOf } from './leaderboard-client.js';
-import { boardTable, ownStrip } from './pages/leaderboard-panels.js';
+import { boardOf } from '../core/leaderboard/index.js?v=397e164ad6';
+import { el } from './dom.js?v=a514e99e58';
+import { localResultOf } from './leaderboard-client.js?v=c53eb69a41';
+import { boardTable, ownStrip } from './pages/leaderboard-panels.js?v=3f02be585a';
 
 /** Best results the report shows before it says where the rest are. */
 export const REPORT_ROWS = 5;

@@ -9,10 +9,10 @@
  * and never needs the assembled library.
  */
 
-import { DEFAULT_ELEMENTS } from '../../../elements.js';
-import { enumEntry, fromTernary, customEntry, intEntry } from '../../entries.js';
-import { WORLD_MODE_TABLE } from '../../options.js';
-import { pushInteger } from '../steps.js';
+import { DEFAULT_ELEMENTS } from '../../../elements.js?v=76d480c146';
+import { enumEntry, fromTernary, customEntry, intEntry } from '../../entries.js?v=8ee93317e9';
+import { WORLD_MODE_TABLE } from '../../options.js?v=9f2f51bb0b';
+import { pushInteger } from '../steps.js?v=40cc5ff124';
 
 /**
  * Ternary digits per element of supply.

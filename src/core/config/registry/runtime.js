@@ -11,8 +11,8 @@
  * the order of the list itself.
  */
 
-import { DEFAULT_ELEMENTS } from '../../elements.js';
-import { REGISTRY } from './entries.js';
+import { DEFAULT_ELEMENTS } from '../../elements.js?v=76d480c146';
+import { REGISTRY } from './entries.js?v=03a485c98b';
 
 /**
  * Create a codec context.

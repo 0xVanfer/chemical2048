@@ -299,6 +299,78 @@ test('总榜把已通关数与平均浪费放在一起', async () => {
   assert.equal(withToken.body.own.rank, 2);
 });
 
+test('内部错误只回一句说明，不把数据库细节交给页面', async () => {
+  // A missing migration reaches this point as `D1_ERROR: no such table: …`, and the leaderboard page
+  // draws the error string it is handed — so that sentence would be published to every player.
+  const broken = {
+    readSetting: () => {
+      throw new Error('D1_ERROR: no such table: settings');
+    },
+  };
+  const original = console.error;
+  console.error = () => {};
+  try {
+    const response = await call('/leaderboard?board=level', { token: null, env: { LEADERBOARD_STORE: broken } });
+    assert.equal(response.status, 500);
+    assert.equal(response.body.error, '榜单服务内部错误', '对外只给一句说明');
+    assert.equal(
+      /D1_ERROR|no such table/.test(JSON.stringify(response.body)),
+      false,
+      '数据库与语句细节不得回给页面',
+    );
+  } finally {
+    console.error = original;
+  }
+});
+
+test('身份数量达上限时不再登记新身份，已有身份不受影响', async () => {
+  // Registering is the only call that creates a row out of nothing and the only one an anonymous
+  // caller can repeat without limit, so it is the one call with a ceiling.
+  const limited = createMemoryStore();
+  await limited.writeSetting('maxSubjects', '1');
+  const env = { LEADERBOARD_STORE: limited };
+
+  const first = await call('/identity', { method: 'POST', body: { name: '甲甲' }, token: TOKEN_A, env });
+  assert.equal(first.status, 201, '上限之内正常登记');
+  const second = await call('/identity', { method: 'POST', body: { name: '乙乙' }, token: TOKEN_B, env });
+  assert.equal(second.status, 503, '到达上限后拒绝新的身份');
+  assert.match(second.body.error, /上限/, '要说明原因，而不是给一个看不懂的失败');
+
+  // A machine that already has an identity is not affected: renaming touches a row that exists.
+  const renamed = await call('/identity', { method: 'POST', body: { name: '甲二' }, token: TOKEN_A, env });
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.name, '甲二');
+});
+
+test('无令牌读榜单复用缓存，带令牌的请求不共享缓存', async () => {
+  const entries = new Map();
+  const cache = {
+    match: async (key) => entries.get(key.url)?.clone(),
+    put: async (key, response) => {
+      entries.set(key.url, response.clone());
+    },
+  };
+  const counting = createMemoryStore();
+  let reads = 0;
+  const selectOverallRows = counting.selectOverallRows.bind(counting);
+  counting.selectOverallRows = (...args) => {
+    reads += 1;
+    return selectOverallRows(...args);
+  };
+  const env = { LEADERBOARD_STORE: counting, BOARD_CACHE: cache };
+  await call('/identity', { method: 'POST', body: { name: '甲甲' }, token: TOKEN_A, env });
+
+  const first = await call('/leaderboard?board=overall&window=all', { token: null, env });
+  const second = await call('/leaderboard?board=overall&window=all', { token: null, env });
+  assert.equal(first.status, 200);
+  assert.equal(reads, 1, '第二次无令牌读取应当命中缓存，不再打数据库');
+  assert.deepEqual(second.body.rows, first.body.rows, '命中缓存时答案必须与第一次相同');
+
+  const withToken = await call('/leaderboard?board=overall&window=all', { env });
+  assert.equal(reads, 2, '带令牌的请求带着自己的名次，不能复用别人的缓存');
+  assert.ok('own' in withToken.body, '带令牌的应答里必须有自己名次的字段');
+});
+
 test('我的成绩带上名次与版本是否还成立', async () => {
   await register('甲甲');
   await call('/progress', { method: 'POST', body: { levels: [levelResult('finite03')] } });

@@ -18,7 +18,7 @@
  * than a guess. Merging conserves atoms, so it never appears in the books.
  */
 
-import { addCounts, formatFormula, totalAtoms } from './formula.js';
+import { addCounts, formatFormula, totalAtoms } from './formula.js?v=82bd000a2c';
 
 /** World modes, matching the table the configuration hash stores. */
 export const WORLD_MODES = Object.freeze({

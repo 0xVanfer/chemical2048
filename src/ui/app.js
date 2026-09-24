@@ -11,8 +11,8 @@
  * views of the same document, so no configuration surface can ever be drawn over the board.
  */
 
-import { analyzeConfiguration } from '../core/analysis.js';
-import { materializeSubstance } from '../core/library.js';
+import { analyzeConfiguration } from '../core/analysis.js?v=a1a1395c09';
+import { materializeSubstance } from '../core/library.js?v=d102da1212';
 import {
   assetsOf,
   createConfig,
@@ -24,12 +24,12 @@ import {
   presetConfig,
   summarizeConfig,
   validateConfigAssets,
-} from '../core/config/index.js';
-import { exportSubstanceStates } from '../core/config/assets.js';
-import { CONFIG_FORMAT_VERSION } from '../core/config/codec.js';
-import { encodeConfigId } from '../core/config/hash.js';
-import { statusTicks } from '../core/status.js';
-import { createSpawner } from '../game/bag.js';
+} from '../core/config/index.js?v=f46e7e8335';
+import { exportSubstanceStates } from '../core/config/assets.js?v=dee1306e61';
+import { CONFIG_FORMAT_VERSION } from '../core/config/codec.js?v=b33392ea8b';
+import { encodeConfigId } from '../core/config/hash.js?v=29fc5dadfc';
+import { statusTicks } from '../core/status.js?v=2c87e4a3bc';
+import { createSpawner } from '../game/bag.js?v=3aca0b56c0';
 import {
   boardText as renderBoardText,
   createGame,
@@ -39,23 +39,23 @@ import {
   restoreState,
   snapshotState,
   undo as undoMove,
-} from '../game/engine.js';
-import { clearReport } from './clear-report.js?v=20260924-1';
-import { createClearBoard } from './clear-board.js';
-import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=20260923-2';
-import { showHint } from './hints.js?v=20260923-2';
-import { boardOf } from '../core/leaderboard/index.js';
-import { copyText, el } from './dom.js';
-import { clearNotifications, notify, notifyError } from './notifications.js?v=20260921-1';
-import { buildExportPayload } from './panels/import-export.js';
-import { createHomePage } from './pages/home.js?v=20260923-3';
-import { createLevelsPage } from './pages/levels.js?v=20260924-1';
-import { createPlayPage } from './pages/play.js?v=20260924-2';
-import { createLeaderboardPage } from './pages/leaderboard.js';
-import { createSettingsPage } from './pages/settings.js?v=20260924-1';
-import { createLeaderboardClient } from './leaderboard-client.js';
-import { createRouter } from './router.js';
-import { createShell } from './shell.js?v=20260924-1';
+} from '../game/engine.js?v=c5239c6092';
+import { clearReport } from './clear-report.js?v=8d95af6d34';
+import { createClearBoard } from './clear-board.js?v=f9113c8757';
+import { choiceDialog, closeDialogs, confirmDialog } from './dialog.js?v=f46bcb6a7b';
+import { showHint } from './hints.js?v=d246e6401f';
+import { boardOf } from '../core/leaderboard/index.js?v=397e164ad6';
+import { copyText, el } from './dom.js?v=a514e99e58';
+import { clearNotifications, notify, notifyError } from './notifications.js?v=c5407b3730';
+import { buildExportPayload } from './panels/import-export.js?v=36c3d688a0';
+import { createHomePage } from './pages/home.js?v=74a1e82d1e';
+import { createLevelsPage } from './pages/levels.js?v=a1f3e9ad2b';
+import { createPlayPage } from './pages/play.js?v=8ed07b158a';
+import { createLeaderboardPage } from './pages/leaderboard.js?v=e77c5333d1';
+import { createSettingsPage } from './pages/settings.js?v=1f5e6ef612';
+import { createLeaderboardClient } from './leaderboard-client.js?v=c53eb69a41';
+import { createRouter } from './router.js?v=e542f016cf';
+import { createShell } from './shell.js?v=83b05d58c9';
 import {
   clearSnapshot,
   loadConfig,
@@ -64,7 +64,7 @@ import {
   saveSnapshot,
   writeEndlessRecord,
   writeLevelRecord,
-} from './storage.js';
+} from './storage.js?v=40a6865ed7';
 
 /** Mutable application state. */
 const app = {

@@ -14,12 +14,12 @@
  * about it, so a panel never claims a rule the round does not play.
  */
 
-import { targetAtoms } from '../core/config/index.js';
-import { describeLevelPolicy, levelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js';
-import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js';
-import { createWorld, isFiniteWorld } from '../core/world.js';
-import { el } from './dom.js';
-import { supplyText } from './level-catalog.js?v=20260924-1';
+import { targetAtoms } from '../core/config/index.js?v=f46e7e8335';
+import { describeLevelPolicy, levelPolicy, levelPolicyKeyOf } from '../core/reaction-policy.js?v=78377becc8';
+import { UNSTABLE_STATUS_POLICIES } from '../core/status-policy.js?v=8b83b16e8a';
+import { createWorld, isFiniteWorld } from '../core/world.js?v=ebc0ea5e62';
+import { el } from './dom.js?v=a514e99e58';
+import { supplyText } from './level-catalog.js?v=a9c8109c5f';
 
 /** Label of the policy that narrows nothing, used to decide whether a restriction is worth a row. */
 const UNRESTRICTED_POLICY = 'all';

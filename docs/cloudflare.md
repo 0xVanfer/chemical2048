@@ -8,8 +8,33 @@ Cloudflare 把 Pages 的能力并入 Workers 之后的统一形态是「Workers 
 
 明确它不是另外两种东西，因为三者的文件组织方式完全不同：
 
-- 不是 Pages。没有 `functions/` 目录，也没有 `_routes.json`、`_headers`、`_redirects`。这些是 Pages 的目录约定，放在 Workers 上不会报错，只会静静地留在上传内容里什么都不做。路由与响应头的配置一律回到 `wrangler.jsonc`。
-- 不是纯逻辑 Worker。服务端代码只有排行榜，放在 `worker/`，`wrangler.jsonc` 的 `main` 指向它，`assets.run_worker_first` 让 `/api/*` 先交给它；不属于 `/api` 的请求由它交回静态资源，因此 404 页照旧生效。没有 D1 绑定时榜单接口返回 503，游戏本身完全不受影响。
+- 不是 Pages。没有 `functions/` 目录，也没有 `_routes.json`、`_headers`、`_redirects`。这些是 Pages 的目录约定，放在 Workers 上不会报错，只会静静地留在上传内容里什么都不做。路由与响应头一律回到 `wrangler.jsonc` 与 Worker 代码。
+- 不是纯逻辑 Worker。服务端代码只有排行榜与页面响应头，放在 `worker/`，`wrangler.jsonc` 的 `main` 指向它，`assets.run_worker_first` 让 `/api/*` 与页面骨架（`/` 与 `/*.html`）先交给它；不属于这两类的请求由它交回静态资源，因此 404 页照旧生效。没有 D1 绑定时榜单接口返回 503，游戏本身完全不受影响。
+
+`run_worker_first` 列的是具体路径而不是 `true`：模块与样式每次访问要取几十个，让它们也经过 Worker 等于把静态访问量按请求数计费，而文档级的策略对模块没有意义（见下一节）。未命中路径的 404 响应仍由静态资源直出，因此不带文档头——那是一页无脚本、无表单的静态说明。
+
+## 安全响应头
+
+页面响应带 `Content-Security-Policy`、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`、`Strict-Transport-Security` 与 `X-Frame-Options`，由 `worker/headers.js` 统一设置，只加在文档上；模块与样式只带 `nosniff`。
+
+策略能取得这么严，是因为站点自包含：脚本与样式全部同源，没有内联脚本、没有表单、没有第三方请求、没有框架。两条头值得说明用途：
+
+- `frame-ancestors 'none'`（含给老浏览器的 `X-Frame-Options: DENY`）禁止任何站点把游戏嵌进 iframe，否则棋盘上的一次点击可以被挪到别处。
+- `Content-Security-Policy` 是界面之外的第二道防线：本机 localStorage 里的身份令牌等价于账号（谁拿到就能以该名义上传），策略是「将来某次改动不小心构造出 HTML」与那个令牌之间的一层拦截。
+
+本地开发服务（`scripts/serve.mjs`）用同一个模块加同一份头，所以策略一旦挡住界面，会在本地的浏览器检查里先暴露，而不是在线上。
+
+## 成本保护
+
+榜单是唯一面向匿名调用者的写入点与放大点。三处限制分别在服务端设置表与代码里，不需要额外基础设施：
+
+| 限制 | 位置 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| 身份数量上限 | `settings` 表的 `maxSubjects` | 20000 | 登记是匿名调用者唯一能凭空创建的行；到上限后新的身份被拒，已有身份不受影响 |
+| 单批成绩条数 | `src/core/leaderboard/limits.js` | 100 | 客户端按同一常量分批发送，服务端对超出的批次整体拒绝 |
+| 榜单读缓存 | `worker/board-cache.js` | 30 秒 | 只缓存不带身份令牌的请求；带令牌的应答含自己的名次，永不共享 |
+
+平台侧的速率限制不在仓库里：它属于 Cloudflare 账号配置（WAF → Rate limiting rules），建议对 `/api/*` 配一条。`settings` 表的 `boardOpen` 是运营者随时可用的总闸，置 `false` 后榜单接口返回 403。
 
 ## 发布目录就是仓库根
 
@@ -32,8 +57,10 @@ scripts       # 开发期脚本
 
 | 文件 | 职责 |
 | --- | --- |
-| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、HTML 与未命中处理、服务端入口、`/api/*` 的优先处理、D1 绑定 |
+| `wrangler.jsonc` | 应用配置：应用名、运行时兼容日期、发布目录、HTML 与未命中处理、服务端入口、先交给 Worker 的路径、D1 绑定 |
 | `worker/` | 排行榜服务：入口、业务与两个存储实现 |
+| `worker/headers.js` | 文档响应的安全头（唯一出处，本地服务也用它） |
+| `worker/board-cache.js` | 榜单读的短时缓存与缓存键 |
 | `worker/migrations/` | 数据库表结构，一条改动一个迁移文件 |
 | `scripts/d1-migrate.sh` | 应用迁移（默认远程库，`--local` 用于本地库） |
 | `.assetsignore` | 上传排除清单，语法同 `.gitignore` |
@@ -92,7 +119,7 @@ bash scripts/deploy-cloudflare.sh           # 部署
 
 ## 与 WorkBuddy 发布通道的关系
 
-`docs/publishing.md` 记录的是另一条通道（WorkBuddy 的应用发布）。两条通道互不影响，可以并存。Cloudflare 的部署是原子的：一次 `wrangler deploy` 之后，所有节点提供的是同一份新版本，不存在新旧文件混用的时段，因此入口与样式表上的 `?v=` 版本查询串在 Cloudflare 上并不需要——它保留下来只是因为它在另一条通道上仍然有用。
+`docs/publishing.md` 记录的是另一条通道（WorkBuddy 的应用发布）。两条通道互不影响，可以并存。Cloudflare 的部署是原子的：一次 `wrangler deploy` 之后，所有节点提供的是同一份新版本，不存在新旧文件混用的时段，因此引用地址上的 `?v=` 查询串在 Cloudflare 上并不需要——它保留下来是因为它在另一条通道上仍然有用，而它的值现在是文件内容的摘要（见 `docs/publishing.md`）。
 
 ## 排查入口
 
@@ -100,7 +127,9 @@ bash scripts/deploy-cloudflare.sh           # 部署
 - 新增了顶层文件后检查失败：这是预期行为，在 `.assetsignore` 里为它表态，或在 `scripts/published-content.mjs` 里把它列为发布内容。
 - 部署成功但线上仍是旧内容：确认部署是否真的成功（Wrangler 会打印版本号），并检查浏览器或中间层缓存。Cloudflare 的静态资源默认被缓存，`assets` 的版本切换对缓存键是有效的，一般不需要手动清缓存。
 - 静态资源被返回成下载而不是渲染：检查 `wrangler.jsonc` 的 `html_handling` 取值是否被改成了 `none`。
+- 页面空白、控制台报 CSP 违规：`worker/headers.js` 的策略漏了界面实际要用的能力（新增图片、字体或外部请求时最容易发生）。改动后本地跑一次 `bash scripts/browser-check.sh` 就能复现。
 - 榜单接口报 `D1_ERROR: no such table: …`：数据库存在但迁移没有落到它上面。先确认 `wrangler.jsonc` 的
   `migrations_dir` 指向 `worker/migrations`（默认值指向仓库根的 `migrations/`，那里什么都没有），再用
   `bash scripts/d1-migrate.sh` 重跑一次；`npx wrangler d1 list` 的 `num_tables` 为 0 就是这一条。
+- 榜单接口报「榜单身份数量已达上限」：`settings` 表的 `maxSubjects` 到了。这是有意的成本保护，上调该值即恢复。
 - 构建失败并提示 `Missing script: build`：构建命令指向了 `package.json` 里不存在的脚本。本项目保留 `build` 脚本就是为了让默认值可用，被删掉时按上面的取值表填回去，或直接把构建命令留空。

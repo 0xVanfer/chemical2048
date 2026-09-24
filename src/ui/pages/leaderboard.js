@@ -16,11 +16,11 @@
  * service is drawn as it arrives.
  */
 
-import { boardOf, listBoardsOfKind } from '../../core/leaderboard/index.js';
-import { el } from '../dom.js';
-import { localResultOf } from '../leaderboard-client.js';
-import { readEndlessRecords, readLevelRecords } from '../storage.js';
-import { boardNotes, boardTable, minePanel, ownStrip } from './leaderboard-panels.js';
+import { boardOf, listBoardsOfKind } from '../../core/leaderboard/index.js?v=397e164ad6';
+import { el } from '../dom.js?v=a514e99e58';
+import { localResultOf } from '../leaderboard-client.js?v=c53eb69a41';
+import { readEndlessRecords, readLevelRecords } from '../storage.js?v=40a6865ed7';
+import { boardNotes, boardTable, minePanel, ownStrip } from './leaderboard-panels.js?v=3f02be585a';
 
 /** Query value of the whole-time window. */
 const ALL_WINDOW = 'all';

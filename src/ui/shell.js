@@ -17,8 +17,8 @@
  * a class in the same frame does not restart a CSS animation.
  */
 
-import { el } from './dom.js';
-import { icon } from './icons.js';
+import { el } from './dom.js?v=a514e99e58';
+import { icon } from './icons.js?v=22c0853709';
 
 /**
  * Molecule mark of the bar, drawn inline.

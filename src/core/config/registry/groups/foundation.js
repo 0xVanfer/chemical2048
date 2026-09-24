@@ -11,9 +11,9 @@
  * because it is a drawing preference rather than a rule of the game.
  */
 
-import { CONFIG_FORMAT_VERSION } from '../../codec.js';
-import { enumEntry, intEntry } from '../../entries.js';
-import { CELL_SCALES } from '../../options.js';
+import { CONFIG_FORMAT_VERSION } from '../../codec.js?v=b33392ea8b';
+import { enumEntry, intEntry } from '../../entries.js?v=8ee93317e9';
+import { CELL_SCALES } from '../../options.js?v=9f2f51bb0b';
 
 /** Ordered entries for the format version, the board appearance and the opening board. */
 export const FOUNDATION_ENTRIES = [

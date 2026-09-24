@@ -8,9 +8,9 @@
  * representation of the game.
  */
 
-import { CONFIG_FORMAT_VERSION, buildConfigId, hexToDigits, parseConfigId } from './codec.js';
-import { runDecode, runEncode } from './registry/index.js';
-import { validateConfig } from './validate-config.js';
+import { CONFIG_FORMAT_VERSION, buildConfigId, hexToDigits, parseConfigId } from './codec.js?v=b33392ea8b';
+import { runDecode, runEncode } from './registry/index.js?v=1e40725fe8';
+import { validateConfig } from './validate-config.js?v=76d522e9fe';
 
 /**
  * Encode a configuration into its ID.

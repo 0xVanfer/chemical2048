@@ -90,6 +90,26 @@ test('配置 ID 结构、校验码与附加数据块', () => {
   assert.equal(tamperedParse.checksumOk, false, '篡改后的内容必须校验失败');
 });
 
+test('超长的配置 ID 在运算之前就被拒绝', () => {
+  // A pasted ID is not trusted input: decoding cost grows with the square of the length, and a few
+  // hundred thousand characters is enough to freeze the main thread while the page looks hung. The
+  // refusal therefore has to happen before the checksum and the big integer walk, not after them.
+  const hex = 'a'.repeat(30000);
+  const parsed = parseConfigId(`CHO-5-${hex}-deadbeef`);
+  assert.equal(parsed.ok, false);
+  assert.match(parsed.error, /过长/, '要说明是长度问题，而不是含糊的格式错误');
+
+  const digits = hexToDigits(hex);
+  assert.equal(digits.ok, false);
+  assert.match(digits.error, /过长/, '解析函数自己也要守住上限');
+
+  // The extra data block is decoded in the same single pass, so it is bounded as well.
+  const longPayload = serializePayload('x'.repeat(250000));
+  const withPayload = parseConfigId(`CHO-5-1-00000000-${longPayload}`);
+  assert.equal(withPayload.ok, false);
+  assert.match(withPayload.error, /过长/);
+});
+
 test('配置 ID 的错误输入被明确拒绝', () => {
   assert.equal(parseConfigId('').ok, false);
   assert.equal(parseConfigId('XXX-1-ff-00000000').ok, false);

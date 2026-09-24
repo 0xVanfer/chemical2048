@@ -9,13 +9,13 @@
  * which is why nothing here opens a window of its own.
  */
 
-import { listPresets } from '../../core/config/presets.js';
-import { summarizeConfig } from '../../core/config/index.js';
-import { actionButton, summaryBlock } from './shared.js';
-import { confirmDialog, promptDialog } from '../dialog.js';
-import { copyText, el, shortHash } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260921-1';
-import { listSaved, removeSaved, saveNamed } from '../storage.js';
+import { listPresets } from '../../core/config/presets.js?v=f7d057289e';
+import { summarizeConfig } from '../../core/config/index.js?v=f46e7e8335';
+import { actionButton, summaryBlock } from './shared.js?v=16e6181fed';
+import { confirmDialog, promptDialog } from '../dialog.js?v=f46bcb6a7b';
+import { copyText, el, shortHash } from '../dom.js?v=a514e99e58';
+import { notify, notifyError } from '../notifications.js?v=c5407b3730';
+import { listSaved, removeSaved, saveNamed } from '../storage.js?v=40a6865ed7';
 
 /**
  * Build the preset section.

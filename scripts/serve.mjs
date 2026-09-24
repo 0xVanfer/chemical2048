@@ -23,6 +23,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import worker from '../worker/index.js';
+import { applySecurityHeaders } from '../worker/headers.js';
 import { createMemoryStore } from '../worker/store/memory.js';
 
 const scriptDir = fileURLToPath(new URL('.', import.meta.url));
@@ -153,6 +154,30 @@ async function serveApi(request, response, url) {
 
 const allowedRoot = resolve(args.root);
 
+/**
+ * Write a static response with the same security headers the deployment sets.
+ *
+ * The headers come from the deployed module rather than being restated here, so a policy that breaks
+ * the interface breaks it in the local browser checks instead of in production.
+ *
+ * @param {import('node:http').ServerResponse} response Response.
+ * @param {number} status Status code.
+ * @param {string} type Content type.
+ * @param {Buffer} body Body.
+ * @returns {void}
+ */
+function writeGuarded(response, status, type, body) {
+  const guarded = applySecurityHeaders(new Response(body, { headers: { 'content-type': type } }));
+  const headers = {};
+  guarded.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+  headers['cache-control'] = 'no-store';
+  headers['content-length'] = String(body.length);
+  response.writeHead(status, headers);
+  response.end(body);
+}
+
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
@@ -171,15 +196,13 @@ const server = createServer(async (request, response) => {
     const info = await stat(target).catch(() => null);
     if (info?.isDirectory()) target = join(target, 'index.html');
     const body = await readFile(target);
-    response.writeHead(200, {
-      'Content-Type': MIME_TYPES[extname(target)] ?? 'application/octet-stream',
-      'Cache-Control': 'no-store',
-      'Content-Length': body.length,
-    });
-    response.end(body);
+    writeGuarded(response, 200, MIME_TYPES[extname(target)] ?? 'application/octet-stream', body);
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
-      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('未找到该资源');
+      // The deployment answers an unmatched path with 404.html, so the local server does too: the
+      // browser checks then see the page a visitor would really get, headers included.
+      const page = await readFile(join(allowedRoot, '404.html')).catch(() => Buffer.from('未找到该资源'));
+      writeGuarded(response, 404, 'text/html; charset=utf-8', page);
       return;
     }
     console.error('请求处理失败', error);

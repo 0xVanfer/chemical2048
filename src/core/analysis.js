@@ -21,11 +21,11 @@
  * started.
  */
 
-import { MAX_FOLD_CELLS, canActAsProduct, combineRunOutcome, complementCounts } from './combining.js';
-import { totalAtoms } from './formula.js';
-import { familyCounts } from './library.js';
-import { computeSpawnPool } from './spawn-pool.js';
-import { substanceKey } from './substance.js';
+import { MAX_FOLD_CELLS, canActAsProduct, combineRunOutcome, complementCounts } from './combining.js?v=3ff48ee7bf';
+import { totalAtoms } from './formula.js?v=82bd000a2c';
+import { familyCounts } from './library.js?v=d102da1212';
+import { computeSpawnPool } from './spawn-pool.js?v=eb56e1da5e';
+import { substanceKey } from './substance.js?v=21c2b49a35';
 
 /**
  * Find one run of available substances whose compositions add up to a target.

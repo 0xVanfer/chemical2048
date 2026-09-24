@@ -11,12 +11,12 @@
  * that involve it possible; there is no rule to write.
  */
 
-import { validateConfigAssets } from '../../core/config/validate-config.js';
-import { UGC_SPAWN_CONDITIONS, RATE_LEVELS } from '../../core/config/options.js';
-import { validateSubstanceDraft } from '../../core/substance.js';
-import { actionButton, analysisBlock, summaryBlock, textInput } from './shared.js';
-import { checkbox, chip, el, select } from '../dom.js';
-import { notify, notifyError } from '../notifications.js?v=20260921-1';
+import { validateConfigAssets } from '../../core/config/validate-config.js?v=76d522e9fe';
+import { UGC_SPAWN_CONDITIONS, RATE_LEVELS } from '../../core/config/options.js?v=9f2f51bb0b';
+import { validateSubstanceDraft } from '../../core/substance.js?v=21c2b49a35';
+import { actionButton, analysisBlock, summaryBlock, textInput } from './shared.js?v=16e6181fed';
+import { checkbox, chip, el, select } from '../dom.js?v=a514e99e58';
+import { notify, notifyError } from '../notifications.js?v=c5407b3730';
 
 /**
  * Build the UGC section.

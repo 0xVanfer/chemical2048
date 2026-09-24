@@ -16,9 +16,10 @@
  * browser's data means losing it.
  */
 
-import { buildResult } from '../core/leaderboard/rules.js';
-import { boardOf } from '../core/leaderboard/boards.js';
-import { checkDisplayName, createToken, defaultDisplayName } from '../core/leaderboard/token.js';
+import { buildResult } from '../core/leaderboard/rules.js?v=7c43712631';
+import { boardOf } from '../core/leaderboard/boards.js?v=8ffb0b1ad1';
+import { MAX_ITEMS_PER_UPLOAD } from '../core/leaderboard/limits.js?v=a6997c099a';
+import { checkDisplayName, createToken, defaultDisplayName } from '../core/leaderboard/token.js?v=2e03c05e3f';
 import {
   clearPending,
   readEndlessRecords,
@@ -27,10 +28,20 @@ import {
   readPending,
   writeIdentity,
   writePending,
-} from './storage.js';
+} from './storage.js?v=40a6865ed7';
 
 /** Default location of the service. */
 const DEFAULT_BASE = '/api';
+
+/**
+ * How long one request may take before it is abandoned, in milliseconds.
+ *
+ * Every call carries a deadline of its own. A service that accepts the connection and then never
+ * answers would otherwise leave the leaderboard page on its loading line for as long as the tab
+ * stays open: the page learns that nothing is coming only from the call returning, and a request
+ * that never settles never returns. The same deadline covers the upload a cleared level fires.
+ */
+const DEFAULT_TIMEOUT_MS = 8000;
 
 /**
  * Build the upload payload from the local records.
@@ -115,12 +126,47 @@ function ensureIdentity() {
  *
  * @param {object} [input] Client input.
  * @param {string} [input.apiBase] Base path of the service.
+ * @param {number} [input.timeoutMs] Deadline of one request, in milliseconds.
  * @param {typeof fetch} [input.fetchImpl] Request implementation, for tests.
  * @returns {object} Client.
  */
 export function createLeaderboardClient(input = {}) {
   const base = input.apiBase ?? DEFAULT_BASE;
+  const timeoutMs = Number.isFinite(input.timeoutMs) ? Number(input.timeoutMs) : DEFAULT_TIMEOUT_MS;
   const send = input.fetchImpl ?? ((url, init) => globalThis.fetch(url, init));
+
+  /**
+   * Await a request, giving up after a deadline.
+   *
+   * The deadline is enforced around the call rather than inside the request implementation, so it
+   * holds whatever that implementation does with an abort signal — and a test double that ignores
+   * signals entirely still cannot make the caller wait forever. A real request is also told to give
+   * up, so an abandoned call does not keep a connection open behind a page that has moved on.
+   *
+   * @param {Promise<object>} promise Request in flight.
+   * @param {AbortController|null} controller Controller whose signal the request was given.
+   * @returns {Promise<object>} Response.
+   */
+  function withDeadline(promise, controller) {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        controller?.abort?.();
+        const seconds = Math.max(1, Math.round(timeoutMs / 1000));
+        reject(Object.assign(new Error(`榜单服务 ${seconds} 秒没有响应`), { name: 'AbortError' }));
+      }, timeoutMs);
+      promise.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    });
+  }
 
   /**
    * Read a JSON body without failing on an empty or malformed one.
@@ -156,7 +202,9 @@ export function createLeaderboardClient(input = {}) {
         init.headers['content-type'] = 'application/json';
         init.body = JSON.stringify(options.body);
       }
-      const response = await send(`${base}${path}`, init);
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      if (controller) init.signal = controller.signal;
+      const response = await withDeadline(send(`${base}${path}`, init), controller);
       if (!response || typeof response.ok !== 'boolean') {
         return { ok: false, error: '榜单服务没有响应' };
       }
@@ -170,6 +218,9 @@ export function createLeaderboardClient(input = {}) {
       }
       return { ok: true, status: response.status, data };
     } catch (error) {
+      // A deadline that expired already carries the sentence the player should read; anything else
+      // is the connection failing, which is a different thing to say.
+      if (error?.name === 'AbortError') return { ok: false, error: error.message };
       return { ok: false, error: `连不上榜单服务：${error?.message ?? error}` };
     }
   }
@@ -200,11 +251,39 @@ export function createLeaderboardClient(input = {}) {
   }
 
   /**
+   * Split a payload into batches the service will accept.
+   *
+   * The whole local record set is sent on every upload, so the payload grows with how much this
+   * machine has played. One request carries at most `MAX_ITEMS_PER_UPLOAD` entries and the service
+   * refuses a batch that is larger instead of trimming it, so without this split a machine holding
+   * more records than that could never upload any of them.
+   *
+   * @param {{levels: object[], endless: object[]}} payload Payload.
+   * @returns {Array<{levels: object[], endless: object[]}>} Batches, each within the limit.
+   */
+  function splitBatches(payload) {
+    const queue = [
+      ...payload.levels.map((item) => ({ kind: 'levels', item })),
+      ...payload.endless.map((item) => ({ kind: 'endless', item })),
+    ];
+    const batches = [];
+    for (let index = 0; index < queue.length; index += MAX_ITEMS_PER_UPLOAD) {
+      const slice = queue.slice(index, index + MAX_ITEMS_PER_UPLOAD);
+      batches.push({
+        levels: slice.filter((entry) => entry.kind === 'levels').map((entry) => entry.item),
+        endless: slice.filter((entry) => entry.kind === 'endless').map((entry) => entry.item),
+      });
+    }
+    return batches;
+  }
+
+  /**
    * Upload every local result.
    *
-   * The whole record set is sent every time. Uploading is idempotent — the service keeps the better
-   * of the two — so a re-send after a failure cannot do damage, and there is no bookkeeping to get
-   * wrong.
+   * The whole record set is sent every time, in as many requests as it takes. Uploading is idempotent
+   * — the service keeps the better of the two — so a re-send after a failure cannot do damage, and
+   * there is no bookkeeping to get wrong. A batch that fails stops the sequence and leaves the marker
+   * behind: the next attempt starts from the beginning, which is the point of sending everything.
    *
    * @param {object} [records] Records to send, defaulting to the stored ones.
    * @returns {Promise<{ok: boolean, data?: object, error?: string}>} Result.
@@ -221,17 +300,27 @@ export function createLeaderboardClient(input = {}) {
       return { ok: false, error: registration.error };
     }
     const identity = ensureIdentity();
-    const response = await request('/progress', {
-      method: 'POST',
-      body: payload,
-      token: identity.token,
-    });
-    if (!response.ok) {
-      writePending(response.error);
-      return { ok: false, error: response.error };
+    const levels = [];
+    const endless = [];
+    const summary = { accepted: 0, ignored: 0, rejected: 0 };
+    for (const batch of splitBatches(payload)) {
+      const response = await request('/progress', {
+        method: 'POST',
+        body: batch,
+        token: identity.token,
+      });
+      if (!response.ok) {
+        writePending(response.error);
+        return { ok: false, error: response.error };
+      }
+      levels.push(...(Array.isArray(response.data?.levels) ? response.data.levels : []));
+      endless.push(...(Array.isArray(response.data?.endless) ? response.data.endless : []));
+      for (const key of Object.keys(summary)) {
+        summary[key] += Number(response.data?.summary?.[key] ?? 0);
+      }
     }
     clearPending();
-    return { ok: true, data: response.data };
+    return { ok: true, data: { levels, endless, summary } };
   }
 
   /**

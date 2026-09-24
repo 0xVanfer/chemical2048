@@ -14,9 +14,49 @@
  * to the bottom of the viewport with full width buttons, which keeps it usable on a phone.
  */
 
-import { checkbox, clear, el } from './dom.js';
+import { checkbox, clear, el } from './dom.js?v=a514e99e58';
 
 const root = () => document.getElementById('dialog-root');
+
+/** Counter behind the ids that tie a dialog to the label describing it. */
+let titleSeq = 0;
+
+/**
+ * Give a dialog title an id of its own.
+ *
+ * The id is what `aria-labelledby` points at, so a screen reader announces the question the dialog
+ * is asking instead of reading the buttons first. A counter is enough: titles live for the life of
+ * one document and a dialog is never cloned.
+ *
+ * @returns {string} Element id.
+ */
+function nextTitleId() {
+  titleSeq += 1;
+  return `dialog-title-${titleSeq}`;
+}
+
+/**
+ * List the controls inside a dialog that a Tab press can land on.
+ *
+ * Disabled controls are skipped and everything else is taken at face value: the list is used to wrap
+ * focus around inside the dialog, so a control that turns out not to be focusable only leaves focus
+ * where it already was.
+ *
+ * @param {HTMLElement} node Dialog element.
+ * @returns {HTMLElement[]} Controls in document order.
+ */
+function focusableIn(node) {
+  const selector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  let found = [];
+  try {
+    found = [...node.querySelectorAll(selector)];
+  } catch {
+    // A selector engine that cannot handle the list (the test shim is a small one) yields no
+    // controls, which leaves focus on the dialog itself rather than failing to open it.
+    return [];
+  }
+  return found.filter((element) => !element.hasAttribute('disabled'));
+}
 
 /**
  * Open a dialog.
@@ -32,13 +72,19 @@ const root = () => document.getElementById('dialog-root');
  */
 function openDialog(input) {
   const host = root();
+  // Focus moves into the dialog on open and goes back where it came from on close. The second half is
+  // what keeps the dialog an interruption rather than a trap: without it, dismissing one drops the
+  // reader at the top of the document.
+  const previousFocus = document.activeElement;
+  const titleId = nextTitleId();
 
   /**
-   * Close the dialog when Escape is pressed anywhere on the page.
+   * Handle keys for the life of this dialog.
    *
-   * The scrim is not focusable, so a key listener attached to it only ever sees a key press that
-   * happened to land inside a field the dialog itself put there — which is why the listener belongs
-   * to the document and takes itself off as soon as its own dialog is gone.
+   * Escape closes it from anywhere on the page — the scrim is not focusable, so a listener attached
+   * to it would only ever see presses that happened to land inside a field the dialog itself put
+   * there. Tab wraps around inside the dialog, because everything behind the scrim is still in the
+   * document and would otherwise stay reachable by keyboard while it is covered.
    *
    * @param {KeyboardEvent} event Key event.
    * @returns {void}
@@ -48,26 +94,56 @@ function openDialog(input) {
       document.removeEventListener('keydown', onKeydown);
       return;
     }
-    if (event.key === 'Escape') handle.close();
+    if (event.key === 'Escape') {
+      handle.close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = focusableIn(dialog);
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const outside = !dialog.contains(active);
+    if (event.shiftKey && (active === first || outside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || outside)) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
   const handle = {
     close: () => {
       document.removeEventListener('keydown', onKeydown);
       scrim.remove();
+      if (previousFocus?.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
       input.onClose?.();
     },
     element: null,
   };
 
   const dialog = el('div.dialog', {
+    // A dialog is a dialog to assistive technology because it says so: the role, the fact that it is
+    // modal, and the title it is labelled by. The tabindex is what lets focus rest on the dialog
+    // itself when it holds no control of its own yet.
+    attrs: {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+      tabindex: '-1',
+    },
     style: { '--dialog-width': `${input.width ?? 460}px` },
     children: [
       el('header', {
         children: [
           el('div', {
             children: [
-              el('h2', { text: input.title }),
+              el('h2', { text: input.title, attrs: { id: titleId } }),
               input.subtitle ? el('p', { text: input.subtitle }) : null,
             ],
           }),
@@ -97,6 +173,9 @@ function openDialog(input) {
   document.addEventListener('keydown', onKeydown);
   host.append(scrim);
   handle.element = dialog;
+  // Focus starts inside the dialog, on its first control when it has one and on the dialog itself
+  // otherwise. A dialog that opens with focus left outside is modal in appearance only.
+  (focusableIn(dialog)[0] ?? dialog).focus?.();
   return handle;
 }
 

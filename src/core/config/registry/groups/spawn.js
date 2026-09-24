@@ -6,10 +6,10 @@
  * indexes rather than formulas so that renaming a substance cannot change the hash.
  */
 
-import { boolEntry, enumEntry, fromTernary, intEntry, toTernary } from '../../entries.js';
-import { RATE_LEVELS, SPAWN_POOL_MODES, SPAWN_TIMINGS } from '../../options.js';
-import { buildBagItems, buildPoolItems } from '../collectors.js';
-import { pushInteger, sectionStep, substanceIndexDigits } from '../steps.js';
+import { boolEntry, enumEntry, fromTernary, intEntry, toTernary } from '../../entries.js?v=8ee93317e9';
+import { RATE_LEVELS, SPAWN_POOL_MODES, SPAWN_TIMINGS } from '../../options.js?v=9f2f51bb0b';
+import { buildBagItems, buildPoolItems } from '../collectors.js?v=864d1d3906';
+import { pushInteger, sectionStep, substanceIndexDigits } from '../steps.js?v=40cc5ff124';
 
 /** Ordered entries describing which substances the game may generate on its own. */
 export const SPAWN_ENTRIES = [

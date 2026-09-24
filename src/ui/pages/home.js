@@ -17,13 +17,13 @@
  * decoration pauses itself under reduced motion.
  */
 
-import { boardSizeText } from '../../core/board-shape.js';
-import { CONFIG_FORMAT_VERSION } from '../../core/config/codec.js';
-import { presetByKey } from '../../core/config/index.js';
-import { el } from '../dom.js';
-import { icon } from '../icons.js';
-import { isFiniteConfig, levelProgress, readFiniteLevels } from '../level-catalog.js';
-import { loadSnapshot } from '../storage.js';
+import { boardSizeText } from '../../core/board-shape.js?v=63414b111e';
+import { CONFIG_FORMAT_VERSION } from '../../core/config/codec.js?v=b33392ea8b';
+import { presetByKey } from '../../core/config/index.js?v=f46e7e8335';
+import { el } from '../dom.js?v=a514e99e58';
+import { icon } from '../icons.js?v=22c0853709';
+import { isFiniteConfig, levelProgress, readFiniteLevels } from '../level-catalog.js?v=a9c8109c5f';
+import { loadSnapshot } from '../storage.js?v=40a6865ed7';
 
 /** Preset the endless mode falls back to when the current configuration is a finite level. */
 const ENDLESS_PRESET = 'standard';

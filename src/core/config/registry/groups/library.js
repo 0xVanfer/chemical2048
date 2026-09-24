@@ -14,10 +14,10 @@ import {
   elementByCode,
   elementCode,
   validateElementSet,
-} from '../../../elements.js';
-import { customEntry, enumEntry, fromTernary, getPath, intEntry } from '../../entries.js';
-import { LIBRARY_ORDER_MODE_TABLE } from '../../options.js';
-import { ELEMENT_DIGIT_COUNT, pushInteger } from '../steps.js';
+} from '../../../elements.js?v=76d480c146';
+import { customEntry, enumEntry, fromTernary, getPath, intEntry } from '../../entries.js?v=8ee93317e9';
+import { LIBRARY_ORDER_MODE_TABLE } from '../../options.js?v=9f2f51bb0b';
+import { ELEMENT_DIGIT_COUNT, pushInteger } from '../steps.js?v=40cc5ff124';
 
 /** Ordered entries describing which substances the configuration can address. */
 export const LIBRARY_ENTRIES = [

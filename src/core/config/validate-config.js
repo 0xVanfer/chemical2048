@@ -9,9 +9,9 @@
  * Errors block a configuration from being played, warnings do not.
  */
 
-import { analyzeConfiguration } from '../analysis.js';
-import { validateElementSet, MAX_ELEMENT_COUNT } from '../elements.js';
-import { buildAssets } from './assets.js';
+import { analyzeConfiguration } from '../analysis.js?v=a1a1395c09';
+import { validateElementSet, MAX_ELEMENT_COUNT } from '../elements.js?v=76d480c146';
+import { buildAssets } from './assets.js?v=dee1306e61';
 
 /**
  * Validate the stored configuration values.

@@ -15,7 +15,7 @@ import {
   MAX_ELEMENT_COUNT,
   TARGET_CORE_SYMBOLS,
   TARGET_STOICHIOMETRY,
-} from './elements.js';
+} from './elements.js?v=76d480c146';
 
 /** Error raised when a formula cannot be interpreted as an element-count formula. */
 export class FormulaError extends Error {

@@ -12,13 +12,13 @@
  * change the library.
  */
 
-import { FOUNDATION_ENTRIES } from './groups/foundation.js';
-import { GAMEPLAY_ENTRIES } from './groups/gameplay.js';
-import { LIBRARY_ENTRIES } from './groups/library.js';
-import { SPAWN_ENTRIES } from './groups/spawn.js';
-import { SUBSTANCE_ENTRIES } from './groups/substances.js';
-import { SYSTEM_ENTRIES } from './groups/system.js';
-import { WORLD_ENTRIES } from './groups/world.js';
+import { FOUNDATION_ENTRIES } from './groups/foundation.js?v=04175fa1dd';
+import { GAMEPLAY_ENTRIES } from './groups/gameplay.js?v=2eaa5d6c41';
+import { LIBRARY_ENTRIES } from './groups/library.js?v=8ca113a00f';
+import { SPAWN_ENTRIES } from './groups/spawn.js?v=90a98386f3';
+import { SUBSTANCE_ENTRIES } from './groups/substances.js?v=4a7e8d4573';
+import { SYSTEM_ENTRIES } from './groups/system.js?v=46fdea98ea';
+import { WORLD_ENTRIES } from './groups/world.js?v=be3d76a922';
 
 /** Ordered registry. The order is part of the hash format and must not change casually. */
 export const REGISTRY = [

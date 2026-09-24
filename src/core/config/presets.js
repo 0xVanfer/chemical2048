@@ -6,8 +6,8 @@
  * this module only adds the computed ID and keeps the derived values cached.
  */
 
-import { createPresetConfig, PRESET_INFO, PRESET_KEYS } from './defaults.js';
-import { decodeConfig, encodeConfig } from './hash.js';
+import { createPresetConfig, PRESET_INFO, PRESET_KEYS } from './defaults.js?v=1ed2b0247e';
+import { decodeConfig, encodeConfig } from './hash.js?v=29fc5dadfc';
 
 export { PRESET_INFO };
 

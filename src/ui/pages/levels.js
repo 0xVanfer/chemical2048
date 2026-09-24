@@ -10,9 +10,9 @@
  * the rules that define it and adding a preset adds its card here with nothing else to keep in step.
  */
 
-import { el } from '../dom.js';
-import { icon } from '../icons.js';
-import { levelProgress, readFiniteLevels } from '../level-catalog.js';
+import { el } from '../dom.js?v=a514e99e58';
+import { icon } from '../icons.js?v=22c0853709';
+import { levelProgress, readFiniteLevels } from '../level-catalog.js?v=a9c8109c5f';
 
 /**
  * Create the level page.

@@ -18,7 +18,7 @@
  * long run ratio in every mode.
  */
 
-import { RATE_LEVELS } from './config/options.js';
+import { RATE_LEVELS } from './config/options.js?v=9f2f51bb0b';
 
 /** Substance whose frequency is controlled by the CH2 class setting. */
 const CH2_CLASS = Object.freeze(['CH2']);

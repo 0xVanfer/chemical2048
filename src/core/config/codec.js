@@ -163,6 +163,21 @@ export function digitsToHex(digits) {
 }
 
 /**
+ * Longest hexadecimal payload a configuration ID may carry.
+ *
+ * The payload is decoded with a big integer division per 38 digit chunk, so the cost grows with the
+ * square of the length: a real configuration is a few thousand characters, and twenty thousand is
+ * an order of magnitude of headroom over the longest one this game produces. Without a ceiling a
+ * pasted ID of a few hundred thousand characters blocks the main thread long enough for the page to
+ * look hung — and the paste can come from anywhere, which is what makes it worth bounding at the
+ * entry point rather than hoping nobody tries.
+ */
+export const MAX_HEX_LENGTH = 20000;
+
+/** Longest extra data block a configuration ID may carry. */
+export const MAX_PAYLOAD_LENGTH = 200000;
+
+/**
  * Decode a hexadecimal payload back into ternary digits.
  *
  * @param {string} hex Hexadecimal text.
@@ -171,6 +186,13 @@ export function digitsToHex(digits) {
 export function hexToDigits(hex) {
   if (typeof hex !== 'string' || hex.length === 0) {
     return { digits: [], ok: false, error: '十六进制内容为空' };
+  }
+  if (hex.length > MAX_HEX_LENGTH) {
+    return {
+      digits: [],
+      ok: false,
+      error: `十六进制内容过长（${hex.length} 字符，上限 ${MAX_HEX_LENGTH} 字符）`,
+    };
   }
   if (!/^[0-9a-f]+$/.test(hex)) {
     return { digits: [], ok: false, error: '十六进制内容包含非法字符' };
@@ -318,9 +340,24 @@ export function parseConfigId(text) {
   if (!Number.isInteger(version) || version <= 0) {
     return { ...empty, error: `无法识别的版本标识：${parts[1]}` };
   }
+  // Length is checked before anything is computed from the text: the checksum, the decoding and the
+  // payload parsing all walk the whole string, so a paste that is too long has to be refused while
+  // refusing is still the cheap thing to do.
   const hex = parts[2];
+  if (hex.length > MAX_HEX_LENGTH) {
+    return {
+      ...empty,
+      error: `配置 ID 的十六进制部分过长（${hex.length} 字符，上限 ${MAX_HEX_LENGTH} 字符）`,
+    };
+  }
   const checksum = parts[3];
   const payloadSegment = parts.length > 4 ? parts.slice(4).join('-') : '';
+  if (payloadSegment.length > MAX_PAYLOAD_LENGTH) {
+    return {
+      ...empty,
+      error: `配置 ID 的附加数据过长（${payloadSegment.length} 字符，上限 ${MAX_PAYLOAD_LENGTH} 字符）`,
+    };
+  }
   const expected = crc32Hex(`${version}:${hex}`);
   const payload = parsePayload(payloadSegment);
   return {
